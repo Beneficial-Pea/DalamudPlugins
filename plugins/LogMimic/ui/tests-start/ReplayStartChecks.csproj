@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
   <ItemGroup><Compile Include="../ReplayStartGate.cs" Link="ReplayStartGate.cs" /><Compile Include="../CountdownSignals.cs" Link="CountdownSignals.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../NpcNameIndex.cs" Link="NpcNameIndex.cs" /><None Include="../BNpcNames.en.json.gz" Link="BNpcNames.en.json.gz" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
   <ItemGroup><Compile Include="../ReplayTargetChoice.cs" Link="ReplayTargetChoice.cs" /></ItemGroup>
@@ -17,6 +17,8 @@
   <ItemGroup><Compile Include="../ReplayActionCondition.cs" Link="ReplayActionCondition.cs" /><Compile Include="../ReplayNativeRequest.cs" Link="ReplayNativeRequest.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../ReplayGcdReadiness.cs" Link="ReplayGcdReadiness.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../ReplayStallHistory.cs" Link="ReplayStallHistory.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../ReplayNativeInput.cs" Link="ReplayNativeInput.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../LogMimicService.Conditions.cs" Link="LogMimicService.Conditions.cs" /><Compile Include="../LogMimicService.NativeInput.cs" Link="LogMimicService.NativeInput.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../ReplayPotionSettings.cs" Link="ReplayPotionSettings.cs" />
     <Compile Include="../ReplayPotionPolicy.cs" Link="ReplayPotionPolicy.cs" />

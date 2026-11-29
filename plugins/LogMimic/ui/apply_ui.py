@@ -150,3 +150,6 @@ apply_replay_readiness(root, assets)
 
 from recover_all_replay_queues import apply as apply_all_input_recovery
 apply_all_input_recovery(root, assets)
+
+from trust_native_range import apply as apply_native_range
+apply_native_range(root, assets)
