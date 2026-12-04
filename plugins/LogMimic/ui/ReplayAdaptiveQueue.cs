@@ -28,7 +28,7 @@ internal sealed record ReplayAdaptivePending(ReplayAdaptiveStep Step, uint Actua
     long RequestedAt, bool NativeQueued, uint BeforeUseSequence, long ExpectedCastEnd = 0);
 internal readonly record struct ReplayAttemptOutcome(bool Accepted, uint ActionId = 0,
     int TimeoutMs = 2600, bool TargetBlocked = false, bool NativeQueued = false, uint BeforeUseSequence = 0,
-    bool SkipCooldown = false, bool SkipCondition = false);
+    bool SkipCooldown = false, bool SkipCondition = false, bool NeedsPreparation = false);
 
 // GCD order stays strict; usable abilities are tried in recorded priority. Abilities are released
 // only after the GCD that preceded them in the log, rather than all firing at time zero.
@@ -50,6 +50,9 @@ internal sealed class ReplayAdaptiveQueue
     private IEnumerable<ReplayAdaptiveStep> ReleasedOgcds => _ogcd.Where(s =>
         s.GcdBefore <= _gcdIndex && s.Segment <= _phase && !_ogcdDone.Contains(s.CueId));
     public ReplayAdaptiveStep? NextOgcd => ReleasedOgcds.FirstOrDefault();
+    public int CompletedGcdCount => _gcdIndex;
+    public IEnumerable<ReplayAdaptiveStep> RemainingGcds => _gcd.Skip(_gcdIndex).TakeWhile(s => s.Segment <= _phase);
+    public IEnumerable<ReplayAdaptiveStep> RemainingOgcds => _ogcd.Where(s => s.Segment <= _phase && !_ogcdDone.Contains(s.CueId));
 
     public ReplayAdaptiveQueue(IEnumerable<(string Id, uint ActionId, bool IsGcd)> actions)
         : this(actions.Select(a => (a.Id, a.ActionId, a.IsGcd, 0))) { }
@@ -80,12 +83,16 @@ internal sealed class ReplayAdaptiveQueue
             var leading = _gcdIndex == 0 ? ogcds.Where(s => s.GcdBefore == 0).ToList() : [];
             var candidates = leading.Cast<ReplayAdaptiveStep?>().Concat(new[] { gcd })
                 .Concat(ogcds.Where(s => !leading.Contains(s)));
-            var gcdTargetBlocked = false;
+            // A ready GCD that was refused must be retried before another idle
+            // weave can consume its input window. Missing gauge/proc requirements
+            // are different: allow their preparation abilities to unblock it.
+            var allowIdlePreparation = false;
             var rebuild = false;
             foreach (var step in candidates)
             {
                 if (step == null) continue;
-                if (!step.IsGcd && window.GcdRemaining <= 0.001f && gcdTargetBlocked) continue;
+                if (!step.IsGcd && window.GcdRemaining <= 0.001f
+                    && (PendingGcd != null || (NextGcd != null && !leading.Contains(step) && !allowIdlePreparation))) continue;
                 var result = attempt(step);
                 if (!result.Accepted)
                 {
@@ -99,7 +106,7 @@ internal sealed class ReplayAdaptiveQueue
                         rebuild = true;
                         break;
                     }
-                    if (step.IsGcd) gcdTargetBlocked = result.TargetBlocked;
+                    if (step.IsGcd) allowIdlePreparation = result.NeedsPreparation && !result.TargetBlocked;
                     continue;
                 }
                 var pending = new ReplayAdaptivePending(step, result.ActionId,

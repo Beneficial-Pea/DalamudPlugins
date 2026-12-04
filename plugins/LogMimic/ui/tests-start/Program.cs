@@ -143,3 +143,4 @@ TargetStallChecks.Run();
 GcdReadinessChecks.Run();
 AllInputQueueChecks.Run();
 NativeRangeChecks.Run();
+TimelineSyncChecks.Run();

@@ -153,3 +153,6 @@ apply_all_input_recovery(root, assets)
 
 from trust_native_range import apply as apply_native_range
 apply_native_range(root, assets)
+
+from sync_replay_timeline import apply as apply_timeline_sync
+apply_timeline_sync(root, assets)
