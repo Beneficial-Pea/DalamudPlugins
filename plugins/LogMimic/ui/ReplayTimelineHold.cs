@@ -33,6 +33,9 @@ internal readonly record struct ReplayClockHoldDecision(ReplayClockHoldReason Re
 
 internal static class ReplayClockHoldPolicy
 {
+    public static bool EligibleForHold(bool activeReplay, bool continuous, bool manuallyPaused) =>
+        activeReplay && (continuous || manuallyPaused);
+
     public static ReplayClockHoldDecision Decide(bool eligible, float elapsed, bool suspended,
         bool hasRemaining, bool targetRequired, bool targetReady, bool normalBusy, bool actionBlocked)
     {

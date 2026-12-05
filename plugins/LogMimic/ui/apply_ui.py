@@ -156,3 +156,6 @@ apply_native_range(root, assets)
 
 from sync_replay_timeline import apply as apply_timeline_sync
 apply_timeline_sync(root, assets)
+
+from fix_manual_replay_pause import apply as apply_manual_pause
+apply_manual_pause(root, assets)

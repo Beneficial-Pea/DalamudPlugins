@@ -144,3 +144,4 @@ GcdReadinessChecks.Run();
 AllInputQueueChecks.Run();
 NativeRangeChecks.Run();
 TimelineSyncChecks.Run();
+ManualPauseChecks.Run();

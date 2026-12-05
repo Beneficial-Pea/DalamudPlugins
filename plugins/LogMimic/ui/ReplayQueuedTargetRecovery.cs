@@ -8,6 +8,12 @@ internal static class ReplayQueuedTargetRecovery
 {
     public const int HardQueueGraceMs = 1000;
 
+    public static bool CanCancelForPause(ReplayQueuedRequest request, ReplayNativeWindow window) =>
+        window.ActionQueued && window.QueuedActionType == 1 && window.QueuedActionId == request.ActionId
+        && window.QueuedTargetId == request.TargetId && window.LastUsedSequence == request.BeforeSequence
+        && float.IsFinite(window.CastRemaining) && window.CastRemaining >= 0
+        && !(window.CastingActionId == request.ActionId && window.CastRemaining > 0);
+
     public static ReplayQueuedRequest? Capture(string cueId, uint actionId, ulong targetId,
         ReplayActionTraits traits, ReplayNativeWindow before, ReplayNativeWindow after, long deadline)
     {

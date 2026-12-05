@@ -12,6 +12,7 @@ internal sealed unsafe partial class LogMimicService
     {
         if (!_adaptiveMode || _adaptive == null || !ReferenceEquals(_doc, _engine.ActiveDocument)
             || !_engine.IsRunning || _engine.IsPreview) return null;
+        if (_manualPause.IsPaused && _manualPause.Upcoming is { } frozen) return frozen;
         var now = Environment.TickCount64;
         if (_timelineSnapshot != null && now - _timelineSnapshotAt is >= 0 and < 16) return _timelineSnapshot;
         var manager = ActionManager.Instance();
@@ -44,11 +45,12 @@ internal sealed unsafe partial class LogMimicService
         foreach (var cue in _independent)
         {
             if (_independentDone.Contains(cue.Id)) continue;
-            var remaining = Scheduled(cue) - _engine.EncounterElapsedSeconds;
+            var remaining = Scheduled(cue) - UtilityElapsed;
             if (remaining < -5 && _pendingIndependentId != cue.Id) continue;
             rows[cue.Id] = MakeUpcoming(cue, Math.Max(0, remaining));
         }
         _timelineSnapshotAt = now;
+        _manualPause.CaptureUpcoming(rows);
         return _timelineSnapshot = rows;
     }
 
