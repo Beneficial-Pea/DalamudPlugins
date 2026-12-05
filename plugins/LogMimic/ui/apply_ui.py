@@ -159,3 +159,6 @@ apply_timeline_sync(root, assets)
 
 from fix_manual_replay_pause import apply as apply_manual_pause
 apply_manual_pause(root, assets)
+
+from fix_weave_clipping import apply as apply_weave_timing
+apply_weave_timing(root, assets)

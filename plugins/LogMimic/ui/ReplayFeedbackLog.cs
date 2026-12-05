@@ -1,7 +1,8 @@
 namespace Oracle.Services;
 
 internal sealed record ReplayActionFeedback(string CueId, uint ActionId, string Target, float PlannedAt,
-    float RequestedAt, long RequestTick, float? ConfirmedAt = null, long ConfirmTick = 0);
+    float RequestedAt, long RequestTick, float? ConfirmedAt = null, long ConfirmTick = 0,
+    bool NativeQueued = false, float CastSeconds = 0, float QueueDelaySeconds = 0);
 
 internal sealed class ReplayFeedbackLog
 {
@@ -17,9 +18,11 @@ internal sealed class ReplayFeedbackLog
     {
         _pending.Clear(); _history.Clear(); LastRequest = null; LastConfirmed = null; LastGameStatus = 0;
     }
-    public void Requested(string cueId, uint actionId, string target, float planned, float requested, long tick)
+    public void Requested(string cueId, uint actionId, string target, float planned, float requested, long tick,
+        bool nativeQueued = false, float castSeconds = 0, float queueDelaySeconds = 0)
     {
-        LastRequest = new(cueId, actionId, target, planned, requested, tick);
+        LastRequest = new(cueId, actionId, target, planned, requested, tick,
+            NativeQueued: nativeQueued, CastSeconds: castSeconds, QueueDelaySeconds: queueDelaySeconds);
         _pending[cueId] = LastRequest;
         LastGameStatus = 0;
     }

@@ -196,16 +196,24 @@ internal sealed class ReplayAdaptiveQueue
 
 // An ActionEffect can be repeated for several targets. Its source sequence identifies
 // one actual use; duplicate packets must not consume the next identical logged skill.
+internal readonly record struct ReplayConfirmedUse(uint ActionId, uint Sequence, long ReceivedAt, float AnimationLock);
+
 internal sealed class ReplayConfirmationQueue
 {
-    private readonly ConcurrentQueue<(uint ActionId, uint Sequence)> _queue = new();
+    private readonly ConcurrentQueue<ReplayConfirmedUse> _queue = new();
     private readonly HashSet<(uint Sequence, uint ActionId)> _seen = [];
     private readonly Queue<(uint Sequence, uint ActionId)> _recent = new();
-    public void Enqueue(uint actionId, uint sequence)
+    public void Enqueue(uint actionId, uint sequence, long receivedAt = 0, float animationLock = float.NaN)
     {
-        if (actionId != 0 && sequence != 0) _queue.Enqueue((actionId, sequence));
+        if (actionId != 0 && sequence != 0) _queue.Enqueue(new(actionId, sequence, receivedAt, animationLock));
     }
     public bool TryDequeue(out uint actionId)
+    {
+        var found = TryDequeueUse(out var use);
+        actionId = use.ActionId;
+        return found;
+    }
+    public bool TryDequeueUse(out ReplayConfirmedUse use)
     {
         while (_queue.TryDequeue(out var item))
         {
@@ -213,9 +221,9 @@ internal sealed class ReplayConfirmationQueue
             if (!_seen.Add(key)) continue;
             _recent.Enqueue(key);
             if (_recent.Count > 256) _seen.Remove(_recent.Dequeue());
-            actionId = item.ActionId; return true;
+            use = item; return true;
         }
-        actionId = 0; return false;
+        use = default; return false;
     }
     public void Clear() { _queue.Clear(); _seen.Clear(); _recent.Clear(); }
 }
