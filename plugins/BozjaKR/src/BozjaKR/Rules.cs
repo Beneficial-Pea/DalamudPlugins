@@ -13,14 +13,6 @@ public static class Rules
         975 => [new(3664, 679.7f, 660, 0), new(3665, -356.5f, 758.4f, 1), new(3666, -689.4f, -292.2f, 2), new(3667, 106.4f, -130.8f, 3)],
         _ => []
     };
-    public static int Area(uint map, Vector3 p) => map switch
-    {
-        920 => p.Z > 670 ? 1 : p.Z > 360 ? 2 : 3,
-        975 => p.Z > 300 ? 1 : p.X < -320 ? 2 : 3,
-        _ => -1
-    };
-    public static bool MustReturn(uint map, int selectedArea, Vector3 battlePosition)
-        => (map is 920 or 975) && Area(map, battlePosition) != selectedArea;
     public static bool Arrived(Pad pad, Vector3 pos) => pad.Distance(pos) < 28;
     public static bool AtBase(uint map, Vector3 pos)
         => (map is 920 or 975) && Pads(map)[0].Distance(pos) < 55;
@@ -45,18 +37,20 @@ public sealed class Rotation(Action<Mode> send)
 {
     public Mode Active { get; private set; }
     public int Commands { get; private set; }
-    long seen;
+    readonly Engagement engagement = new();
     public void Set(Mode m)
     {
         if (Active == m) return;
         send(m);
         Commands++;
         Active = m;
+        engagement.Reset();
     }
-    public bool Field(bool inside, long now)
+    public bool Field(bool inside, long now) => Track(inside, false, false, now);
+    public bool Track(bool inside, bool listed, bool completed, long now)
     {
-        if (inside) { seen = now; Set(Mode.Henched); }
-        else if (Active == Mode.Henched && now - seen >= 3500) Set(Mode.Off);
+        if (inside && !completed) Set(Mode.Henched);
+        if (Active == Mode.Henched && !engagement.Keep(listed, inside, completed, now)) Set(Mode.Off);
         return Active == Mode.Henched;
     }
 }
@@ -70,7 +64,7 @@ public sealed class Requests
     long sent;
     public Request Decide(uint map, int count, int id, bool registering, bool canEnter, uint seconds, long now)
     {
-        if (count != 1 || !Rules.Regular(map, id)) return Request.None;
+        if (count is < 1 or > 3 || !Rules.Regular(map, id)) return Request.None;
         Request want = canEnter && Rules.Enter(seconds) ? Request.Enter :
                         registering && !canEnter ? Request.Register : Request.None;
         if (previousId == id && previous == want && now - sent < 3000) return Request.None;
@@ -87,7 +81,7 @@ public sealed class Requests
         return action switch
         {
             Request.Register => prompt.Contains("신청") || prompt.Contains("등록") || prompt.Contains("register", StringComparison.OrdinalIgnoreCase),
-            Request.Enter => prompt.Contains("입장") || prompt.Contains("돌입") || prompt.Contains("이동") || prompt.Contains("참가") || prompt.Contains("commence", StringComparison.OrdinalIgnoreCase),
+            Request.Enter => !prompt.Contains("신청") && !prompt.Contains("등록") && (prompt.Contains("입장") || prompt.Contains("돌입") || prompt.Contains("이동") || prompt.Contains("참가") || prompt.Contains("commence", StringComparison.OrdinalIgnoreCase)),
             _ => false
         };
     }

@@ -1,0 +1,144 @@
+using System.Numerics;
+namespace BozjaKR;
+
+// Zone assignments cross-checked against Botja's sector catalog. IDs are scoped to the territory.
+static class Sector
+{
+    public static int Fate(uint map, int id) => (map, id) switch
+    {
+        (920, >= 1597 and <= 1606) or (975, >= 1717 and <= 1724) => 1,
+        (920, >= 1607 and <= 1616) or (975, >= 1725 and <= 1732) => 2,
+        (920, >= 1617 and <= 1628) or (975, >= 1733 and <= 1742) => 3,
+        _ => 0
+    };
+    public static int Ce(uint map, int id) => !Rules.Regular(map, id) ? 0 : (map, id) switch
+    {
+        (920, <= 5) or (975, 17 or 20 or 21 or 29) => 1,
+        (920, <= 10) or (975, >= 22 and <= 26) => 2,
+        _ => 3
+    };
+}
+
+record struct Candidate(ushort Id, float Distance, int Progress, int Seconds);
+sealed class Selection
+{
+    readonly Dictionary<ushort, long> retryAt = [];
+    public void Defer(ushort id, long now) => retryAt[id] = now + 60000;
+    public ushort Pick(IEnumerable<Candidate> events, ushort local, int maxProgress, int minSeconds, long now)
+    {
+        float best = float.MaxValue;
+        ushort result = 0;
+        foreach (var e in events)
+        {
+            if (retryAt.GetValueOrDefault(e.Id) > now) continue;
+            if (e.Id == local) return local;
+            if (e.Progress > maxProgress || (e.Seconds >= 0 && e.Seconds < minSeconds)) continue;
+            float score = e.Distance + e.Progress * 2.5f;
+            if (score < best) { result = e.Id; best = score; }
+        }
+        return result;
+    }
+}
+
+// Counts only time in which the selected encounter is genuinely missing.
+sealed class Engagement
+{
+    long missing = -1;
+    public void Reset() => missing = -1;
+    public bool Keep(bool exists, bool inside, bool completed, long now)
+    {
+        if (completed) return false;
+        if (inside) { Reset(); return true; }
+        if (missing < 0) missing = now;
+        return now - missing < (exists ? 15000 : 6500);
+    }
+}
+
+enum Sense { Sight, Sound, Magic }
+readonly record struct Threat(Vector3 Position, Sense Kind = Sense.Sound, float Facing = 0)
+{
+    // Bozja/Zadnor species IDs from solenmingco/Botja MobAggroData (f25c557).
+    public static Sense Classify(uint id) => id switch
+    {
+        11801 or 11816 or 11817 or 11838 or 11854 or 11857 or 11863 or 11865 or 11871 or 11874 or 11850
+        or 12916 or 12922 or 12925 or 12928 or 12934 or 12935 or 12943 or 12944 or 12949 or 12955 or 12964 or 12973 => Sense.Sound,
+        11815 or 11826 or 11827 or 11828 or 11836 or 11840 or 11845 or 11849 or 11860 or 11864 or 11869 or 11873
+        or 12701 or 12920 or 12924 or 12926 or 12927 or 12942 or 12947 or 12948 or 12959 or 12963 or 12968 or 12972 => Sense.Magic,
+        _ => Sense.Sight
+    };
+    public bool Intersects(Vector3 a, Vector3 b, float radius)
+    {
+        if (Kind == Sense.Magic || radius <= 0) return false;
+        var d = b - a;
+        var t = Math.Clamp(Vector3.Dot(Position - a, d) / Math.Max(0.001f, d.LengthSquared()), 0, 1);
+        var closest = a + t * d - Position;
+        if (closest.LengthSquared() >= radius * radius) return false;
+        if (Kind == Sense.Sound || closest.LengthSquared() < 4) return true;
+        // Test the entry, nearest point and exit of the sight circle against a 120° sector.
+        var delta = MathF.Sqrt((radius * radius - closest.LengthSquared()) / Math.Max(.001f, d.LengthSquared()));
+        var face = new Vector3(MathF.Sin(Facing), 0, MathF.Cos(Facing));
+        bool Front(Vector3 v) => Vector3.Dot(face, v) >= 0.5f * v.Length();
+        return Front(closest) || Front(a + Math.Max(0, t - delta) * d - Position) || Front(a + Math.Min(1, t + delta) * d - Position);
+    }
+}
+
+sealed class ReturnBudget
+{
+    long start = -1;
+    int attempts;
+    public void Reset() { start = -1; attempts = 0; }
+    public bool Allow(long now)
+    {
+        if (start < 0) start = now;
+        return attempts < 4 && now - start < 90000;
+    }
+    public void Sent() => attempts++;
+}
+
+record struct Offer(ushort Id, string Name, bool Register, bool Enter, uint Seconds);
+record struct Widget(string Text, nint Node, nint Group);
+static class RecruitmentPlan
+{
+    public static string Clean(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
+    public static Offer Choose(uint map, List<Offer> offers, ushort selected)
+    {
+        var eligible = offers.Where(o => Rules.Regular(map, o.Id) && (o.Register || o.Enter));
+        return eligible.OrderByDescending(o => o.Enter && Rules.Enter(o.Seconds))
+            .ThenByDescending(o => o.Id == selected)
+            .ThenByDescending(o => o.Enter)
+            .ThenBy(o => o.Seconds).FirstOrDefault();
+    }
+    public static nint Pick(Request action, Offer desired, List<Offer> offers, List<Widget> labels, List<Widget> buttons)
+    {
+        var possible = buttons.Where(b => action switch
+        {
+            Request.Enter => Clean(b.Text) is "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "commence" or "enter",
+            Request.Register => Clean(b.Text) is "참가신청" or "신청" or "등록" or "참전신청" or "register" or "requestdeployment",
+            _ => false
+        }).ToList();
+        if (offers.Count > 1)
+        {
+            // Never infer the row from array order or a lone enabled button.
+            if (string.IsNullOrWhiteSpace(desired.Name)) return 0;
+            var groups = labels.Where(l => l.Group != 0 && Clean(l.Text) == Clean(desired.Name)).Select(l => l.Group).Distinct().ToArray();
+            if (groups.Length != 1 || labels.Any(l => l.Group == groups[0] &&
+                offers.Any(o => o.Id != desired.Id && Clean(o.Name) == Clean(l.Text)))) return 0;
+            possible.RemoveAll(b => b.Group != groups[0]);
+        }
+        return possible.Count == 1 ? possible[0].Node : 0;
+    }
+}
+
+// Leave a dead band between stopping and resuming pursuit to avoid tiny steps at melee range.
+sealed class Chase
+{
+    ulong target;
+    bool moving;
+    public void Reset() { target = 0; moving = false; }
+    public bool Follow(ulong id, float gap)
+    {
+        if (id != target) { moving = false; target = id; }
+        moving = gap > (moving ? 2.0f : 2.9f);
+        return moving;
+    }
+}

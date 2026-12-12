@@ -14,7 +14,9 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.2.0**을 공개합니다.
+보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.3.0**을 공개합니다.
+
+이번 버전은 돌발 사이를 이동하다가 갑자기 멈추거나 방향을 바꾸는 문제를 줄이는 데 집중했습니다.
 
 주로 돌고 싶은 구역을 하나 골라 두면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역에 긴급 교전이 뜨면 신청하고, 교전이 끝난 뒤에는 처음 선택한 구역으로 돌아오도록 만들었습니다. BOCCHI는 따로 설치하지 않아도 됩니다.
 
@@ -22,6 +24,13 @@
 > 한국용 Dalamud API 15로 빌드한 **시험판**입니다. 실제 게임에서 이동 경로, 긴급 교전 신청·입장, 데존 후 복귀까지는 아직 확인하지 못했습니다. 처음에는 모집창과 캐릭터의 움직임을 함께 확인해 주세요.
 >
 > **창을 닫아도 계속 작동합니다.** 멈추려면 `/bzkr stop`을 입력하세요.
+
+### 0.3.0 변경 사항
+
+- 이동 중에는 기존 경로를 따라갑니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
+- 긴 거리는 탈것으로 이동하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **장거리 자동 탑승**을 꺼 주세요.
+- **돌발 선택 및 제외 목록**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
+- 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
 
 ### 주요 기능
 
@@ -61,9 +70,9 @@
 
 ### 사용 전 참고해 주세요
 
-- 우회 반경은 몹마다 다른 실제 인식 거리를 반영하지 않습니다. 여러 몹이 모여 있거나 목적지 바로 옆에 있는 경우에는 어그로가 생길 수 있습니다.
-- 모집이 여러 개 겹치거나 확인창에서 교전 이름을 찾지 못하면 직접 신청하거나 입장해야 할 수 있습니다. RSR Auto는 교전 기믹을 피하지 않습니다.
-- 구역 경계는 좌표로 추정합니다. NPC 대화와 물자 납품은 지원하지 않습니다.
+- 시각형은 전방, 청각형은 주변을 살핍니다. 마법 감지형은 이동만 할 때 우회 대상에서 뺍니다. 분류와 감지 범위는 추정값입니다. 여러 몹이 모여 있거나 목적지 바로 옆에 있는 경우에는 어그로가 생길 수 있습니다.
+- 모집이 여러 개일 때 교전명과 버튼을 짝지을 수 없거나 확인창에서 교전 이름을 찾지 못하면 직접 신청하거나 입장해야 할 수 있습니다. RSR Auto는 교전 기믹을 피하지 않습니다.
+- 돌발 58개와 긴급 교전 24개는 이벤트 ID로 구역을 구분합니다. 목록에 없는 이벤트는 건너뜁니다. NPC 대화와 물자 납품은 지원하지 않습니다.
 - 외부 플러그인 및 자동 플레이 사용은 게임 운영정책에 따라 제재를 받을 수 있습니다.
 
 ### 문의
@@ -76,12 +85,19 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.2.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
+**BozjaKR 0.3.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
 
 > [!IMPORTANT]
 > Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run.
 >
 > **Closing the window leaves automation running.** Use `/bzkr stop` to stop it.
+
+### Changes in 0.3.0
+
+- The current route stays active during detour planning. Late routes that turn you back or avoid a mob that has moved away are discarded.
+- Long trips can use Mount Roulette. Disable **장거리 자동 탑승** to mount manually.
+- New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **돌발 선택 및 제외 목록**.
+- A persistent stall triggers up to two recovery attempts. A failed skirmish is skipped for 60 seconds.
 
 ### Features
 
@@ -113,7 +129,7 @@ Enter either zone and open `/bzkr`. **Selecting an unlocked aetheryte starts aut
 
 ### Before you play
 
-Overlapping recruitment windows or unfamiliar prompts may require manual input. Area boundaries are approximate. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
+Overlapping recruitment windows or unfamiliar prompts may require manual input. Area selection uses the IDs of 58 skirmishes and 24 CEs. Sight, sound and magic detection are estimated. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
 
 ### Support
 
@@ -126,7 +142,7 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 
 한국용 pulip/Dalamud 15.0.4.2-19-g3e17d2743 (게임 버전 2026.11.25.0000.0000), .NET SDK 10.0.301 기준입니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 클라이언트가 종료될 수 있으므로 로드하지 마세요.
 
-연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Henched`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 잠시 끊기면 대상을 비우고 최대 3.5초 동안 Henched를 유지합니다.
+연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Henched`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 끊기면 대상을 비웁니다. 돌발 목록에서 사라졌을 때는 최대 6.5초, 목록에는 남아 있지만 참가 ID가 끊겼을 때는 최대 15초 동안 Henched를 유지합니다. 완료가 확인되면 바로 해제합니다.
 
 ### 소스와 재빌드
 
@@ -145,8 +161,12 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 - https://github.com/NightmareXIV/Lifestream (CustomAethernet 거점 좌표, IPC)
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
+- [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
 
-### 0.2.0 검증 범위
+### 0.3.0 검증 범위
+
+- [독립 로직 테스트 60개](verification/test03.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke03.txt)
+- 정상 이동 120초를 모의한 테스트에서는 경로를 한 번만 적용했습니다. 실제 캐릭터의 프레임별 움직임을 측정한 결과는 아닙니다.
 
 - 한국용 배포본 출처 https://github.com/pulip/dalamud-distrib/tree/main/kr
 - 사용한 배포 메타데이터는 verification/kr-version.json에 포함했습니다. 배포본 latest.7z의 MD5가 메타데이터와 일치했습니다. KR용 라이브러리는 재배포하지 않습니다.
