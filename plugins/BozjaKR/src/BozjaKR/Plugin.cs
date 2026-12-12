@@ -53,7 +53,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     string state = "지역을 선택하면 시작합니다.";
     public Plugin(IDalamudPluginInterface api, IFramework framework, ICommandManager cmds,
         IObjectTable objects, ITargetManager targets, IClientState client, ICondition cond,
-        IFateTable fates, IGameGui gui, IDataManager data, ITextureProvider textures)
+        IFateTable fates, IGameGui gui, IDataManager data)
     {
         this.api = api; this.framework = framework; this.cmds = cmds; this.objects = objects; this.targets = targets;
         this.client = client; this.cond = cond; this.fates = fates; this.gui = gui; this.data = data;
@@ -61,7 +61,6 @@ public unsafe partial class Plugin : IDalamudPlugin
         services = new(api); travel = new(services); ce = new(gui);
         rotation = new(services.SetRotation) { Manual = settings.Manual };
         presets = new(api); dodge = new(presets);
-        this.textures = textures;
         mainWindow = new(this, false);
         configWindow = new(this, true);
         windows.AddWindow(mainWindow);

@@ -14,11 +14,11 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.4.0**을 공개합니다.
+**BozjaKR 0.4.1**을 공개합니다.
 
-이번에는 돌발 앞에서 내린 뒤 멈춰 있거나, 장판을 피하다 말고 적에게 다시 붙는 문제를 중심으로 손봤습니다. 일반 교전의 기본 전투 모드도 Manual로 바꿨습니다.
+보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
-주로 돌고 싶은 구역을 하나 골라 두면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역에 긴급 교전이 뜨면 신청하고, 교전이 끝난 뒤에는 처음 선택한 구역으로 돌아오도록 만들었습니다. BOCCHI는 따로 설치하지 않아도 됩니다.
+이번에는 창 너비에 맞춰 **활동 구역**과 **빠른 설정**의 양쪽 테두리가 모두 보이도록 고쳤습니다. 설정창 왼쪽 메뉴에서 로고와 이름을 빼고 검색창을 맨 위로 올렸습니다.
 
 > [!IMPORTANT]
 > 한국용 Dalamud API 15로 빌드한 **시험판**입니다. 실제 게임에서 이동 경로, 긴급 교전 신청·입장, 데존 후 복귀까지는 아직 확인하지 못했습니다. 처음에는 모집창과 캐릭터의 움직임을 함께 확인해 주세요.
@@ -99,7 +99,9 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
+**BozjaKR 0.4.1** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+In this update, the area and quick settings panels have even margins and rounded borders on both sides. The settings sidebar now starts with the search box.
 
 > [!IMPORTANT]
 > Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run.
@@ -174,9 +176,8 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
     dotnet run --project Tests
     dotnet run --project Smoke -- "D:/Dalamud/dev" BozjaKR/bin/Release/net10.0/BozjaKR.dll
 
-독립 실행 플러그인으로 BOCCHI 설치는 필요하지 않습니다. 원본 BOCCHI 8ba4865의 돌발 선별과 모드 중복 방지 방식을 참고해 2026-12-12에 새로 작성한 한국어 보즈야 전용 구현입니다. [AGPL-3.0](LICENSE)으로 제공합니다. DLL에 게임 및 외부 플러그인 라이브러리를 포함하지 않았습니다.
+BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 라이선스](NOTICE.md)에서 출처를 확인할 수 있습니다. 게임과 외부 플러그인의 라이브러리는 배포 파일에 포함하지 않습니다.
 
-- https://github.com/OhKannaDuh/BOCCHI
 - [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c) · UI 테마와 위젯을 수정해 사용했습니다. [MIT 라이선스](Ocelot-LICENSE.txt)
 - [BossMod Reborn 30dea8f](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/30dea8fa2589a7c1a0fcc6ee1a3a640ac5d9959f) · 이동 프리셋 및 위험 위치 IPC
 - https://github.com/FFXIV-CombatReborn/RotationSolverReborn
@@ -185,6 +186,11 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.1 검증 범위
+
+- [독립 로직 테스트 94개](verification/test041.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke041.txt)
+- Dear ImGui 1.88에서 카드 배치를 따로 재현해 창 너비와 UI 배율, 스크롤바 유무에 따른 좌우 여백을 검사했습니다. 실제 게임 화면은 확인하지 못했습니다.
 
 ### 0.4.0 검증 범위
 

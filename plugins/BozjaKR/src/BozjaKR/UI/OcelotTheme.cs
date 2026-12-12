@@ -22,7 +22,7 @@ public static class OcelotTheme
     public static readonly Vector4 ControlActive = Rgb(0x41, 0x5A, 0x86);
 
     public static readonly Vector4 Border = WithAlpha(GoldDark, 0.55f);
-    public static readonly Vector4 PanelBorder = WithAlpha(GoldDark, 0.65f);
+    public static readonly Vector4 PanelBorder = WithAlpha(Gold, 0.60f);
 
     private static readonly (ImGuiCol Col, Vector4 Color)[] Colors =
     [

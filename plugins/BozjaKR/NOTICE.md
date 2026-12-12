@@ -1,0 +1,6 @@
+# BozjaKR 개발 참고 자료 및 라이선스
+
+BozjaKR은 한국 서버의 보즈야 남부전선과 자트노르 고원용으로 2026년 12월 12일에 작성했습니다. [GNU AGPL 3.0](LICENSE)을 적용합니다.
+
+- [BOCCHI 8ba4865](https://github.com/OhKannaDuh/BOCCHI/tree/8ba48655ebb7b3e6d37c401be5e60ca20569c981)에서 돌발 선별과 전투 모드 중복 전환 방지 방식을 참고했습니다.
+- [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c)의 테마와 위젯을 수정해 사용했습니다. Copyright (c) 2025 Faye. [MIT 라이선스](Ocelot-LICENSE.txt)를 함께 배포합니다.
