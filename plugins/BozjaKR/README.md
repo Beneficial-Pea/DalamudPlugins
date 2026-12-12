@@ -1,30 +1,122 @@
-# BozjaKR 0.2.0 한국어 실험판
+# BozjaKR · 보즈야 전선 도우미 KR
 
-한국 클라이언트에서 실행 검증 전입니다. 한국용 pulip/Dalamud 배포본 15.0.4.2-19-g3e17d2743 (API 15, 게임 버전 2026.11.25.0000.0000)과 .NET SDK 10.0.301로 빌드했습니다. 다른 한국용 배포판과의 호환성은 확인되지 않았습니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 로드하지 마세요. 구조체가 맞지 않으면 클라이언트가 종료될 수 있습니다. 외부 플러그인과 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.
+[← 플러그인 목록](../../README.md) · [한국어](#한국어) · [English](#english)
 
-## 시작
-1. RotationSolver Reborn, vnavmesh, Lifestream을 설치합니다. RSR의 ChangeOperatingMode 및 Henched, vnavmesh의 Nav.PathfindAvoid, Lifestream의 AethernetTeleportByPlaceNameId가 필요합니다.
-2. RSR을 끄고 다른 자동 전투·이동 도구 및 RSR 자동 시작 설정을 중지합니다. 주변 몹이 맞지 않도록 RSR에서 광역기를 끄세요. 지원 버전은 /rotation Settings AoEType Off 명령을 사용할 수 있습니다. 이 설정은 긴급 교전에도 적용됩니다. 플러그인은 RSR 광역기 설정을 바꾸지 않습니다.
-3. `/xlsettings` → 실험적 기능에서 사용자 지정 플러그인 저장소에 `https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/pluginmaster.json`을 추가합니다. 이미 LogMimic을 이 주소로 설치했다면 그대로 사용하세요. `/xlplugins`에서 **보즈야 전선 도우미 KR**을 검색해 설치하세요. 개발 플러그인으로 등록했던 버전은 먼저 비활성화하세요.
-4. 남부전선 또는 자트노르 고원에서 /bzkr 를 입력합니다. 먼저 **연동 점검**을 눌러 세 플러그인의 IPC 등록 여부를 확인하세요. 이 점검은 기동 상태와 채널 유무를 검사하며 실제 이동과 공격은 하지 않습니다. 해금한 에테라이트 버튼을 누르면 즉시 자동화가 시작됩니다. 창을 닫아도 계속됩니다. /bzkr stop 으로 중지합니다. 이미 접수된 교전 신청과 Lifestream 전송은 취소되지 않습니다.
+## 한국어
 
-## 동작과 확인할 사항
-- 시작 지점에서 가까운 에테라이트로 접근합니다. 주변에 없으면 데존을 시도합니다. 보즈야 1구역은 시작 거점, 2구역은 동·서쪽 중 선택, 3구역은 북쪽으로 분류했습니다. 자트노르는 남부·서부·북부로 나눴습니다. 좌표 경계는 근삿값입니다.
-- 구역 안에서 진행 중인 가까운 돌발 하나를 유지합니다. 대상은 선택 ID, 현재 참가 ID, 몹 ID가 전부 일치하는 적으로 제한합니다. NPC 대화나 물자 납품은 지원하지 않습니다. 도보 이동을 사용합니다. 몹을 직접 선택하는 것과 광역 피해는 별개입니다.
-- Henched는 돌발당 한 번 요청합니다. 몹이 없어도 유지하며 현재 돌발 인식이 끊긴 동안 대상을 비웁니다. 3.5초 연속 이탈, 사망, 중지 시 해제합니다. 실제로 적용된 RSR 상태를 읽지는 않습니다. 상태창은 요청한 모드와 플러그인 로드 이후 누적 전송 횟수를 표시합니다. 같은 돌발에서 몹이 바뀌어도 전송 횟수는 그대로여야 합니다.
-- 우회 반경은 기본 16m, 0이면 끕니다. 경로 앞 첫 위험 지점에 대해 경로를 새로 계산합니다. 여러 몹을 동시에 피하거나 시야·소리·레벨별 감지 거리를 정확히 판정하지 못합니다. 목적지 주변에서는 우회가 제한됩니다.
-- 일반 긴급 교전은 약 0.1초 간격으로 모집을 살피고 신청을 시도합니다. 입장 가능 상태에서 잔여 1~10초에 입장을 시도합니다. 실제 교전 진입 후 Auto로 전환합니다. 다른 구역에서 끝나면 전투 해제 후 데존 및 선택 거점 전송을 시도합니다. 참가 추첨, 파티장 조건, 데존 재사용 시간, 미해금 거점에는 영향을 받습니다.
-- 복수 모집, 지원하지 않는 버튼 문구, 교전명이 없는 확인창 등은 수동 조작이 필요할 수 있습니다. 첫 사용 시 모집창을 열고 상태창의 모집 정보와 남은 초를 비교하세요. 일기토와 공략전은 제외합니다. RSR Auto는 기믹을 회피하지 않습니다.
-- 실제 한국 서버에서 몹 ID, 경계, 이동 품질, 긴급 교전 UI 이벤트와 타이머 단위, 데존 확인 문구, 에테라이트 상호작용은 미검증입니다. 이상 시 즉시 /bzkr stop 후 필요하면 /rotation Off 와 /vnav stop 을 사용하세요.
+보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.2.0**을 공개합니다.
 
-## 소스와 재빌드
-.NET 10 SDK로 src에서 아래 명령을 실행합니다. DalamudLibPath는 현재 클라이언트와 일치하는 Dalamud.dll 등이 있는 폴더입니다.
+주로 돌고 싶은 구역을 하나 골라 두면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역에 긴급 교전이 뜨면 신청하고, 교전이 끝난 뒤에는 처음 선택한 구역으로 돌아오도록 만들었습니다. BOCCHI는 따로 설치하지 않아도 됩니다.
+
+> [!IMPORTANT]
+> 한국용 Dalamud API 15로 빌드한 **시험판**입니다. 실제 게임에서 이동 경로, 긴급 교전 신청·입장, 데존 후 복귀까지는 아직 확인하지 못했습니다. 처음에는 모집창과 캐릭터의 움직임을 함께 확인해 주세요.
+>
+> **창을 닫아도 계속 작동합니다.** 멈추려면 `/bzkr stop`을 입력하세요.
+
+### 주요 기능
+
+- **일반 돌발**에서는 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. RSR은 Henched로 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다.
+- **긴급 교전**은 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 입장하면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다.
+- **구역 복귀**는 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다.
+- **일반 몹 우회**는 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다.
+
+### 설치
+
+먼저 [Rotation Solver Reborn(RSR)](https://github.com/FFXIV-CombatReborn/RotationSolverReborn), [vnavmesh](https://github.com/awgil/ffxiv_navmesh), [Lifestream](https://github.com/NightmareXIV/Lifestream)을 설치해 주세요.
+
+1. `/xlsettings` → **실험적 기능**에서 아래 저장소를 추가하고 체크한 뒤 저장합니다. 로그미믹을 같은 주소로 설치했다면 바로 2번으로 넘어가세요.
+
+   ```text
+   https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/pluginmaster.json
+   ```
+
+2. `/xlplugins`에서 **보즈야 전선 도우미 KR**을 검색해 설치합니다. 개발 플러그인으로 쓰던 버전이 있다면 먼저 비활성화해 주세요.
+3. `/bzkr`을 열고 **연동 점검**을 누릅니다. 누락된 항목이 나오면 해당 플러그인의 설치 상태와 버전을 확인해 주세요.
+
+### 사용 방법
+
+1. RSR을 Off로 두고, RSR 자동 시작과 다른 자동 전투·이동 기능을 꺼 주세요. **주변 일반 몹까지 맞는다면** RSR의 광역기 설정도 확인하세요. 지원 버전에서는 `/rotation Settings AoEType Off`로 끌 수 있습니다. 이 설정은 긴급 교전에도 적용됩니다.
+2. 보즈야 남부전선이나 자트노르 고원에 들어가 `/bzkr`을 엽니다.
+3. **해금한 에테라이트 버튼을 누르면 바로 시작합니다.** 보즈야 2구역은 동쪽과 서쪽 중 원하는 거점을 고를 수 있습니다.
+4. 종료할 때는 창에서 **중지**를 누르거나 `/bzkr stop`을 입력합니다. 이미 접수된 교전 신청이나 Lifestream 전송은 취소되지 않습니다.
+
+### 명령어
+
+| 명령어 | 기능 |
+| --- | --- |
+| `/bzkr` | 설정 창 열기·닫기 |
+| `/bzkr stop` | 자동 이동과 전투 제어 중지 |
+
+### 사용 전 참고해 주세요
+
+- 우회 반경은 몹마다 다른 실제 인식 거리를 반영하지 않습니다. 여러 몹이 모여 있거나 목적지 바로 옆에 있는 경우에는 어그로가 생길 수 있습니다.
+- 모집이 여러 개 겹치거나 확인창에서 교전 이름을 찾지 못하면 직접 신청하거나 입장해야 할 수 있습니다. RSR Auto는 교전 기믹을 피하지 않습니다.
+- 구역 경계는 좌표로 추정합니다. NPC 대화와 물자 납품은 지원하지 않습니다.
+- 외부 플러그인 및 자동 플레이 사용은 게임 운영정책에 따라 제재를 받을 수 있습니다.
+
+### 문의
+
+오류가 나면 [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugins/issues)에 **BozjaKR**을 제목에 넣어 남겨 주세요. 맵과 구역, 돌발 또는 교전 이름, 문제가 생긴 시점, 상태창에 표시된 내용을 함께 적어 주시면 확인에 도움이 됩니다.
+
+---
+
+## English
+
+**BozjaKR 0.2.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
+
+> [!IMPORTANT]
+> Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run. **Closing the window leaves automation running.** Use `/bzkr stop` to stop it.
+
+### Features
+
+- Skirmishes use RSR Henched. The plugin selects enemies from your current skirmish and keeps Henched active between targets.
+- The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto on entry. Duels and raids are excluded.
+- After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends.
+- The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary.
+
+### Installation
+
+1. Install [Rotation Solver Reborn](https://github.com/FFXIV-CombatReborn/RotationSolverReborn), [vnavmesh](https://github.com/awgil/ffxiv_navmesh) and [Lifestream](https://github.com/NightmareXIV/Lifestream).
+2. Follow the [repository setup instructions](../../README.md#english). If you already use this repository for LogMimic, skip this step.
+3. Disable any development copy, then search for **보즈야 전선 도우미 KR** in `/xlplugins`. Install it, open `/bzkr` and select **연동 점검** to check the integrations.
+
+### Getting started
+
+Turn off RSR, automatic RSR startup and other combat or movement automation. Area attacks can still hit unrelated enemies. On supported RSR builds, `/rotation Settings AoEType Off` disables area attacks, including in CEs.
+
+Enter either zone and open `/bzkr`. **Selecting an unlocked aetheryte starts automation immediately.** Stopping the plugin does not cancel a submitted registration or a transfer already queued in Lifestream.
+
+Overlapping recruitment windows or unfamiliar prompts may require manual input. Area boundaries are approximate. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
+
+### Commands
+
+| Command | Function |
+| --- | --- |
+| `/bzkr` | Toggle the settings window |
+| `/bzkr stop` | Stop movement and combat automation |
+
+### Support
+
+Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugins/issues). Include BozjaKR in the title, the zone, area, event name, what happened and the status shown in the plugin window.
+
+---
+
+<details>
+<summary>빌드 환경 · 테스트 기록 · 소스 및 라이선스 / Build, tests and license</summary>
+
+한국용 pulip/Dalamud 15.0.4.2-19-g3e17d2743 (게임 버전 2026.11.25.0000.0000), .NET SDK 10.0.301 기준입니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 클라이언트가 종료될 수 있으므로 로드하지 마세요.
+
+연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Henched`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 잠시 끊기면 대상을 비우고 최대 3.5초 동안 Henched를 유지합니다.
+
+### 소스와 재빌드
+
+.NET 10 SDK로 [src](src/)에서 아래 명령을 실행합니다. DalamudLibPath는 현재 클라이언트와 일치하는 Dalamud.dll 등이 있는 폴더입니다.
 
     dotnet build BozjaKR -c Release -p:DalamudLibPath="D:/Dalamud/dev"
     dotnet run --project Tests
     dotnet run --project Smoke -- "D:/Dalamud/dev" BozjaKR/bin/Release/net10.0/BozjaKR.dll
 
-독립 실행 플러그인으로 BOCCHI 설치는 필요하지 않습니다. 원본 BOCCHI 8ba4865의 돌발 선별과 모드 중복 방지 방식을 참고해 2026-12-12에 새로 작성한 한국어 보즈야 전용 구현입니다. AGPL-3.0으로 제공합니다. DLL에 게임 및 외부 플러그인 라이브러리를 포함하지 않았습니다.
+독립 실행 플러그인으로 BOCCHI 설치는 필요하지 않습니다. 원본 BOCCHI 8ba4865의 돌발 선별과 모드 중복 방지 방식을 참고해 2026-12-12에 새로 작성한 한국어 보즈야 전용 구현입니다. [AGPL-3.0](LICENSE)으로 제공합니다. DLL에 게임 및 외부 플러그인 라이브러리를 포함하지 않았습니다.
 
 - https://github.com/OhKannaDuh/BOCCHI
 - https://github.com/OhKannaDuh/Ocelot
@@ -34,10 +126,12 @@
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 
-## 0.2.0 검증 범위
+### 0.2.0 검증 범위
 
 - 한국용 배포본 출처 https://github.com/pulip/dalamud-distrib/tree/main/kr
 - 사용한 배포 메타데이터는 verification/kr-version.json에 포함했습니다. 배포본 latest.7z의 MD5가 메타데이터와 일치했습니다. KR용 라이브러리는 재배포하지 않습니다.
 - Tests는 돌발 ID, 모드 유지, 교전 신청·입장 시점, 이동 중 경로 대체, 구역 판정 등 독립 로직을 검사합니다. Smoke는 실제 BozjaKR.dll과 한국용 Dalamud 어셈블리를 로드한 뒤 모의 서비스로 생성자, 이벤트 등록·해제, IPC 유무, RSR 명령 순서를 검사합니다.
 - Smoke에서 보이는 5, 1, 0은 각각 확인한 RSR 소스의 Henched, Auto, Off입니다. 비교한 소스 커밋은 RotationSolverReborn 3ed2d39, vnavmesh 38d2a24, Lifestream d478087입니다. 세 외부 플러그인과 실제로 통신하는 테스트는 아닙니다.
-- 게임 프로세스가 필요한 모집창 클릭, 이동 결과, 데존, 에테라이트 전송, 논글쿨은 검증 대상에 포함되지 않았습니다. 테스트 결과는 verification 폴더에 있습니다.
+- 게임 프로세스가 필요한 모집창 클릭, 이동 결과, 데존, 에테라이트 전송, 논글쿨은 검증 대상에 포함되지 않았습니다. 테스트 결과는 [verification](verification/) 폴더에 있습니다.
+
+</details>
