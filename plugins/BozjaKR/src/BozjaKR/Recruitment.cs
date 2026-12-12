@@ -8,6 +8,7 @@ namespace BozjaKR;
 unsafe sealed class Recruitment(IGameGui gui)
 {
     public string Info = "";
+    public bool Pending => selected != 0 || Imminent;
     public bool Imminent { get; private set; }
     long next, until;
     string name = "";

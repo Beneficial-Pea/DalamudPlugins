@@ -5,7 +5,7 @@
 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 <ImplicitUsings>enable</ImplicitUsings>
 <Nullable>enable</Nullable>
-<Version>0.4.6</Version>
+<Version>0.4.7</Version>
 <DalamudLibPath Condition="'$(DalamudLibPath)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudLibPath>
 </PropertyGroup>
 <ItemGroup>

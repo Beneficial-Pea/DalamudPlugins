@@ -548,6 +548,49 @@ foreach (uint zoneId in new uint[] { 920, 975 })
 Check(CampRoute.CanSelect(true,0,0,100) && !CampRoute.CanSelect(true,0,200,100)
     && !CampRoute.CanSelect(true,10,0,100), "click active area again except pending transfer or CE");
 
+static bool ReadyForProof(uint balance = 20_000_000, uint zone = 975, bool enabled = true, bool unlocked = true,
+    bool battle = false, bool fate = false, bool ce = false, bool transfer = false)
+    => ProofTrade.CanStart(zone, balance, enabled, unlocked, battle, fate, ce, transfer);
+Check(!ReadyForProof(19_999_999) && ReadyForProof() && ReadyForProof(20_500_000), "exchange at or above 20 million mettle");
+Check(!ReadyForProof(uint.MaxValue) && ReadyForProof(25_870_000), "reject invalid mettle above game cap");
+Check(!ReadyForProof(zone: 920) && !ReadyForProof(zone: 0), "no councilor trip outside Zadnor");
+Check(!ReadyForProof(enabled: false) && !ReadyForProof(unlocked: false), "exchange requires opt-in and honors unlock");
+Check(!ReadyForProof(battle: true) && !ReadyForProof(fate: true) && !ReadyForProof(ce: true) && !ReadyForProof(transfer: true), "defer during combat, skirmish, CE, or transfer");
+var exchange = new ProofTrade();
+exchange.Start(0);
+Check(!exchange.BeginTalk(1036756, 42, 100) && !exchange.BeginTalk(1036725, 0, 100), "reject quest NPC and missing actor");
+Check(exchange.BeginTalk(1036725, 42, 100) && exchange.Actor == 42 && exchange.Talking, "only exchange councilor starts dialogue");
+const string entryProof = "전과 인증서 교환";
+const string proofNameKr = "전과 인증서";
+const string promptKr = "보유 전과 21,000,000. 전과 20,000,000을 사용하여 전과 인증서 3장을 받겠습니까?";
+Check(!exchange.Confirm(promptKr, proofNameKr, 21_000_000), "no approval without menu selection");
+Check(exchange.Choose(["훈장 교환","전과 인증서에 관해 묻기"], entryProof)==-1 &&
+    exchange.Choose([entryProof, entryProof], entryProof)==-1, "no guessing missing or ambiguous entry");
+Check(exchange.Choose(["훈장 교환", "전과 인증서  교환", "취소"], entryProof)==1 &&
+    exchange.Choose([entryProof],entryProof)==-1, "exact localized menu once regardless of order");
+Check(!exchange.Confirm("전과 인증서 3장을 사용하여 훈장을 받겠습니까?", proofNameKr, 21_000_000) &&
+    !exchange.Confirm("소지품을 교환하겠습니까?", proofNameKr, 21_000_000), "reject honor spend and unrelated confirmation");
+Check(!exchange.Confirm(promptKr.Replace("3장","2장"), proofNameKr, 21_000_000) &&
+    !exchange.Confirm(promptKr.Replace("20,000,000","21,000,000"),proofNameKr,21_000_000) &&
+    !exchange.Confirm(promptKr,proofNameKr,20_999_999), "reject mismatched cost, quantity or changed balance");
+Check(exchange.Confirm(promptKr, proofNameKr, 21_000_000) && !exchange.Confirm(promptKr,proofNameKr,21_000_000), "submit exactly once");
+Check(!exchange.Observe(null) && !exchange.Observe(21_000_000) && !exchange.Observe(20_990_000) && !exchange.Observe(0),
+    "no success on missing data, stale value or unrelated loss");
+Check(exchange.Observe(1_000_000) && exchange.Step == ProofStep.Done, "verify exact mettle delta");
+exchange.Reset();
+Check(!exchange.Active && !exchange.Observe(1_000_000) && exchange.Actor == 0, "stop clears pending exchange");
+exchange.Start(500);
+Check(!exchange.Expired(120499) && exchange.Expired(120500) && !exchange.BeginTalk(1036725, 42, 120500), "bound the camp trip");
+exchange.Start(0);
+exchange.BeginTalk(1036725,42,1000);
+Check(exchange.Expired(31000), "dialogue timeout");
+exchange.Reset();
+exchange.Start(0);
+exchange.BeginTalk(1036725,42,100);
+exchange.Choose([entryProof],entryProof);
+Check(exchange.Confirm("전과 2천만으로 전과 인증서 3장을 교환하시겠습니까?",proofNameKr,20_000_000) &&
+    exchange.Observe(0), "20 million to zero is a valid confirmed exchange");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

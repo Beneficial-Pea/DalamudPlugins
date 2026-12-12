@@ -102,6 +102,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     void Stop()
     {
         try { EndFarm(); } catch (Exception e) { state = e.Message; farming = 0; }
+        ResetProofs();
         farmWindow.Reset(); observed.Clear(); focus = 0; nextScan = 0;
         dodge.Release();
         ResetAdvance();
@@ -161,7 +162,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 travel.Stop(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now);
                 return;
             }
-            if (me.IsDead) { EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
+            if (me.IsDead) { ResetProofs(); EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
             if (now < next) return;
             next = now + 100;
             var pos = me.Position;
@@ -171,7 +172,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (current != null && Rules.Regular(map, current->DynamicEventId) &&
                 current->State is DynamicEventState.Warmup or DynamicEventState.Battle)
             {
-                if (ceLast == 0) { EndFarm(); ResetAdvance(); emptySince = 0; ce.Reset(); transfers.Reset(); campRoute.Reset(); chase.Reset(); mountWait = travelWait = confirmUntil = 0; returning = false; triedMount = false; }
+                if (ceLast == 0) { ResetProofs(); EndFarm(); ResetAdvance(); emptySince = 0; ce.Reset(); transfers.Reset(); campRoute.Reset(); chase.Reset(); mountWait = travelWait = confirmUntil = 0; returning = false; triedMount = false; }
                 travel.Stop(); selected = 0; ceLast = now;
                 away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
                 home = false;
@@ -184,6 +185,11 @@ public unsafe partial class Plugin : IDalamudPlugin
                 if (now - ceLast < 2500) return;
                 ceLast = 0; home = away; travelWait = 0;
             }
+            if (proofs.Talking)
+            {
+                HandleProofs(pos, now);
+                return;
+            }
             if (!settings.Ce && ce.Info.Length > 0) ce.Reset();
             if (settings.Ce && ce.Poll(map, now, settings.BlockedCes))
             {
@@ -195,6 +201,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             {
                 travel.Stop(); state = "장판 회피 중"; return;
             }
+            if (HandleProofs(pos, now)) return;
             // Returning to the entrance (including after revival) must not leave
             // an idle runner waiting at the wrong camp.
             if (!home && selected == 0 && farming == 0 && movingAhead == 0 &&
@@ -223,13 +230,14 @@ public unsafe partial class Plugin : IDalamudPlugin
     }
     void ReturnHome(Vector3 pos, long now)
     {
-        var target = pad!;
+        var target = proofs.Active ? Rules.Pads(map)[0] : pad!;
+        string destination = proofs.Active ? "의정관 진지" : $"{target.Area}구역";
         if (Rules.Arrived(target, pos))
         {
             returning = home = away = false;
             travel.Stop(); campRoute.Reset(); transfers.Reset();
             travelWait = confirmUntil = 0;
-            state = $"{target.Area}구역 에테라이트 도착";
+            state = $"{destination} 에테라이트 도착";
             return;
         }
         if (cond[ConditionFlag.InCombat]) { travel.Stop(); state = "전투 종료 대기"; return; }
@@ -246,7 +254,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         var plan = campRoute.Next(map, target, pos, away, now);
         if (plan.Step == CampStep.Approach)
         {
-            state = $"{target.Area}구역 이동 · 에테라이트 접근 중";
+            state = $"{destination} 이동 · 에테라이트 접근 중";
             if (!travel.Go(pos, plan.Point, [], 0, now))
             { Stop(); state = "에테라이트 접근 실패 · 이동 경로 확인"; Show(); }
             return;
@@ -254,7 +262,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         travel.Stop();
         if (plan.Step == CampStep.Settle)
         {
-            state = $"{target.Area}구역 이동 · 에테라이트 연결 중";
+            state = $"{destination} 이동 · 에테라이트 연결 중";
             return;
         }
         if (plan.Step == CampStep.Transfer)
@@ -268,7 +276,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (services.Teleport(target.Name))
             {
                 transfers.Sent(); travelWait = now + 12000;
-                state = $"{target.Area}구역 에테라이트 전송 대기";
+                state = $"{destination} 에테라이트 전송 대기";
             }
             else
             {
@@ -303,6 +311,7 @@ public unsafe partial class Plugin : IDalamudPlugin
 
     void LeaveField(long now, bool defer)
     {
+        readProofAt = 0;
         dodge.Update(settings.Dodge, float.PositiveInfinity, false, now);
         entry.Reset();
         if (defer && selected != 0) selection.Defer(selected, now);

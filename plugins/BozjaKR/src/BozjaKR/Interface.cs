@@ -113,6 +113,7 @@ public unsafe partial class Plugin
         using var wrap = ImRaii.TextWrapPos(0);
         ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : travel.PlanningDetour ? "일반 몹 우회 경로 탐색 중" : state);
         if (ce.Info.Length > 0) ImGui.TextUnformatted(ce.Info);
+        if (run && settings.ExchangeProofs && proofStatus.Length > 0) ImGui.TextWrapped(proofStatus);
         if (settings.Advance && advance.Next.Id != 0)
         {
             using var color = ImRaii.PushColor(ImGuiCol.Text, OcelotTheme.GoldBright);
@@ -203,6 +204,12 @@ public unsafe partial class Plugin
     void Quick()
     {
         dirty |= ImGui.Checkbox(ControlLabel("장거리 자동 탑승", "Mount"), ref settings.Mount);
+        if (ImGui.Checkbox(ControlLabel("전과 2천만 달성 시 인증서 3장 교환", "ExchangeProofs"), ref settings.ExchangeProofs))
+        {
+            dirty = true;
+            if (!settings.ExchangeProofs && proofs.Active) Stop();
+        }
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("자트노르 고원에서만 작동합니다. 의정관에게 전과 2천만을 사용한 뒤 선택 구역으로 복귀합니다.");
         dirty |= ImGui.Checkbox(ControlLabel("다음 돌발 미리 이동", "Advance"), ref settings.Advance);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("진행할 돌발이 없을 때 선택 구역의 준비 중인 돌발이나 연계 예상 위치로 이동합니다.");
         dirty |= ImGui.Checkbox(ControlLabel("모든 구역의 긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
@@ -240,13 +247,13 @@ public unsafe partial class Plugin
     }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 설정창 자동 열기", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계 전과 의정관 인증서 교환", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 설정창 자동 열기", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.6");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.7");
         if (!page.Visible) return;
         switch (pageId)
         {

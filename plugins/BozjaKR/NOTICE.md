@@ -18,3 +18,30 @@ BozjaKR은 한국 서버의 보즈야 남부전선과 자트노르 고원용으�
 ## 0.4.6 참고 자료
 
 - [Lifestream](https://github.com/NightmareXIV/Lifestream/tree/d4780877826ab1042f6a587f94236bbd523a7aa0/Lifestream)과 [Botja](https://github.com/solenmingco/Botja/blob/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services/FateNavigationService.cs)의 거점 위치와 높이를 대조했습니다.
+
+## 0.4.7 참고 자료
+
+- [게임 데이터](https://github.com/xivapi/ffxiv-datamining/tree/master/csv/en)의 ENpcBase, Quest, CustomTalk 및 [의정관 대화](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/custom/007/CtsMycMedal_00719.csv)를 확인했습니다.
+- [ECommons](https://github.com/NightmareXIV/ECommons/tree/0c175f096d40f4bb339835185d4dff2988848dc3/ECommons/UIHelpers/AddonMasterImplementations)의 대화창 이벤트 처리를 참고했습니다. 아래는 해당 부분의 라이선스입니다.
+
+MIT License
+
+Copyright (c) 2023 NightmareXIV
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

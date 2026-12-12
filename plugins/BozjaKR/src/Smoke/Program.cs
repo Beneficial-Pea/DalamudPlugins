@@ -127,6 +127,34 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         if (Going() || !status.Contains("3구역") || !status.Contains("돌발 대기") || Stub.Transfers.Count != 1)
             throw new Exception("wrong waiting state");
         Console.WriteLine($"PASS {scenario.Zone} start > walk > Lifestream {scenario.Id} once > load > sector 3 standby");
+        if (scenario.Zone == 975)
+        {
+            if ((bool)options.GetType().GetField("ExchangeProofs")!.GetValue(options)!)
+                throw new Exception("proof exchange must be explicitly enabled");
+            var trip = entry.GetField("proofs", flags)!.GetValue(plugin)!;
+            object? Trade(string name, params object?[] values) => trip.GetType().GetMethod(name)!.Invoke(trip, values);
+            Trade("Start", 5200L);
+            position = scenario.End + Vector3.UnitX * 3.4f;
+            Step(5300); Step(5800);
+            if (!Stub.Transfers.SequenceEqual([3667u, 3664u])) throw new Exception("wrong councilor camp");
+            position = scenario.Entrance + Vector3.UnitX * 3.4f;
+            Step(8000);
+            var finish = entry.GetMethod("FinishExchange", flags)!;
+            finish.Invoke(plugin, [0u, 8100L]);
+            if (Going()) throw new Exception("return before confirmation");
+            Trade("BeginTalk", 1036725u, 42UL, 8400L);
+            Trade("Choose", new string[] { "훈장 교환", "전과 인증서 교환" }, "전과 인증서 교환");
+            Trade("Confirm", "전과 20,000,000으로 전과 인증서 3장 교환", "전과 인증서", 20_000_000u);
+            Trade("Observe", 0u);
+            finish.Invoke(plugin, [0u, 9700L]);
+            if (!Going()) throw new Exception("missing return to farm area");
+            Step(10000); Step(10500);
+            position = scenario.End + Vector3.UnitX * 5;
+            Step(13000);
+            if (Going() || !Stub.Transfers.SequenceEqual([3667u, 3664u, 3667u]))
+                throw new Exception("saved destination was not preserved");
+            Console.WriteLine("PASS mock proof trip > base 3664 > verified exchange > original camp 3667");
+        }
         command.Invoke(plugin, ["stop"]);
     }
     var rotation = entry.GetField("rotation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plugin)!;

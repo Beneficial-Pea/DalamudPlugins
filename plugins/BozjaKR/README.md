@@ -14,9 +14,21 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.6**을 공개합니다.
+**BozjaKR 0.4.7**을 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
+
+### 전과 인증서 자동 교환
+
+자트노르 고원에서 전과가 2천만 이상 쌓이면 시작 진지의 의정관에게 가서 **전과 20,000,000을 인증서 3장으로 교환**하고 원래 선택한 구역으로 돌아옵니다. 계급 25를 달성하고 의정관에게 교환 기능을 먼저 해금해 주세요.
+
+메인 창 **빠른 설정 → 전과 2천만 달성 시 인증서 3장 교환**을 켜면 자동 모드 실행 중에 작동합니다. 기본은 꺼짐입니다. 켜 둔 상태에서는 전과가 다시 2천만 이상 쌓일 때마다 교환합니다.
+
+- 진행 중인 교전이 끝날 때까지 기다립니다. 남부전선에서는 교환할 수 있다는 안내만 표시하며 자동 퇴장하지 않습니다.
+- 전과 인증서를 사용해 훈장을 받는 선택지는 누르지 않습니다. 확인창의 금액과 수량을 식별하지 못하거나 교환 결과가 확인되지 않으면 자동화를 중지합니다. 이때 다시 시작하기 전에 남은 전과를 확인해 주세요.
+- 교환을 확정한 뒤에는 플러그인을 중지해도 이미 보낸 요청이 취소되지 않습니다.
+
+### 0.4.6에서 달라진 점
 
 시작 거점에서 활동 구역을 눌러도 그 자리에 남아 있던 문제를 손봤습니다. 자트노르 고원에서 **3구역 아르마비르 진지**를 누르면 출발지 에테라이트까지 걸어가서 Lifestream으로 전송을 요청합니다. 목적지에 도착한 뒤 참여할 활동이 없으면 **3구역 에테라이트 · 돌발 대기**가 표시됩니다.
 
@@ -135,7 +147,13 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.6** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.7** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.7
+
+Enable **전과 2천만 달성 시 인증서 3장 교환** in quick settings to spend 20,000,000 mettle for three Proofs of Mettle whenever the threshold is reached during automation. This is off by default. Unlock Resistance honors at rank 25 first.
+
+In Zadnor, the plugin waits for combat to end, visits the Resistance councilor at the starting camp and returns to your selected camp after verifying the deduction. It leaves your proofs unspent. On the Southern Front it only shows a reminder. Check your balance before restarting if a transaction times out. Stopping cannot undo a submitted exchange.
 
 ### Changes in 0.4.6
 
@@ -247,6 +265,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.7 검증 범위
+
+- [독립 로직 테스트 211개](verification/test047.txt) · [한국용 라이브러리와 모의 전송 검사](verification/smoke047.txt)
+- 교환 조건, 메뉴 판별, 잘못된 수량과 중복 확인 차단, 전과 차감 검증, 자트노르 3구역과 시작 진지 사이의 왕복을 모의했습니다. 실제 한국어 대화창과 게임 내 교환은 확인하지 못했습니다.
 
 ### 0.4.6 검증 범위
 
