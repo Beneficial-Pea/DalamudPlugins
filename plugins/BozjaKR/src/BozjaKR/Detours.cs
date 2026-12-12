@@ -11,7 +11,7 @@ static class Detours
     public static bool Blocked(Vector3 a, Vector3 b, Threat mob, float radius)
     {
         // Escape from an existing overlap, but never use it to re-enter on the next leg.
-        if (Vector3.DistanceSquared(a, mob.Position) < radius * radius &&
+        if (Vector3.DistanceSquared(a, mob.Position) < (radius + mob.Extra) * (radius + mob.Extra) &&
             Vector3.Dot(a - mob.Position, b - a) >= 0 && mob.Intersects(a, a, radius)) return false;
         return mob.Intersects(a, b, radius);
     }
@@ -44,20 +44,20 @@ static class Detours
         // sight mob needs only the small collision ring, not the full hearing radius.
         foreach (var m in nearby)
         {
-            float outer = (radius + Margin) / MathF.Cos(MathF.PI / Samples);
+            float outer = (radius + m.Extra + Margin) / MathF.Cos(MathF.PI / Samples);
             for (int i = 0; i < Samples; i++)
             {
                 float angle = m.Facing + i * MathF.Tau / Samples;
                 var unit = new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
                 if (m.Kind == Sense.Sight && i > 3 && i < Samples - 3)
-                    Add(m.Position + unit * Math.Min(outer, 2.85f));
+                    Add(m.Position + unit * Math.Min(outer, m.Rear + .85f));
                 else Add(m.Position + unit * outer);
             }
             // Include the middle of a narrow pass even if no sample faces it exactly.
             foreach (var other in nearby)
             {
                 if (other.Position.X < m.Position.X || (other.Position.X == m.Position.X && other.Position.Z <= m.Position.Z)) continue;
-                float gap = Arrival.Horizontal(m.Position, other.Position) - 2 * radius;
+                float gap = Arrival.Horizontal(m.Position, other.Position) - 2 * radius - m.Extra - other.Extra;
                 if (gap >= .6f && gap < 2 * radius) Add((m.Position + other.Position) * .5f);
             }
         }

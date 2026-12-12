@@ -80,21 +80,16 @@ sealed class Presets(IDalamudPluginInterface api) : IPresets
     readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<int> zones = api.GetIpcSubscriber<int>("BossMod.Hints.ForbiddenZonesCount");
     readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<Vector3, bool> safe = api.GetIpcSubscriber<Vector3, bool>("BossMod.Hints.IsPositionSafe");
     public bool HasHints => zones.HasFunction && safe.HasFunction;
-    public bool Danger(Vector3 pos, Vector3 target, float hitbox)
+    public Vector3? Hazard(Vector3 pos, Travel travel, Vector3? step, float lookahead)
     {
         try
         {
-            if (!zones.HasFunction || zones.InvokeFunc() == 0) return false;
-            if (!safe.HasFunction) return false;
-            if (!safe.InvokeFunc(pos)) return true;
-            var delta = target - pos;
-            float distance = delta.Length();
-            if (distance < 0.1f) return false;
-            // A point outside BMR's local arena is also reported unsafe. Check the next few steps only.
-            var approach = pos + delta * (Math.Clamp(distance - hitbox - 0.5f, 0, 6) / distance);
-            return !safe.InvokeFunc(approach) || !safe.InvokeFunc(Vector3.Lerp(pos, approach, 0.5f));
+            if (!zones.HasFunction || zones.InvokeFunc() == 0 || !safe.HasFunction) return null;
+            var route = travel.Ahead();
+            if (route.Count == 0 && step.HasValue) route = [step.Value];
+            return Footing.Hazard(pos, route, lookahead, point => safe.InvokeFunc(point));
         }
-        catch { return false; }
+        catch { return null; }
     }
     public bool Available => get.HasFunction && create.HasFunction && set.HasFunction && active.HasFunction && clear.HasFunction;
     public bool Disabled => disabled.HasFunction && disabled.InvokeFunc();

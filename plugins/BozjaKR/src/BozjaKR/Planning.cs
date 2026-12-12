@@ -96,7 +96,7 @@ sealed class Engagement
 }
 
 enum Sense { Sight, Sound, Magic }
-readonly record struct Threat(Vector3 Position, Sense Kind = Sense.Sound, float Facing = 0)
+readonly record struct Threat(Vector3 Position, Sense Kind = Sense.Sound, float Facing = 0, float Extra = 0, float Rear = 2)
 {
     // Bozja/Zadnor species IDs from solenmingco/Botja MobAggroData (f25c557).
     public static Sense Classify(uint id) => id switch
@@ -110,13 +110,14 @@ readonly record struct Threat(Vector3 Position, Sense Kind = Sense.Sound, float 
     public bool Intersects(Vector3 a, Vector3 b, float radius)
     {
         if (Kind == Sense.Magic || radius <= 0) return false;
+        radius += Extra;
         var d = b - a;
         var offset = a - Position;
         float lengthSq = d.LengthSquared();
         float t = lengthSq > 0 ? -Vector3.Dot(offset, d) / lengthSq : 0;
         float closestSq = (offset + Math.Clamp(t, 0, 1) * d).LengthSquared();
         if (closestSq >= radius * radius) return false;
-        if (Kind == Sense.Sound || closestSq < 4) return true;
+        if (Kind == Sense.Sound || closestSq < Rear * Rear) return true;
         // Clip the segment to both edges of the 120-degree sight cone. Testing only
         // the closest point misses short diagonal crossings near the apex.
         var face = new Vector3(MathF.Sin(Facing), 0, MathF.Cos(Facing));
@@ -255,32 +256,57 @@ internal sealed class EntryPlan
     int attempt;
     public static bool Dismount(float distance, float radius, bool close)
         => close || distance <= Math.Min(12f, Math.Max(5f, radius * 0.55f));
+    public static bool CanLand(Vector3 pos, List<Threat> threats, float radius)
+        => radius <= 0 || !Detours.Unsafe(pos, threats, radius + .5f);
     Vector3? alternate;
     public void Reset() { attempt = 0; alternate = null; }
     public bool Retry() { alternate = null; return ++attempt <= 2; }
     public bool AtAlternate(Vector3 pos) => alternate is Vector3 p && Arrival.Horizontal(pos, p) <= 2.5f;
-    public Vector3 SafeGoal(Vector3 from, Vector3 center, float extent, List<Threat> mobs, float radius)
+    public bool TrySafeGoal(Vector3 from, Vector3 center, float extent, List<Threat> mobs, float radius, out Vector3 goal)
     {
-        var goal = Goal(center, extent);
-        if (radius <= 0 || !Detours.Unsafe(goal, mobs, radius)) { alternate = null; return goal; }
+        var intended = Goal(center, extent);
+        goal = intended;
+        if (radius <= 0 || mobs.Count == 0) { alternate = null; return true; }
+        bool Clear(Vector3 p) => !mobs.Any(m => Detours.Blocked(from, p, m, radius));
+        bool Safe(Vector3 p) => CanLand(p, mobs, radius);
+        bool centerSafe = Safe(intended);
+        // Don't keep switching between centre and flank as a patrol crosses the line.
         if (alternate is Vector3 saved && Arrival.Horizontal(saved, center) < extent &&
-            !Detours.Unsafe(saved, mobs, radius)) return saved;
+            Safe(saved) && Clear(saved))
+        {
+            goal = saved;
+            return true;
+        }
         alternate = null;
-        // Stay inside the event instead of shrinking the detection radius at its centre.
+        if (centerSafe && (Arrival.Horizontal(from, center) > extent + 55 || Clear(intended))) return true;
+
+        // Prefer a clear line to a point well inside the skirmish. If a full
+        // detour is needed, Travel must still validate every leg before moving.
         float best = float.PositiveInfinity;
+        Vector3? choice = null;
+        bool clear = false;
+        float start = MathF.Atan2(from.X - center.X, from.Z - center.Z);
         for (int ring = 1; ring <= 4; ring++)
         {
-            float distance = Math.Max(0, extent - 3) * ring / 4;
-            for (int i = 0; i < 16; i++)
+            float offset = Math.Max(0, extent - 4) * ring / 4;
+            for (int i = 0; i < 24; ++i)
             {
-                float angle = i * MathF.Tau / 16;
-                var point = center + distance * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
-                float score = Arrival.Horizontal(from, point) + 1.15f * distance;
-                if (score >= best || Detours.Unsafe(point, mobs, radius + .5f)) continue;
-                alternate = point; best = score;
+                float angle = start + i * MathF.Tau / 24;
+                var point = center + offset * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
+                float cost = Arrival.Horizontal(from, point) + 1.15f * offset;
+                if ((clear && cost >= best) || !Safe(point)) continue;
+                bool direct = Clear(point);
+                if (!direct && (clear || centerSafe)) continue;
+                if (clear == direct && cost >= best) continue;
+                clear = direct; choice = point; best = cost;
             }
         }
-        return alternate ?? goal;
+        if (choice is Vector3 safe)
+        {
+            alternate = goal = safe;
+            return true;
+        }
+        return centerSafe;
     }
     public Vector3 Goal(Vector3 center, float radius)
     {
@@ -298,14 +324,17 @@ internal readonly record struct PullRoute(Vector3 Point, int Risk)
         var delta = from - target; delta.Y = 0;
         if (delta.LengthSquared() < .001f) delta = Vector3.UnitX;
         var unit = Vector3.Normalize(delta);
-        if (!mobs.Any(m => m.Intersects(from, target, radius) || m.Intersects(target, target, radius + hitbox + 1)))
+        if (!mobs.Any(m => m.Intersects(from, target, radius + 1.5f) || m.Intersects(target, target, radius + hitbox + 2)))
             return new(target, 0);
         Vector3? alternate = null;
-        foreach (float angle in new float[] { 0, 0.52f, -0.52f, 1.05f, -1.05f, 1.57f, -1.57f })
+        // Sweep both sides from near to far. A neutral can cover the entire
+        // near half while leaving a safe melee position behind the target.
+        for (int i = 0; i < 16; ++i)
         {
+            float angle = (i % 2 == 0 ? -i / 2 : (i + 1) / 2) * (MathF.Tau / 16);
             var side = Vector3.Transform(unit, Quaternion.CreateFromAxisAngle(Vector3.UnitY, angle));
             var point = target + side * (hitbox + 1.7f);
-            if (Arrival.Horizontal(center, point) > eventRadius || mobs.Any(m => m.Intersects(point, point, radius))) continue;
+            if (Arrival.Horizontal(center, point) > eventRadius || mobs.Any(m => m.Intersects(point, point, radius + .5f))) continue;
             if (Travel.FirstRisk(from, point, [point], mobs, radius) == null) return new(point, 1);
             alternate ??= point;
         }

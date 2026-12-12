@@ -18,6 +18,17 @@
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
+### 0.4.10에서 달라진 점
+
+돌발 바로 앞까지 잘 돌아가다가도 안으로 들어가는 순간 일반 몹이 따라붙는 경우가 있었습니다. 이번에는 진입 지점을 고를 때부터 탈것에서 내려 첫 대상을 잡으러 갈 때까지 주변 몹을 계속 살피도록 바꿨습니다.
+
+- 중앙으로 가는 길이 막혀 있으면 돌발 안쪽에서 다른 진입 지점을 찾습니다. 한 번 고른 길이 여전히 안전하면 그대로 갑니다.
+- 순찰하는 몹은 최근 이동 방향과 몸을 돌리는 방향을 살핍니다. 하차 직전에도 한 번 더 확인하고, 몹이 길을 가로지르면 이전 경로로 계속 달리지 않습니다.
+- 돌발 몹 앞에 일반 몹이 바짝 붙어 있으면 옆이나 뒤에서 공격할 자리가 있는지 확인합니다. 마법 감지형도 돌발 진입과 전투 접근 중에는 피합니다.
+- 보모리가 인식한 장판은 이동 경로의 굽은 구간까지 약 1m 간격으로 확인합니다.
+
+**설정 → 이동 → 우회 반경**은 기존 값을 유지합니다. 기본은 16m이며 0으로 설정하면 일반 몹을 우회하지 않습니다. 들어갈 자리가 전혀 없으면 잠시 기다립니다. 참가 전에는 20초 동안 자리가 나지 않으면 해당 돌발을 60초간 건너뜁니다. 이미 참가한 돌발은 계속 확인합니다.
+
 ### 0.4.9에서 달라진 점
 
 돌발 도중 다음 몹이 나오기를 기다리고 있는데 다른 돌발로 출발하던 문제를 손봤습니다. 이미 참가한 돌발은 잠깐 대상이 없거나 길이 막혀도 계속 진행합니다. 목록에서 사라지면 최대 15초 동안 다시 확인합니다. 현재 돌발 제외와 긴급 교전 자동 입장은 그대로 작동합니다.
@@ -161,7 +172,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.9** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.10** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.10
+
+Skirmish entry now checks the approach, the dismount point and the route to the first enemy. The plugin estimates short patrol movements and turns, checks for magic-sensitive enemies near combat and looks for a safe flank when the center is blocked. If BossMod Reborn reports hazards, the plugin checks the upcoming route at roughly one-meter intervals, including corners. Your existing avoidance radius is preserved.
 
 ### Changes in 0.4.9
 
@@ -287,6 +302,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.10 검증 범위
+
+- 한국용 Dalamud 15.0.4.2 기준으로 [로직 테스트 294개](verification/test0410.txt)와 [모의 점검 33개](verification/smoke0410.txt)를 통과했습니다.
+- 평지에 일반 몹 5마리를 배치한 모의 상황 240개에서 진입 지점까지의 모든 구간을 검사했습니다. 161개는 직선으로, 79개는 우회해서 설정한 감지 범위를 피했습니다. 별도로 순찰 방향 전환, 하차 직전 접근, 진입 지점이 모두 막힌 상황과 굽은 길의 장판을 검사했습니다.
+- 실제 게임의 높낮이, 감지 판정과 회피 성공률은 검증하지 못했습니다. 광역 공격에 일반 몹이 맞거나 몹이 갑자기 방향을 바꾸면 어그로가 생길 수 있습니다.
 
 ### 0.4.9 검증 범위
 

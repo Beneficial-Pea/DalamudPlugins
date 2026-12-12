@@ -455,7 +455,7 @@ Check(Walk(single,0).Path.SequenceEqual([end]), "disabled avoidance leaves mesh 
 Check(Walk([new(new(50,0,0),Sense.Magic)],16).Path.SequenceEqual([end]), "no ordinary movement detour for magic");
 Check(Travel.FirstRisk(zero,end,[new(-15,0,0),end],[new(new(3,0,0))],10)!=null,"outward escape cannot authorize later re-entry");
 var approachGoal = new EntryPlan();
-var displaced = approachGoal.SafeGoal(zero,end,32,[new(end)],16);
+Check(approachGoal.TrySafeGoal(zero,end,32,[new(end)],16,out var displaced), "centre occupied but alternate exists");
 Check(Arrival.Horizontal(end,displaced) is > 16 and < 32 && approachGoal.AtAlternate(displaced),"enter arena on safe side of occupied centre");
 var movingNav = new FakeNav { Ready = true };
 var guardTrip = new Travel(movingNav);
@@ -655,6 +655,92 @@ quick.Field(true,0);
 Check(quick.Active == Mode.Manual && quick.Commands == 1, "immediate Manual on first joined tick");
 for (int t = 33; t < 30000; t += 33) quick.Field(true,t);
 Check(quick.Commands == 1, "no repeated Manual on fast polls");
+
+var forecast = new Patrols();
+List<Threat> Scan(long time, float x, float z, float facing = 0, Sense kind = Sense.Sound, bool engage = true, ulong id = 1)
+{
+    List<Threat> result = [];
+    forecast.Observe(result,id,new(x,0,z),facing,kind,1,engage,time);
+    return result;
+}
+Scan(0,38,19);
+var crossingPatrol = Scan(200,38,18);
+Check(crossingPatrol.Count == 2 && !crossingPatrol[0].Intersects(zero,end,16) &&
+    crossingPatrol[1].Intersects(zero,end,16), "incoming patrol recognized before current footprint crosses path");
+var patrolWalk = Walk(crossingPatrol,16);
+Check(patrolWalk.Moves == 1 && patrolWalk.Path.Count > 1 &&
+    Travel.FirstRisk(zero,end,patrolWalk.Path,crossingPatrol,16) == null, "single safe detour around current and projected footprints");
+Check(Scan(233,38,18).Count == 2, "short polling interval retains estimate");
+Check(Scan(400,38,18,id:2).Count == 1 && Scan(420,70,5).Count == 1, "no forecast across spawns or teleport");
+Scan(600,70,4);
+Check(Scan(1300,70,3).Count == 1, "observation gap discards motion");
+forecast.Reset();
+Scan(0,50,9,MathF.PI-.02f,Sense.Sight);
+Check(Scan(200,50,9,-MathF.PI+.02f,Sense.Sight).Count == 1, "angle wrapping does not produce a false turn");
+Check(Scan(400,50,9,-2.65f,Sense.Sight).Count == 2, "turning mob keeps current and approaching cones");
+Check(Scan(500,45,7,0,Sense.Magic,false).Count == 0 && Scan(500,45,7,0,Sense.Magic,true).Any(t=>t.Intersects(zero,end,16)),
+    "magic detection guarded near combat without changing ordinary travel");
+Check(Scan(700,45,7,0,Sense.Sight,true,id:3).Count == 1 && !Scan(750,45,7,0,Sense.Sight,true,id:3)[0].Intersects(zero,end,16),
+    "clear rear lane is not treated as a full circle");
+var flank = new EntryPlan();
+List<Threat> lineBlocked = [new(new(68,0,0))];
+Check(flank.TrySafeGoal(new(40,0,0),end,36,lineBlocked,10,out var corner) && corner != end &&
+    Arrival.Horizontal(corner,end) <= 32.01f && Travel.FirstRisk(new(40,0,0),corner,[corner],lineBlocked,10) == null,
+    "clear centre behind patrol selects reachable flank inside event");
+Check(flank.TrySafeGoal(new(41,0,0),end,36,[new(new(68,0,28))],10,out var sameCorner) && corner == sameCorner,
+    "keep safe entry instead of flipping as patrol moves away");
+Check(flank.TrySafeGoal(new(41,0,0),end,36,[new(corner)],10,out var newCorner) &&
+    corner != newCorner && EntryPlan.CanLand(newCorner,[new(corner)],10), "invalidated flank replanned immediately");
+Check(!flank.TrySafeGoal(zero,end,15,[new(end)],16,out _), "no blind rush into fully covered skirmish");
+Check(flank.TrySafeGoal(zero,end,15,[new(end)],0,out var unrestricted) && unrestricted == end,
+    "zero radius still disables aggro avoidance");
+Check(!EntryPlan.CanLand(new(38,0,0),crossingPatrol,16) && EntryPlan.CanLand(new(38,0,-8),crossingPatrol,16),
+    "no dismount where a patrol is about to walk");
+var coastNav = new FakeNav { Ready = true };
+var coast = new Travel(coastNav);
+coast.Go(zero,end,[],16,0);
+coastNav.Pending.SetResult([end]);
+coast.Go(zero,end,[],16,100);
+Check(coast.CanCoast(zero,crossingPatrol,16) && !coast.CanCoast(new(22,0,0),crossingPatrol,16),
+    "recheck active route through dismount");
+coast.Go(new(25,0,0),end,crossingPatrol,16,130,strict:true);
+Check(!coastNav.Running && coastNav.Stops == 1, "brake before entering forecast footprint during approach");
+Check(Footing.Hazard(zero,[new(2,0,0),new(2,0,18)],10,p => p.Z is < 4.8f or > 5.2f) == new Vector3(2,0,5),
+    "narrow hazard after waypoint detected");
+Check(Footing.Hazard(zero,[new(2,0,0),new(2,0,18)],10,p => p.Z < 11) == null, "bounded hazard checks");
+Check(Footing.Hazard(zero,[end],7,p=>p.X is < 1.9f or > 2.1f) == new Vector3(2,0,0), "thin hazard missed by endpoint and midpoint probes");
+Check(Footing.Hazard(zero,[],7,_=>false) == zero, "current position tested while idle");
+var layouts410 = new Random(944);
+int reachable410 = 0, direct410 = 0, verified410 = 0;
+for (int i = 0; i < 240; ++i)
+{
+    var layout = Enumerable.Range(0,5).Select(k => new Threat(new(60+k*10,0,layouts410.Next(-30,31)),
+        k%2==0?Sense.Sight:Sense.Sound,layouts410.NextSingle()*MathF.Tau,.85f,3)).ToList();
+    var landing = new EntryPlan();
+    if (!landing.TrySafeGoal(new(30,0,0),end,35,layout,16,out var spot410)) continue;
+    if (!EntryPlan.CanLand(spot410,layout,16) || Arrival.Horizontal(spot410,end)>31.01f) throw new Exception("invalid landing");
+    ++reachable410;
+    Vector3 origin410 = new(30,0,0);
+    if (Travel.FirstRisk(origin410,spot410,[spot410],layout,16)==null) ++direct410;
+    var mesh410 = new FakeNav { Ready = true };
+    var route410 = new Travel(mesh410);
+    for (int tick = 0; tick < 70 && !mesh410.Running; tick++)
+    {
+        if (!route410.Go(origin410,spot410,layout,16,tick * 100,strict:true)) break;
+        if (mesh410.Queries > 0) mesh410.Pending.TrySetResult([mesh410.From,mesh410.Goal]);
+    }
+    if (!mesh410.Running) continue;
+    if (Travel.FirstRisk(origin410,spot410,mesh410.Path,layout,16) != null ||
+        Arrival.Horizontal(mesh410.Path[^1],spot410) > .1f) throw new Exception("unsafe arena entry command");
+    ++verified410;
+}
+Console.WriteLine($"Verified complete approaches: {verified410}/240");
+Check(verified410 >= 230, "no unsafe movement commands on five-mob approaches");
+var wrapPull = PullRoute.Choose(zero,new(30,0,0),1,new(30,0,0),30,[new(new(19,0,0))],12);
+Check(wrapPull.Risk == 2 && wrapPull.Point.X > 30 && !Detours.Unsafe(wrapPull.Point,[new(new(19,0,0))],12),
+    "use far side if neutral covers whole near half of melee ring");
+Console.WriteLine($"Entry simulation: {reachable410}/240 safe destinations, {direct410} clear approaches");
+Check(reachable410 >= 220 && direct410 >= 90, "mixed five-mob arena entrances retain safe landing options");
 
 class FakePresets : IPresets
 {

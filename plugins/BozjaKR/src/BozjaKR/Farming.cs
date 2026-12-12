@@ -81,7 +81,7 @@ public unsafe partial class Plugin
                 float distance = Arrival.Horizontal(pos, p);
                 if (MountForTrip(distance, now)) return;
                 state = "사냥 지점 이동 · " + name;
-                if (!travel.Go(pos, p, Threats(mobs, pos), radius, now)) retryFarm = now + 10000;
+                if (!travel.Go(pos, p, Threats(mobs, pos, now), radius, now)) retryFarm = now + 10000;
             }
             else
             {
@@ -100,7 +100,7 @@ public unsafe partial class Plugin
         }
         float gap = Arrival.Horizontal(pos, aim.Position) - aim.HitboxRadius;
         if (cond[ConditionFlag.Mounted] && gap < 14 && Dismount(now)) return;
-        var threats = Threats(mobs, pos, farmTarget);
+        var threats = Threats(mobs, pos, now, farmTarget, engaging: true);
         var route = PullRoute.Choose(pos, aim.Position, aim.HitboxRadius, aim.Position, 20, threats, radius);
         if (route.Risk == 3 && gap > 2.9f && !combat)
         {

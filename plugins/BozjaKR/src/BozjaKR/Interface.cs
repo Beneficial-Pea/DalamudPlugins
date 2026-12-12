@@ -285,7 +285,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.9");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.10");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -310,7 +310,7 @@ public unsafe partial class Plugin
                     }
                     SliderWidth("우회 반경");
                     dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
-                    ImGui.TextUnformatted("0으로 설정하면 일반 몬스터 우회를 끕니다. 전투 중 장판 회피는 전투 메뉴에서 설정하세요.");
+                    ImGui.TextWrapped("돌발 진입과 하차 중에도 일반 몹의 이동 방향과 감지 범위를 확인합니다. 0으로 설정하면 우회를 끕니다.");
                 }
                 break;
             case "combat":

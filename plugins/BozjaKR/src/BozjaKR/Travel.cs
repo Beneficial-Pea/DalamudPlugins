@@ -26,11 +26,15 @@ sealed class Travel(INavigation nav)
     bool active, recovery, detour;
     int failures, retries, interruptions;
     long since = -1, loadingSince = -1, lastCheck, sentAt, progressAt;
-    public Vector3 Ahead(Vector3 position)
+    public List<Vector3> Ahead() => active && nav.Running ? nav.Path : [];
+
+    // Dismount may take several ticks. Don't keep an old movement command
+    // alive through a newly occupied approach, even when Go is not being polled.
+    public bool CanCoast(Vector3 from, List<Threat> mobs, float radius)
     {
-        if (!active || !nav.Running) return position;
+        if (!active || pending != null || !nav.Running) return false;
         var path = nav.Path;
-        return path.Count == 0 ? position : path[0];
+        return path.Count != 0 && (radius <= 0 || !Imminent(from, path, mobs, radius + 1, 14));
     }
     public bool Loading { get; private set; }
     public int Moves { get; private set; }
@@ -72,7 +76,7 @@ sealed class Travel(INavigation nav)
         // Keep moving while there is safe ground ahead. Never run into a mob
         // while IPC is busy or an earlier route is waiting for a retry.
         if (active && radius > 0 && mobs.Count != 0 && nav.Running &&
-            Imminent(from, nav.Path, mobs, radius, strict ? 7 : 5))
+            Imminent(from, nav.Path, mobs, radius, strict ? 11 : 6))
         {
             nav.Stop(); active = false; lastCheck = 0;
         }

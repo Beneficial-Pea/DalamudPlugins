@@ -44,6 +44,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     readonly Chase chase = new();
     readonly Approach approach = new();
     readonly EntryPlan entry = new();
+    readonly Patrols patrols = new();
     readonly ReturnBudget transfers = new();
     readonly CampRoute campRoute = new();
     readonly Selection selection = new();
@@ -111,7 +112,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     {
         try { EndFarm(); } catch (Exception e) { state = e.Message; farming = 0; }
         ResetProofs();
-        farmWindow.Reset(); observed.Clear(); focus = 0; nextScan = 0;
+        patrols.Reset(); farmWindow.Reset(); observed.Clear(); focus = 0; nextScan = 0;
         dodge.Release();
         ResetAdvance();
         reserve.Release();
@@ -163,7 +164,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             var me = objects.LocalPlayer;
             if (me == null || loading)
             {
-                campRoute.Reset();
+                patrols.Reset(); campRoute.Reset();
                 if (home) state = $"{pad!.Area}구역 이동 · 로딩 중";
                 travel.Stop(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now);
                 return;
@@ -239,13 +240,23 @@ public unsafe partial class Plugin : IDalamudPlugin
         catch (Exception e) { Stop(); state = "중단 · " + e.Message; Show(); }
     }
     Vector3? blockedStep;
-    bool Guard(Vector3 pos, long now)
+    bool Danger(Vector3 pos, Vector3? target = null, float hitbox = 0)
     {
-        Vector3 step = blockedStep ?? (settings.Dodge ? travel.Ahead(pos) : pos);
-        bool danger = settings.Dodge && presets.Danger(pos, step, 0);
-        blockedStep = danger ? step : null;
-        return dodge.Update(settings.Dodge, float.PositiveInfinity, danger, now);
+        if (!settings.Dodge) { blockedStep = null; return false; }
+        Vector3? step = blockedStep;
+        if (step.HasValue && Arrival.Horizontal(pos, step.Value) > 12) step = null;
+        if (!step.HasValue && target.HasValue)
+        {
+            var delta = target.Value - pos;
+            float distance = delta.Length();
+            if (distance > hitbox + .5f) step = pos + delta * ((distance - hitbox - .5f) / distance);
+        }
+        var hazard = presets.Hazard(pos, travel, step, cond[ConditionFlag.Mounted] ? 10 : 7);
+        blockedStep = hazard.HasValue && hazard.Value != pos ? hazard : null;
+        return hazard.HasValue;
     }
+    bool Guard(Vector3 pos, long now)
+        => dodge.Update(settings.Dodge, float.PositiveInfinity, Danger(pos), now);
     void ReturnHome(Vector3 pos, long now)
     {
         var target = proofs.Active ? Rules.Pads(map)[0] : pad!;
@@ -333,6 +344,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     void ClearSelection()
     {
         selected = 0;
+        blockedStep = null;
         encounter.Reset();
         retryApproach = 0;
     }
@@ -387,10 +399,20 @@ public unsafe partial class Plugin : IDalamudPlugin
             (selected != 0 && MobId(o) == selected) || (Yamatsumi.Encounter(map, selected) && Yamatsumi.Koja(o.NameId))) &&
             !o.IsDead && o.IsTargetable && o.StatusFlags.HasFlag(StatusFlags.Hostile) &&
             (o.StatusFlags & (StatusFlags.PartyMember | StatusFlags.AllianceMember | StatusFlags.Friend)) == 0).ToList();
-    List<Threat> Threats(List<IBattleNpc> mobs, Vector3 pos, ulong skip = 0, HashSet<ulong>? linked = null)
-        => radius <= 0 ? [] : mobs.Where(m => m.GameObjectId != skip && MobId(m) == 0 && linked?.Contains(m.GameObjectId) != true &&
-            !m.StatusFlags.HasFlag(StatusFlags.InCombat) && Vector3.DistanceSquared(m.Position, pos) < 8100)
-            .Select(m => new Threat(m.Position, Threat.Classify(m.BaseId), m.Rotation)).ToList();
+    List<Threat> Threats(List<IBattleNpc> mobs, Vector3 pos, long now, ulong skip = 0,
+        HashSet<ulong>? linked = null, bool engaging = false)
+    {
+        List<Threat> result = [];
+        if (radius <= 0) return result;
+        foreach (var m in mobs)
+        {
+            if (m.GameObjectId == skip || MobId(m) != 0 || linked?.Contains(m.GameObjectId) == true ||
+                m.StatusFlags.HasFlag(StatusFlags.InCombat) || Vector3.DistanceSquared(m.Position, pos) >= 8100) continue;
+            patrols.Observe(result, m.GameObjectId, m.Position, m.Rotation, Threat.Classify(m.BaseId),
+                m.HitboxRadius, engaging, now);
+        }
+        return result;
+    }
     bool MountUnlocked(uint id) => client.IsLoggedIn && data.GetExcelSheet<Mount>().GetRowOrDefault(id) is { } row && unlocks.IsMountUnlocked(row);
     bool MountForTrip(float distance, long now)
     {
@@ -444,7 +466,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         }
         if (MountForTrip(distance, now)) return;
         state = "다음 돌발로 미리 이동 중";
-        if (!travel.Go(pos, goal.Position, Threats(Hostiles(), pos), radius, now))
+        if (!travel.Go(pos, goal.Position, Threats(Hostiles(), pos, now), radius, now))
         {
             // A speculative route must never block the actual skirmish.
             advance.Drop(goal.Id);
@@ -454,8 +476,15 @@ public unsafe partial class Plugin : IDalamudPlugin
     }
     void EnterField(Vector3 pos, Vector3 center, float extent, List<Threat> threats, long now)
     {
-        var goal = entry.SafeGoal(pos, center, extent, threats, radius);
-        if (Arrival.Horizontal(pos, goal) <= 2.5f)
+        if (!entry.TrySafeGoal(pos, center, extent, threats, radius, out var goal))
+        {
+            travel.Stop();
+            state = "일반 몹 이동 대기 · 안전한 진입 지점 탐색";
+            if (emptySince == 0) emptySince = now;
+            if (!encounter.Joined && now - emptySince >= 20000) LeaveField(now, true);
+            return;
+        }
+        if (Arrival.Horizontal(pos, goal) <= 2.5f && EntryPlan.CanLand(pos, threats, radius))
         {
             travel.Stop();
             if (emptySince == 0) emptySince = now;
@@ -465,7 +494,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         else
         {
             emptySince = 0;
-            if (travel.Go(pos, goal, threats, radius, now, strict: Arrival.Horizontal(pos, center) < extent + 8)) return;
+            if (travel.Go(pos, goal, threats, radius, now, strict: Arrival.Horizontal(pos, center) < extent + 30)) return;
         }
         travel.Stop();
         emptySince = 0;
@@ -563,7 +592,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (rotation.InField && !inside)
         {
             targets.Target = null;
-            dodge.Update(settings.Dodge, float.PositiveInfinity, settings.Dodge && presets.Danger(pos, fate?.Position ?? pos, 0), now);
+            dodge.Update(settings.Dodge, float.PositiveInfinity, Danger(pos, fate?.Position), now);
             rotation.Track(false, fate != null, complete, now);
             if (dodge.Avoiding || ce.Imminent)
             { travel.Stop(); state = "돌발 재인식 대기"; return; }
@@ -585,16 +614,17 @@ public unsafe partial class Plugin : IDalamudPlugin
         var mobs = Hostiles();
         bool yamatsumi = inside && Yamatsumi.Encounter(map, selected);
         var linked = yamatsumi ? LinkedKoja(mobs, fate.Position, fate.Radius + 3) : null;
-        var threats = Threats(mobs, pos, linked: linked);
+        var threats = Threats(mobs, pos, now, linked: linked, engaging: inside || distance <= fate.Radius + 30);
         if (cond[ConditionFlag.Mounted])
         {
             bool close = inside && mobs.Any(m => MobId(m) == selected && Arrival.Horizontal(pos, m.Position) < 12 + m.HitboxRadius);
-            if (!EntryPlan.Dismount(distance, fate.Radius, close || entry.AtAlternate(pos)))
+            if (!EntryPlan.Dismount(distance, fate.Radius, close || entry.AtAlternate(pos)) ||
+                !EntryPlan.CanLand(pos, threats, radius))
             {
                 state = "돌발 안쪽 진입 · " + fate.Name.TextValue;
                 EnterField(pos, fate.Position, fate.Radius, threats, now); return;
             }
-            if (Dismount(now, distance > 6)) return;
+            if (Dismount(now, distance > 6 && travel.CanCoast(pos, threats, radius))) return;
         }
         if (inside)
         {
@@ -621,7 +651,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             state = aim == null ? "돌발 대상 대기" : linked != null ? "세살신 보호 연결 · " + aim.Name.TextValue : aim.Name.TextValue;
             if (aim == null)
             {
-                bool yieldMove = dodge.Update(settings.Dodge, float.PositiveInfinity, settings.Dodge && presets.Danger(pos, fate.Position, 0), now);
+                bool yieldMove = dodge.Update(settings.Dodge, float.PositiveInfinity, Danger(pos, fate.Position), now);
                 chase.Reset(); approach.Reset();
                 if (!entry.AtAlternate(pos) && Arrival.Search(distance, yieldMove, ce.Imminent))
                 {
@@ -637,7 +667,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             emptySince = 0; entry.Reset();
             float gap = Arrival.Horizontal(pos, aim.Position) - aim.HitboxRadius;
             if (targets.Target?.GameObjectId != aim.GameObjectId) { chase.Reset(); travel.Stop(); return; }
-            bool danger = settings.Dodge && presets.Danger(pos, aim.Position, aim.HitboxRadius);
+            bool danger = pick.Route.Risk > 0 ? Danger(pos, pick.Route.Point) : Danger(pos, aim.Position, aim.HitboxRadius);
             bool fallback = approach.NeedsPath(aim.GameObjectId, pos, gap, danger || dodge.Avoiding, now);
             bool cautious = pick.Route.Risk > 0;
             if (dodge.Update(settings.Dodge, fallback || cautious ? float.PositiveInfinity : gap, danger, now))
