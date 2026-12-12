@@ -100,9 +100,9 @@ record struct Widget(string Text, nint Node, nint Group);
 static class RecruitmentPlan
 {
     public static string Clean(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
-    public static Offer Choose(uint map, List<Offer> offers, ushort selected)
+    public static Offer Choose(uint map, List<Offer> offers, ushort selected, IReadOnlySet<ushort>? blocked = null)
     {
-        var eligible = offers.Where(o => Rules.Regular(map, o.Id) && (o.Register || o.Enter));
+        var eligible = offers.Where(o => Rules.Regular(map, o.Id) && blocked?.Contains(o.Id) != true && (o.Register || o.Enter));
         return eligible.OrderByDescending(o => o.Enter && Rules.Enter(o.Seconds))
             .ThenByDescending(o => o.Id == selected)
             .ThenByDescending(o => o.Enter)
@@ -140,5 +140,32 @@ sealed class Chase
         if (id != target) { moving = false; target = id; }
         moving = gap > (moving ? 2.0f : 2.9f);
         return moving;
+    }
+}
+
+internal static class Arrival
+{
+    public static float Horizontal(Vector3 a, Vector3 b) => Vector2.Distance(new(a.X, a.Z), new(b.X, b.Z));
+    public static ushort Current(ushort reported, ushort context) => reported != 0 ? reported : context;
+    public static bool Search(float distance, bool inCombat, bool avoiding, bool imminent)
+        => distance > 6 && !inCombat && !avoiding && !imminent;
+}
+
+// If a movement preset was accepted but does not move the player, make one approach
+// with vnavmesh. Yield again for hazards and once the target is in reach.
+internal sealed class Approach
+{
+    ulong target;
+    long since;
+    Vector3 start;
+    bool fallback;
+    public void Reset() { target = 0; fallback = false; }
+    public bool NeedsPath(ulong id, Vector3 pos, float gap, bool danger, long now)
+    {
+        if (danger || gap <= 3) { Reset(); return false; }
+        if (target != id) { target = id; start = pos; since = now; fallback = false; }
+        if (fallback) return true;
+        if (Arrival.Horizontal(pos, start) > 1.5f) { start = pos; since = now; }
+        return fallback = now - since >= 4500;
     }
 }

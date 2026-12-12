@@ -186,6 +186,97 @@ for (int i = 0; i < 3; i++)
 }
 Check(!ok && noPath.Moves == 0, "empty routes capped");
 
+var modeLog = new List<Mode>();
+var manual = new Rotation(modeLog.Add) { Manual = true };
+for (int i = 0; i < 600; i++) manual.Track(i % 30 < 25, true, false, i * 100);
+Check(modeLog.SequenceEqual([Mode.Manual]), "Manual remains active through target changes and ID gaps");
+manual.Manual = false;
+manual.Field(true, 60000);
+manual.Manual = true;
+manual.Field(true, 60100);
+manual.Set(Mode.Auto);
+Check(modeLog.SequenceEqual([Mode.Manual, Mode.Henched, Mode.Manual, Mode.Auto]), "Manual to Henched and CE changes never insert Off");
+Check((byte)Mode.Manual == 3 && (byte)Mode.Henched == 5 && (byte)Mode.Auto == 1, "RSR mode constants");
+var defense = new Defense();
+int defenses = 0;
+bool Trigger() { defenses++; return true; }
+defense.Update(true, true, 56, 100, 55, 0, Trigger);
+defense.Update(false, true, 40, 100, 55, 100, Trigger);
+defense.Update(true, false, 40, 100, 55, 200, Trigger);
+defense.Update(true, true, 0, 100, 55, 300, Trigger);
+Check(defenses == 0, "no defense request outside eligibility");
+for (int i = 0; i < 150; i++) defense.Update(true, true, 55, 100, 55, 400 + i * 100, Trigger);
+Check(defenses == 1, "one defense request in 15 seconds");
+defense.Update(true, true, 30, 100, 55, 15400, Trigger);
+Check(defenses == 2, "low HP defense re-arms without mode toggle");
+defense.Update(true, true, 30, 100, 55, 30400, () => throw new Exception());
+Check(defense.Status.Contains("실패"), "optional RSR error contained");
+var boss = new FakePresets { Active = "Original" };
+var dodge = new Dodge(boss);
+Check(!dodge.Update(true, 30, false, 0), "vnavmesh retained for approach");
+for (int i = 0; i < 20; i++) CheckYield(dodge.Update(true, i == 0 ? 4 : 20 + i % 5, false, 100 + i * 100));
+Check(boss.History.SequenceEqual([Dodge.Name]), "no preset churn near approach boundary");
+for (int i = 0; i < 60; i++) CheckYield(dodge.Update(true, 28, i < 20 || i >= 27, 2100 + i * 100));
+Check(boss.History.SequenceEqual([Dodge.Name, Dodge.Evade]) && dodge.Avoiding, "two overlapping hazards, 700ms gap, no chase or preset reversal");
+Check(dodge.Update(true, 3, false, 9100) && boss.Active == Dodge.Evade, "still holding after last unsafe frame");
+Check(dodge.Update(true, 3, false, 9200) && boss.Active == Dodge.Name, "resume only after 1.2s of safety");
+dodge.Release();
+Check(boss.Active == "Original", "restore pre-combat preset");
+boss.Active = null;
+dodge.Update(true, 4, true, 10000);
+dodge.Release();
+Check(boss.Active == null, "release owned preset when none existed");
+dodge.Update(true, 5, false, 11000);
+boss.Active = "User";
+dodge.Update(true, 5, false, 12500);
+dodge.Release();
+Check(boss.Active == "User", "preserve manual preset change");
+boss.Disabled = true;
+Check(!dodge.Update(true, 5, false, 13500) && boss.Active == "User", "honor BMR force disable");
+dodge.Release(); boss.Available = false;
+Check(!dodge.Update(true, 5, false, 15000), "fallback without BossMod");
+foreach (var json in new[] { Dodge.Json, Dodge.AvoidJson })
+{
+    using var doc = System.Text.Json.JsonDocument.Parse(json);
+    var modules = doc.RootElement.GetProperty("Modules");
+    Check(!modules.TryGetProperty("BossMod.Autorotation.MiscAI.AutoTarget", out _) &&
+        modules.TryGetProperty("BossMod.Autorotation.MiscAI.NormalMovement", out _), "movement preset has no target override");
+}
+Check(!Dodge.AvoidJson.Contains("StayCloseToTarget"), "avoidance removes return-to-hitbox goal");
+Check(Activities.Ids(920, false).Count() + Activities.Ids(975, false).Count() == 58, "all skirmishes listed");
+Check(Activities.Ids(920, true).Count() + Activities.Ids(975, true).Count() == 24, "all eligible CEs listed");
+var visibleChoices = new[] { new Activity(1597, 1, "테스트"), new Activity(1607, 2, "테스트"), new Activity(1598, 1, "기타") };
+var disabled = new HashSet<ushort> { 1607 };
+Activities.SetAll(disabled, visibleChoices.Where(x => x.Matches(1, "테스")), false);
+Check(disabled.SetEquals([1597, 1607]), "select none affects only filtered area and name");
+Activities.SetAll(disabled, visibleChoices.Where(x => x.Matches(0, "#1597")), true);
+Check(disabled.SetEquals([1607]), "enable only visible IDs, preserve old exclusions");
+Check(Activities.Preferred(975, 3664)?.Name == 3665 && Activities.Preferred(920, 3531)?.Name == 3531, "remember camps, skip base");
+List<Offer> openings = [new(1, "excluded", false, true, 5), new(2, "new", true, false, 40)];
+Check(RecruitmentPlan.Choose(920, openings, 1, new HashSet<ushort> { 1 }).Id == 2, "exclude previously selected CE even when admission opens");
+Check(RecruitmentPlan.Choose(920, openings, 1, new HashSet<ushort> { 1, 2 }).Id == 0, "all CEs disabled");
+static void CheckYield(bool yielded) { if (!yielded) throw new Exception("competing vnavmesh movement"); }
+
+Check(Arrival.Horizontal(new(0, 35, 0), new(3, 0, 4)) == 5, "use planar distance on sloped terrain");
+Check(Arrival.Current(0, 1597) == 1597 && Arrival.Current(1598, 1597) == 1598, "use current FATE context if primary ID missing, never replace other ID");
+Check(Arrival.Search(25, false, false, false) && !Arrival.Search(5, false, false, false), "continue to center after dismount, stop once near center");
+Check(!Arrival.Search(25, true, false, false) && !Arrival.Search(25, false, true, false) && !Arrival.Search(25, false, false, true), "no center search while fighting, dodging or entering CE");
+var approachTest = new Approach();
+Check(!approachTest.NeedsPath(8, zero, 9, false, 0) && !approachTest.NeedsPath(8, zero, 9, false, 4400) && approachTest.NeedsPath(8, zero, 9, false, 4500), "stationary preset switches to approach after 4.5s");
+Check(approachTest.NeedsPath(8, new(5, 0, 0), 4, false, 5100) && !approachTest.NeedsPath(8, new(5, 0, 0), 4, true, 5200), "fallback stays active until hazard");
+Check(!approachTest.NeedsPath(8, zero, 4, false, 5400) && !approachTest.NeedsPath(8, new(2, 0, 0), 4, false, 9700) && !approachTest.NeedsPath(8, new(3, 0, 0), 4, false, 10000), "normal movement resets approach timeout");
+
+class FakePresets : IPresets
+{
+    public List<string> History = new();
+    public bool Disabled { get; set; }
+    public bool Available { get; set; } = true;
+    public string? Active { get; set; }
+    public bool Ensure(string name, string json) => true;
+    public bool Activate(string name) { History.Add(name); Active = name; return true; }
+    public bool Clear() { Active = null; return true; }
+}
+
 class FakeNav : INavigation
 {
     public bool Ready { get; set; }

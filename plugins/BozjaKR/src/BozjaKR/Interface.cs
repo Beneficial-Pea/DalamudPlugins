@@ -1,0 +1,269 @@
+using BozjaKR.UI;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.Components;
+using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game.InstanceContent;
+using System.Numerics;
+using static BozjaKR.UI.OcelotWidgets;
+namespace BozjaKR;
+
+public unsafe partial class Plugin
+{
+    readonly WindowSystem windows = new("BozjaKR");
+    readonly PanelWindow mainWindow, configWindow;
+    readonly ITextureProvider textures;
+    readonly MenuState menu = new();
+    readonly Dictionary<(uint, bool), Activity[]> catalog = [];
+    static readonly MenuPage[] pages = [
+        new("자동화","automation","자동 모드",FontAwesomeIcon.Play),
+        new("자동화","movement","이동",FontAwesomeIcon.Running),
+        new("자동화","combat","전투",FontAwesomeIcon.ShieldAlt),
+        new("활동 선택","fate","일반 교전",FontAwesomeIcon.Flag),
+        new("활동 선택","ce","긴급 교전",FontAwesomeIcon.Bolt),
+        new("일반","ui","화면",FontAwesomeIcon.Desktop),
+        new("일반","deps","플러그인 연동",FontAwesomeIcon.Plug)];
+    static readonly MenuTexts labels = new("BozjaKR", "설정 검색", "검색 결과 없음", "메뉴 접기", "메뉴 펼치기");
+    string pageId = "automation", filter = "", checkResult = "";
+    int area;
+    uint editZone;
+    bool dirty;
+    void Draw() { windows.Draw(); if (dirty && !ImGui.IsAnyItemActive()) SaveChanges(); }
+    void SaveChanges() { if (dirty) { api.SavePluginConfig(settings); dirty = false; } }
+    void OpenPage(string id)
+    {
+        if (!configWindow.IsOpen || id != pageId) { editZone = client.TerritoryType == 975 ? 975u : 920u; area = 0; filter = ""; menu.Search = ""; }
+        pageId = id; configWindow.IsOpen = true;
+    }
+    sealed class PanelWindow : Window
+    {
+        readonly Plugin p;
+        readonly bool config;
+        bool compact;
+        Vector2 full = new(540, 680);
+        float height = 165;
+        public PanelWindow(Plugin owner, bool settings) : base(settings ? "BozjaKR 설정###bz.config" : "BozjaKR###bz.main")
+        {
+            p = owner; config = settings;
+            Size = config ? new Vector2(760, 620) : full; SizeCondition = ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = config ? new(600, 360) : new(510, 320), MaximumSize = new(float.MaxValue) };
+            if (!config) TitleBarButtons.Add(new TitleBarButton
+            {
+                Icon = FontAwesomeIcon.Cog,
+                IconOffset = new Vector2(2, 2),
+                Click = m => { if (m == ImGuiMouseButton.Left) { if (p.configWindow.IsOpen) p.configWindow.IsOpen = false; else p.ShowConfig(); } },
+                ShowTooltip = () => ImGui.SetTooltip("설정")
+            });
+        }
+        public override void PreDraw()
+        {
+            OcelotTheme.Push();
+            if (config) return;
+            bool restore = compact && !p.settings.Compact;
+            compact = p.settings.Compact;
+            Flags = compact ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
+            SizeConstraints = compact ? null : new WindowSizeConstraints { MinimumSize = new(510, 320), MaximumSize = new(float.MaxValue) };
+            SizeCondition = compact || restore ? ImGuiCond.Always : ImGuiCond.FirstUseEver;
+            Size = compact ? new Vector2(full.X, height) : full;
+        }
+        public override void PostDraw() => OcelotTheme.Pop();
+        public override void Draw()
+        {
+            if (config) { p.DrawConfig(); return; }
+            if (!compact) full = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
+            p.DrawMain();
+            if (compact) height = (ImGui.GetCursorPosY() + ImGui.GetStyle().WindowPadding.Y) / ImGuiHelpers.GlobalScale;
+        }
+    }
+    void Start(uint zone, Rules.Pad camp)
+    {
+        if (!client.IsLoggedIn || client.TerritoryType != zone || camp.Area == 0) return;
+        Stop(); if (!Check()) return;
+        settings.Remember(zone, camp.Name); dirty = true;
+        pad = camp; map = zone; run = home = true; state = "이동 준비";
+    }
+    string CampName(Rules.Pad camp) => data.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().GetRowOrDefault(camp.Name)?.Name.ToString() ?? $"#{camp.Name}";
+    void DrawMain()
+    {
+        TitleBarPill("BozjaKR", run ? "실행 중" : "대기", run ? OcelotTheme.GoldBright : OcelotTheme.Slate);
+        uint zone = client.TerritoryType;
+        var camp = Activities.Preferred(zone, settings.Camp(zone));
+        using (ImRaii.Disabled(!run && camp == null))
+        {
+            if (ImGuiComponents.IconButtonWithText(run ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, run ? "중지" : "시작"))
+            { if (run) Stop(); else if (camp != null) Start(zone, camp); }
+        }
+        ImGui.SameLine(); dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
+        ImGui.SameLine(); ImGui.TextColored(OcelotTheme.GoldBright, $"RSR · {rotation.Active}");
+        ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : state);
+        if (ce.Info.Length > 0) ImGui.TextUnformatted(ce.Info);
+        if (rotation.InField) CombatStatus();
+        if (settings.ShowCounters) ImGui.TextUnformatted($"경로 {travel.Moves}  ·  복구 {travel.Recoveries}  ·  RSR 전환 {rotation.Commands}");
+        if (settings.Compact) return;
+        ImGui.Separator();
+        using var tabs = ImRaii.TabBar("bz.tabs");
+        if (!tabs) return;
+        using (var tab = ImRaii.TabItem("자동 모드"))
+            if (tab)
+            {
+                TabUnderline();
+                ImGui.Indent(10 * ImGuiHelpers.GlobalScale);
+                using (Card("활동 구역", true))
+                {
+                    if (camp == null) ImGui.TextUnformatted("보즈야 남부전선 또는 자트노르 고원에서 시작하세요.");
+                    else
+                    {
+                        ImGui.TextUnformatted(zone == 920 ? "보즈야 남부전선" : "자트노르 고원");
+                        foreach (var c in Rules.Pads(zone).Where(p => p.Area > 0))
+                        {
+                            bool active = run && zone == map && pad == c;
+                            if (ImGui.RadioButton($"{c.Area}구역   {CampName(c)}" + (active ? "   · 진행 중" : "") + $"##{c.Name}", camp == c) && !active) Start(zone, c);
+                        }
+                        ImGui.TextDisabled("거점을 선택하면 바로 이동합니다.");
+                    }
+                }
+                using (Card("빠른 설정"))
+                {
+                    Quick();
+                    if (ImGui.Button("일반 교전 선택")) OpenPage("fate");
+                    ImGui.SameLine(); if (ImGui.Button("긴급 교전 선택")) OpenPage("ce");
+                    ImGui.SameLine(); if (ImGui.Button("전투 설정")) OpenPage("combat");
+                    if (selected != 0 && ImGui.Button("현재 돌발 제외")) dirty |= settings.Blocked.Add(selected);
+                }
+                ImGui.Unindent(10 * ImGuiHelpers.GlobalScale);
+            }
+        using (var tab = ImRaii.TabItem("월드"))
+            if (tab) { TabUnderline(); World(zone); }
+    }
+    void World(uint zone)
+    {
+        if (!client.IsLoggedIn || objects.LocalPlayer == null || zone is not (920 or 975)) { ImGui.TextDisabled("대상 지역 밖입니다."); return; }
+        ImGui.TextColored(OcelotTheme.GoldBright, "일반 교전");
+        foreach (var f in fates)
+        {
+            int sector = Sector.Fate(zone, f.FateId);
+            if (sector == 0) continue;
+            Choice(new(f.FateId, sector, f.Name.TextValue), false);
+            ImGui.ProgressBar(f.Progress / 100f, new Vector2(-1, 0), $"{f.Progress}%   ·   {f.TimeRemaining:0}초");
+        }
+        ImGui.Separator(); ImGui.TextColored(OcelotTheme.GoldBright, "긴급 교전");
+        var container = DynamicEventContainer.GetInstance();
+        if (container == null) return;
+        foreach (ref var ev in container->Events)
+        {
+            int sector = Sector.Ce(zone, ev.DynamicEventId);
+            if (sector == 0 || ev.State is not (DynamicEventState.Register or DynamicEventState.Warmup or DynamicEventState.Battle)) continue;
+            Choice(new(ev.DynamicEventId, sector, ev.Name.ToString()), true);
+            ImGui.TextUnformatted($"{ev.State} · {ev.SecondsLeft}초");
+        }
+    }
+    void Quick()
+    {
+        dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
+        dirty |= ImGui.Checkbox("모든 구역의 긴급 교전 자동 신청 및 입장", ref settings.Ce);
+    }
+    void CombatStatus() => ImGui.TextUnformatted($"보모리 · {(settings.Dodge ? dodge.Status : "꺼짐")}   |   생존기 · {defense.Status}");
+    void DrawConfig()
+    {
+        string[] keywords = ["시작 진행률 시간 탑승", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "간략히 통계", "의존성 점검"];
+        var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
+        var logo = textures.GetFromFile(Path.Combine(api.AssemblyLocation.DirectoryName!, "images", "icon.png")).GetWrapOrDefault();
+        string previous = pageId;
+        SideMenu("bz", pages, ref pageId, menu, labels, logo, hits);
+        if (previous != pageId) { filter = ""; area = 0; }
+        ImGui.SameLine();
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.0");
+        if (!page.Visible) return;
+        switch (pageId)
+        {
+            case "automation":
+                using (Card("빠른 설정")) Quick();
+                using (Card("새 돌발 참여 조건"))
+                {
+                    dirty |= ImGui.SliderInt("최대 진행률", ref settings.Limit, 0, 100, "%d%%");
+                    dirty |= ImGui.SliderInt("최소 남은 시간", ref settings.MinTime, 0, 600, "%d초");
+                }
+                break;
+            case "movement":
+                using (Card("경로 설정"))
+                {
+                    dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
+                    dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
+                    ImGui.TextWrapped("0으로 설정하면 일반 몬스터 우회를 끕니다. 전투 중 장판 회피는 전투 메뉴에서 설정하세요.");
+                }
+                break;
+            case "combat":
+                using (Card("일반 교전 · RSR", true))
+                {
+                    bool manual = Switch("rotation", settings.Manual ? 0 : 1, "Manual", "Henched") == 0;
+                    if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
+                    ImGui.TextWrapped("현재 돌발의 공격 가능한 적만 선택합니다. 긴급 교전은 Auto로 전환합니다.");
+                    dirty |= ImGui.Checkbox("보모리 회피 및 전투 이동", ref settings.Dodge);
+                    dirty |= ImGui.Checkbox("체력이 낮을 때 단일 방어 요청", ref settings.Defense);
+                    if (settings.Defense) dirty |= ImGui.SliderInt("남은 HP", ref settings.DefenseHp, 10, 95, "%d%%");
+                    ImGui.TextWrapped("15초에 한 번, RSR에 3초간 단일 방어를 요청합니다. 실제 기술 사용은 직업과 RSR 설정에 따라 달라집니다.");
+                }
+                using (Card("현재 상태")) { CombatStatus(); ImGui.TextUnformatted($"RSR 요청 · {rotation.Active}"); }
+                break;
+            case "ui":
+                using (Card("메인 창"))
+                {
+                    dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
+                    dirty |= ImGui.Checkbox("경로 및 모드 전환 횟수 표시", ref settings.ShowCounters);
+                }
+                break;
+            case "deps":
+                using (Card("플러그인 연동"))
+                {
+                    if (ImGui.Button("연동 점검")) checkResult = services.Check(radius > 0) is { Length: > 0 } result ? "누락 · " + result : "필수 연동 확인 완료";
+                    ImGui.TextUnformatted(checkResult);
+                    ImGui.TextUnformatted("보모리 · " + (presets.Available ? "연결" : "미연결"));
+                    ImGui.TextUnformatted("보모리 위험 위치 조회 · " + (presets.HasHints ? "지원" : "미지원"));
+                    ImGui.TextUnformatted("RSR 단일 방어 요청 · " + (services.HasDefense ? "지원" : "미지원"));
+                    ImGui.TextUnformatted("RSR 전투 종료 자동 해제 방지 · " + (services.HasOverrides ? "지원" : "미지원"));
+                }
+                break;
+            default: DrawChoices(pageId == "ce"); break;
+        }
+    }
+    string ActivityName(ushort id, bool isCe)
+    {
+        var name = isCe ? data.GetExcelSheet<Lumina.Excel.Sheets.DynamicEvent>().GetRowOrDefault(id)?.Name.ToString() :
+            data.GetExcelSheet<Lumina.Excel.Sheets.Fate>().GetRowOrDefault(id)?.Name.ToString();
+        return string.IsNullOrWhiteSpace(name) ? (isCe ? "긴급 교전" : "돌발") : name;
+    }
+    void Choice(Activity row, bool isCe)
+    {
+        var blocked = isCe ? settings.BlockedCes : settings.Blocked;
+        bool enabled = !blocked.Contains(row.Id);
+        if (ImGui.Checkbox($"{row.Area}구역   {row.Name}  (#{row.Id})###act{row.Id}", ref enabled))
+            dirty |= Activities.Toggle(blocked, row.Id, enabled);
+    }
+    void DrawChoices(bool isCe)
+    {
+        var blocked = isCe ? settings.BlockedCes : settings.Blocked;
+        using (Card("참여할 활동", true))
+        {
+            if (isCe)
+            {
+                dirty |= ImGui.Checkbox("긴급 교전 자동 신청 및 입장", ref settings.Ce);
+                ImGui.TextWrapped("모집 즉시 신청하고 시작 10초 전부터 입장을 시도합니다.");
+            }
+            editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;
+            area = Switch("area", area, "전체", "1구역", "2구역", "3구역");
+            ImGui.SetNextItemWidth(-1); ImGui.InputTextWithHint("##search", "이름 또는 ID 검색", ref filter, 100);
+            if (!catalog.TryGetValue((editZone, isCe), out var list))
+                catalog[(editZone, isCe)] = list = Activities.Ids(editZone, isCe).Select(id => new Activity(id, isCe ? Sector.Ce(editZone, id) : Sector.Fate(editZone, id), ActivityName(id, isCe))).ToArray();
+            var rows = list.Where(i => i.Matches(area, filter.Trim())).ToArray();
+            if (ImGui.Button("목록 전체 선택")) dirty |= Activities.SetAll(blocked, rows, true);
+            ImGui.SameLine(); if (ImGui.Button("목록 선택 해제")) dirty |= Activities.SetAll(blocked, rows, false);
+            ImGui.SameLine(); ImGui.TextUnformatted($"{rows.Count(i => !blocked.Contains(i.Id))} / {rows.Length}");
+            ImGui.Separator();
+            foreach (var row in rows) Choice(row, isCe);
+            if (rows.Length == 0) ImGui.TextDisabled("검색 결과 없음");
+        }
+    }
+}

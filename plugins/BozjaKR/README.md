@@ -14,9 +14,9 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.3.0**을 공개합니다.
+보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.4.0**을 공개합니다.
 
-이번 버전은 돌발 사이를 이동하다가 갑자기 멈추거나 방향을 바꾸는 문제를 줄이는 데 집중했습니다.
+이번에는 돌발 앞에서 내린 뒤 멈춰 있거나, 장판을 피하다 말고 적에게 다시 붙는 문제를 중심으로 손봤습니다. 일반 교전의 기본 전투 모드도 Manual로 바꿨습니다.
 
 주로 돌고 싶은 구역을 하나 골라 두면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역에 긴급 교전이 뜨면 신청하고, 교전이 끝난 뒤에는 처음 선택한 구역으로 돌아오도록 만들었습니다. BOCCHI는 따로 설치하지 않아도 됩니다.
 
@@ -25,18 +25,31 @@
 >
 > **창을 닫아도 계속 작동합니다.** 멈추려면 `/bzkr stop`을 입력하세요.
 
-### 0.3.0 변경 사항
+### 0.4.0에서 달라진 점
+
+- **설정창을 따로 뺐습니다.** `/bzkr`에서 자동 모드와 월드 탭을 볼 수 있습니다. 톱니바퀴나 `/bzkr config`로 설정을 열면 됩니다. 일반 교전과 긴급 교전 목록에서 **체크한 활동만** 자동으로 선택합니다. 이름이나 ID로 검색한 뒤 전체 선택을 누르면 지금 보이는 목록만 바뀝니다.
+- **돌발 앞에 내려서 가만히 있던 경우**에는 안쪽까지 걸어가며 다시 찾습니다. 전투 중이 아니고 중심 6m 안에서도 15초 동안 적이 없으면 해당 돌발을 60초간 건너뜁니다. 대상이 있어도 4.5초 동안 제자리라면 경로를 다시 잡습니다.
+- **일반 교전은 Manual, 긴급 교전은 Auto**가 기본입니다. 일반 교전에서는 BozjaKR이 현재 돌발 ID와 공격 가능 여부를 확인해 대상을 잡습니다. 예전 모드는 **전투 → Henched**에서 선택할 수 있습니다. 대상이 바뀔 때마다 RSR을 끄지 않습니다.
+- **생존기**는 일반 교전에서 전투 중 HP가 55% 이하일 때 RSR에 단일 방어를 3초간 요청합니다. 요청 간격은 최소 15초입니다. 기준 체력과 사용 여부는 전투 메뉴에서 바꿀 수 있습니다. 요청 표시만으로 실제 기술 사용을 확인할 수는 없습니다.
+
+### 장판을 피하려면
+
+[BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn)을 설치하고 **플러그인 연동**에서 보모리 연결과 위험 위치 조회 지원 여부를 확인해 주세요. **전투 → 보모리 회피 및 전투 이동**은 기본으로 켜져 있습니다. 별도 AI 따라가기와 다른 자동 이동은 꺼 주세요.
+
+일반 교전 중에는 전용 이동 프리셋을 사용합니다. 위험이 감지되면 적에게 붙는 동작을 빼고 보모리에 회피를 맡깁니다. 마지막 위험 신호가 사라진 뒤 1.2초간 기다렸다가 다시 접근합니다. 종료하면 기존 프리셋 복원을 시도합니다. 보모리에서 인식하지 못하는 장판이나 기절 중에는 피하지 못할 수 있습니다. 보모리가 없으면 기존 경로 이동만 사용합니다.
+
+### 이동과 참여 조건
 
 - 이동 중에는 기존 경로를 따라갑니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
 - 긴 거리는 탈것으로 이동하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **장거리 자동 탑승**을 꺼 주세요.
-- **돌발 선택 및 제외 목록**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
+- **설정 → 자동 모드**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
 - 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
 
 ### 주요 기능
 
 | 기능 | 동작 |
 | --- | --- |
-| **일반 돌발** | 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. RSR은 Henched로 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다. |
+| **일반 돌발** | 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. 선택한 RSR 모드를 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다. |
 | **긴급 교전** | 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 입장하면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
 | **구역 복귀** | 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다. |
 | **일반 몹 우회** | 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다. |
@@ -52,7 +65,7 @@
    ```
 
 2. `/xlplugins`에서 **보즈야 전선 도우미 KR**을 검색해 설치합니다. 개발 플러그인으로 쓰던 버전이 있다면 먼저 비활성화해 주세요.
-3. `/bzkr`을 열고 **연동 점검**을 누릅니다. 누락된 항목이 나오면 해당 플러그인의 설치 상태와 버전을 확인해 주세요.
+3. `/bzkr config`를 열고 **플러그인 연동 → 연동 점검**을 누릅니다. 누락된 항목이 나오면 해당 플러그인의 설치 상태와 버전을 확인해 주세요.
 
 ### 사용 방법
 
@@ -65,7 +78,8 @@
 
 | 명령어 | 기능 |
 | --- | --- |
-| `/bzkr` | 설정 창 열기·닫기 |
+| `/bzkr` | 메인 창 열기·닫기 |
+| `/bzkr config` | 설정 창 열기 |
 | `/bzkr stop` | 자동 이동과 전투 제어 중지 |
 
 ### 사용 전 참고해 주세요
@@ -85,25 +99,32 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.3.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
+**BozjaKR 0.4.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
 
 > [!IMPORTANT]
 > Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run.
 >
 > **Closing the window leaves automation running.** Use `/bzkr stop` to stop it.
 
-### Changes in 0.3.0
+### Changes in 0.4.0
+
+- Open the main window with `/bzkr` and the separate settings window with the cog or `/bzkr config`. Check the activities to include. Bulk changes only affect the filtered list.
+- After dismounting, the plugin searches toward the center of the skirmish. It retries a stalled approach after 4.5 seconds. It skips an empty skirmish for one minute after waiting 15 seconds near the center outside combat.
+- The default skirmish mode is Manual. Henched remains available under **전투**. At or below 55% HP in a skirmish, the plugin can request three seconds of single-target mitigation from RSR at most once every 15 seconds. The rotation decides which actions it can use.
+- Optional [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn) movement presets handle skirmish positioning and evasion. When BMR reports danger, pursuit pauses until the danger has cleared for 1.2 seconds. Avoidance depends on BMR support for each mechanic. Disable separate AI following.
+
+### Travel and participation
 
 - The current route stays active during detour planning. Late routes that turn you back or avoid a mob that has moved away are discarded.
 - Long trips can use Mount Roulette. Disable **장거리 자동 탑승** to mount manually.
-- New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **돌발 선택 및 제외 목록**.
+- New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **자동 모드**.
 - A persistent stall triggers up to two recovery attempts. A failed skirmish is skipped for 60 seconds.
 
 ### Features
 
 | Feature | How it works |
 | --- | --- |
-| **Skirmishes** | Skirmishes use RSR Henched. The plugin selects enemies from your current skirmish and keeps Henched active between targets. |
+| **Skirmishes** | The plugin checks skirmish ID and attack eligibility, then keeps the selected RSR mode active between targets. |
 | **Critical Engagements** | The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto on entry. Duels and raids are excluded. |
 | **Return to camp** | After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends. |
 | **Detours** | The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary. |
@@ -112,7 +133,7 @@
 
 1. Install [Rotation Solver Reborn](https://github.com/FFXIV-CombatReborn/RotationSolverReborn), [vnavmesh](https://github.com/awgil/ffxiv_navmesh) and [Lifestream](https://github.com/NightmareXIV/Lifestream).
 2. Follow the [repository setup instructions](../../README.md#english). If you already use this repository for LogMimic, skip this step.
-3. Disable any development copy, then search for **보즈야 전선 도우미 KR** in `/xlplugins`. Install it, open `/bzkr` and select **연동 점검** to check the integrations.
+3. Disable any development copy, then search for **보즈야 전선 도우미 KR** in `/xlplugins`. Install it, open `/bzkr config` and select **플러그인 연동 → 연동 점검** to check the integrations.
 
 ### Getting started
 
@@ -124,12 +145,13 @@ Enter either zone and open `/bzkr`. **Selecting an unlocked aetheryte starts aut
 
 | Command | Function |
 | --- | --- |
-| `/bzkr` | Toggle the settings window |
+| `/bzkr` | Toggle the main window |
+| `/bzkr config` | Open settings |
 | `/bzkr stop` | Stop movement and combat automation |
 
 ### Before you play
 
-Overlapping recruitment windows or unfamiliar prompts may require manual input. Area selection uses the IDs of 58 skirmishes and 24 CEs. Sight, sound and magic detection are estimated. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
+Overlapping recruitment windows or unfamiliar prompts may require manual input. Area selection uses the IDs of 58 skirmishes and 24 CEs. Sight, sound and magic detection are estimated. NPC interactions, item turn-ins and CE mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
 
 ### Support
 
@@ -142,7 +164,7 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 
 한국용 pulip/Dalamud 15.0.4.2-19-g3e17d2743 (게임 버전 2026.11.25.0000.0000), .NET SDK 10.0.301 기준입니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 클라이언트가 종료될 수 있으므로 로드하지 마세요.
 
-연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Henched`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 끊기면 대상을 비웁니다. 돌발 목록에서 사라졌을 때는 최대 6.5초, 목록에는 남아 있지만 참가 ID가 끊겼을 때는 최대 15초 동안 Henched를 유지합니다. 완료가 확인되면 바로 해제합니다.
+연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Manual`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 끊기면 대상을 비웁니다. 돌발 목록에서 사라졌을 때는 최대 6.5초, 목록에는 남아 있지만 참가 ID가 끊겼을 때는 최대 15초 동안 설정한 모드를 유지합니다. 완료가 확인되면 바로 해제합니다.
 
 ### 소스와 재빌드
 
@@ -155,13 +177,19 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 독립 실행 플러그인으로 BOCCHI 설치는 필요하지 않습니다. 원본 BOCCHI 8ba4865의 돌발 선별과 모드 중복 방지 방식을 참고해 2026-12-12에 새로 작성한 한국어 보즈야 전용 구현입니다. [AGPL-3.0](LICENSE)으로 제공합니다. DLL에 게임 및 외부 플러그인 라이브러리를 포함하지 않았습니다.
 
 - https://github.com/OhKannaDuh/BOCCHI
-- https://github.com/OhKannaDuh/Ocelot
+- [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c) · UI 테마와 위젯을 수정해 사용했습니다. [MIT 라이선스](Ocelot-LICENSE.txt)
+- [BossMod Reborn 30dea8f](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/30dea8fa2589a7c1a0fcc6ee1a3a640ac5d9959f) · 이동 프리셋 및 위험 위치 IPC
 - https://github.com/FFXIV-CombatReborn/RotationSolverReborn
 - https://github.com/awgil/ffxiv_navmesh
 - https://github.com/NightmareXIV/Lifestream (CustomAethernet 거점 좌표, IPC)
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.0 검증 범위
+
+- [독립 로직 테스트 94개](verification/test04.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke04.txt)
+- 연속 장판과 위험 신호 누락, 하차 후 탐색, 전투 이동 정체, 활동 선택, Manual 유지, 단일 방어 요청을 모의했습니다. 실제 게임의 회피 성공이나 논글쿨 사용은 확인하지 못했습니다.
 
 ### 0.3.0 검증 범위
 
@@ -171,7 +199,7 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 - 한국용 배포본 출처 https://github.com/pulip/dalamud-distrib/tree/main/kr
 - 사용한 배포 메타데이터는 verification/kr-version.json에 포함했습니다. 배포본 latest.7z의 MD5가 메타데이터와 일치했습니다. KR용 라이브러리는 재배포하지 않습니다.
 - Tests는 돌발 ID, 모드 유지, 교전 신청·입장 시점, 이동 중 경로 대체, 구역 판정 등 독립 로직을 검사합니다. Smoke는 실제 BozjaKR.dll과 한국용 Dalamud 어셈블리를 로드한 뒤 모의 서비스로 생성자, 이벤트 등록·해제, IPC 유무, RSR 명령 순서를 검사합니다.
-- Smoke에서 보이는 5, 1, 0은 각각 확인한 RSR 소스의 Henched, Auto, Off입니다. 비교한 소스 커밋은 RotationSolverReborn 3ed2d39, vnavmesh 38d2a24, Lifestream d478087입니다. 세 외부 플러그인과 실제로 통신하는 테스트는 아닙니다.
+- 0.4.0의 모의 요청 3, 1, 0은 각각 Manual, Auto, Off입니다. 0.3.0은 Henched(5)를 사용했습니다. 비교한 소스 커밋은 RotationSolverReborn 3ed2d39, vnavmesh 38d2a24, Lifestream d478087입니다. 세 외부 플러그인과 실제로 통신하는 테스트는 아닙니다.
 - 게임 프로세스가 필요한 모집창 클릭, 이동 결과, 데존, 에테라이트 전송, 논글쿨은 검증 대상에 포함되지 않았습니다. 테스트 결과는 [verification](verification/) 폴더에 있습니다.
 
 </details>

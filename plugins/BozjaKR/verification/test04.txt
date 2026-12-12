@@ -1,0 +1,94 @@
+PASS 1 60s, 600 updates, 15 ID gaps, no repeated commands
+PASS 2 brief dropout
+PASS 3 4-second dropout preserves Henched
+PASS 4 confirmed exit
+PASS 5 direct CE switch
+PASS 6 strict FATE IDs
+PASS 7 CE timing
+PASS 8 exclude raids and duels
+PASS 9 territory isolation
+PASS 10 route clearance
+PASS 11 immediate registration
+PASS 12 no duplicate registration
+PASS 13 wait until last ten seconds
+PASS 14 switch to entry despite registration cooldown
+PASS 15 multiple offers require row match
+PASS 16 raid blocked
+PASS 17 dialog checks
+PASS 18 navmesh load wait
+PASS 19 nearest risk on the segment
+PASS 20 one continuous route
+PASS 21 no restart during stable travel
+PASS 22 keep moving while recalculating
+PASS 23 do not send identical route
+PASS 24 replace route without stopping
+PASS 25 ignore canceled movement
+PASS 26 do not turn back when leaving detection range
+PASS 27 outside radius
+PASS 28 foreign CE by ID 920
+PASS 29 base and destination recognition 920
+PASS 30 foreign CE by ID 975
+PASS 31 base and destination recognition 975
+PASS 32 920 sector 1 event catalog
+PASS 33 920 sector 2 event catalog
+PASS 34 920 sector 3 event catalog
+PASS 35 975 sector 1 event catalog
+PASS 36 975 sector 2 event catalog
+PASS 37 975 sector 3 event catalog
+PASS 38 unknown and duel excluded
+PASS 39 avoid almost finished and expiring FATEs
+PASS 40 finish active FATE
+PASS 41 60 second exclusion
+PASS 42 8s without local ID, event still listed
+PASS 43 confirmed completion ends rotation immediately
+PASS 44 no melee threshold oscillation
+PASS 45 120s uninterrupted travel behind sight mobs, one move
+PASS 46 stationary recovery twice then abandon
+PASS 47 unresponsive replacement stops old path with limited retries
+PASS 48 mesh timeout
+PASS 49 front vs rear
+PASS 50 sound and magic travel
+PASS 51 notice risk close to destination
+PASS 52 10s CE entry takes priority over signup
+PASS 53 match multi-row button by group not array order
+PASS 54 no ambiguous CE clicks
+PASS 55 reject signup prompt while entering
+PASS 56 four transfer limit
+PASS 57 return timeout
+PASS 58 reject late detour pointing backwards
+PASS 59 ignore reroute after obstacle leaves
+PASS 60 empty routes capped
+PASS 61 Manual remains active through target changes and ID gaps
+PASS 62 Manual to Henched and CE changes never insert Off
+PASS 63 RSR mode constants
+PASS 64 no defense request outside eligibility
+PASS 65 one defense request in 15 seconds
+PASS 66 low HP defense re-arms without mode toggle
+PASS 67 optional RSR error contained
+PASS 68 vnavmesh retained for approach
+PASS 69 no preset churn near approach boundary
+PASS 70 two overlapping hazards, 700ms gap, no chase or preset reversal
+PASS 71 still holding after last unsafe frame
+PASS 72 resume only after 1.2s of safety
+PASS 73 restore pre-combat preset
+PASS 74 release owned preset when none existed
+PASS 75 preserve manual preset change
+PASS 76 honor BMR force disable
+PASS 77 fallback without BossMod
+PASS 78 movement preset has no target override
+PASS 79 movement preset has no target override
+PASS 80 avoidance removes return-to-hitbox goal
+PASS 81 all skirmishes listed
+PASS 82 all eligible CEs listed
+PASS 83 select none affects only filtered area and name
+PASS 84 enable only visible IDs, preserve old exclusions
+PASS 85 remember camps, skip base
+PASS 86 exclude previously selected CE even when admission opens
+PASS 87 all CEs disabled
+PASS 88 use planar distance on sloped terrain
+PASS 89 use current FATE context if primary ID missing, never replace other ID
+PASS 90 continue to center after dismount, stop once near center
+PASS 91 no center search while fighting, dodging or entering CE
+PASS 92 stationary preset switches to approach after 4.5s
+PASS 93 fallback stays active until hazard
+PASS 94 normal movement resets approach timeout

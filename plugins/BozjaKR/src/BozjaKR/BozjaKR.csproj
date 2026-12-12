@@ -5,13 +5,15 @@
 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 <ImplicitUsings>enable</ImplicitUsings>
 <Nullable>enable</Nullable>
-<Version>0.3.0</Version>
+<Version>0.4.0</Version>
 <DalamudLibPath Condition="'$(DalamudLibPath)'==''">$(APPDATA)/XIVLauncher/addon/Hooks/dev</DalamudLibPath>
 </PropertyGroup>
 <ItemGroup>
-<Reference Include="Dalamud;Dalamud.Bindings.ImGui;FFXIVClientStructs;Lumina;Lumina.Excel;InteropGenerator.Runtime">
+<Reference Include="Dalamud;Dalamud.Bindings.ImGui;Dalamud.Bindings.ImPlot;FFXIVClientStructs;Lumina;Lumina.Excel;InteropGenerator.Runtime">
 <HintPath>$(DalamudLibPath)/%(Identity).dll</HintPath><Private>false</Private>
 </Reference>
 <None Update="BozjaKR.json" CopyToOutputDirectory="PreserveNewest"/>
+<None Include="../../icon.png" Link="images/icon.png" CopyToOutputDirectory="PreserveNewest"/>
+<None Include="../../Ocelot-LICENSE.txt" Link="Ocelot-LICENSE.txt" CopyToOutputDirectory="PreserveNewest"/>
 </ItemGroup>
 </Project>

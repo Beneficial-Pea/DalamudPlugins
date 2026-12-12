@@ -19,7 +19,22 @@ sealed class Services(IDalamudPluginInterface api) : INavigation
         if (avoid && !api.GetIpcSubscriber<Vector3, Vector3, bool, Vector3, float, Task<List<Vector3>>>("vnavmesh.Nav.PathfindAvoid").HasFunction) missing.Add("vnavmesh 우회 기능");
         return string.Join(", ", missing);
     }
-    public void SetRotation(Mode m) => rotate.InvokeAction((byte)m);
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<byte, byte, byte, byte, byte, object> manual = api.GetIpcSubscriber<byte, byte, byte, byte, byte, object>("RotationSolverReborn.ChangeOperatingModeWithOverrides");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<byte, float, object> defense = api.GetIpcSubscriber<byte, float, object>("RotationSolverReborn.TriggerSpecialStateWithDuration");
+    public bool HasDefense => defense.HasAction;
+    public bool HasOverrides => manual.HasAction;
+    public bool RequestDefense()
+    {
+        if (!HasDefense) return false;
+        defense.InvokeAction(Defense.DefenseSingle, 3f);
+        return true;
+    }
+    public void SetRotation(Mode m)
+    {
+        // Manual, all attackable, no free targeting or automatic combat-end cancel. Leave NPC healing unchanged.
+        if (m == Mode.Manual && HasOverrides) manual.InvokeAction((byte)m, 0, 1, 1, 0);
+        else rotate.InvokeAction((byte)m);
+    }
     public bool Teleport(uint id) => api.GetIpcSubscriber<uint, bool>("Lifestream.AethernetTeleportByPlaceNameId").InvokeFunc(id);
     public bool Ready => api.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc();
     public bool Running => api.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc();
@@ -29,4 +44,37 @@ sealed class Services(IDalamudPluginInterface api) : INavigation
     public Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius) => avoid is Vector3 center
         ? api.GetIpcSubscriber<Vector3, Vector3, bool, Vector3, float, Task<List<Vector3>>>("vnavmesh.Nav.PathfindAvoid").InvokeFunc(from, dest, false, center, radius)
         : api.GetIpcSubscriber<Vector3, Vector3, bool, Task<List<Vector3>>>("vnavmesh.Nav.Pathfind").InvokeFunc(from, dest, false);
+}
+
+sealed class Presets(IDalamudPluginInterface api) : IPresets
+{
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<string, string?> get = api.GetIpcSubscriber<string, string?>("BossMod.Presets.Get");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<string, bool, bool> create = api.GetIpcSubscriber<string, bool, bool>("BossMod.Presets.Create");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<string, bool> set = api.GetIpcSubscriber<string, bool>("BossMod.Presets.SetActive");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<string?> active = api.GetIpcSubscriber<string?>("BossMod.Presets.GetActive");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<bool> clear = api.GetIpcSubscriber<bool>("BossMod.Presets.ClearActive");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<bool> disabled = api.GetIpcSubscriber<bool>("BossMod.Presets.GetForceDisabled");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<int> zones = api.GetIpcSubscriber<int>("BossMod.Hints.ForbiddenZonesCount");
+    readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<Vector3, bool> safe = api.GetIpcSubscriber<Vector3, bool>("BossMod.Hints.IsPositionSafe");
+    public bool HasHints => zones.HasFunction && safe.HasFunction;
+    public bool Danger(Vector3 pos, Vector3 target, float hitbox)
+    {
+        try
+        {
+            if (!zones.HasFunction || zones.InvokeFunc() == 0) return false;
+            if (!safe.HasFunction || !safe.InvokeFunc(pos)) return true;
+            var delta = target - pos;
+            float distance = delta.Length();
+            if (distance < 0.1f) return false;
+            var approach = pos + delta * (Math.Max(0, distance - hitbox - 0.5f) / distance);
+            return !safe.InvokeFunc(approach) || !safe.InvokeFunc(Vector3.Lerp(pos, approach, 0.5f));
+        }
+        catch { return false; }
+    }
+    public bool Available => get.HasFunction && create.HasFunction && set.HasFunction && active.HasFunction && clear.HasFunction;
+    public bool Disabled => disabled.HasFunction && disabled.InvokeFunc();
+    public string? Active => active.InvokeFunc();
+    public bool Ensure(string name, string json) => get.InvokeFunc(name) != null || create.InvokeFunc(json, false);
+    public bool Activate(string name) => set.InvokeFunc(name);
+    public bool Clear() => clear.InvokeFunc();
 }

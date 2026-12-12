@@ -1,0 +1,9 @@
+Dalamud, Version=15.0.4.2, Culture=neutral, PublicKeyToken=null
+PASS entry point and manifest
+PASS constructor and handler registration
+PASS mock IPC present / missing
+PASS UI handlers, separate main/config, idle on open, packaged icon and URL
+PASS Manual override flags and separate 3-second DefenseSingle request
+PASS 600 mock field ticks and 300 mock CE ticks
+PASS handler removal
+PASS mock RSR IPC bytes: 3, 1, 0

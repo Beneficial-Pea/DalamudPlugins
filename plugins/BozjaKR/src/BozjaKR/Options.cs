@@ -9,4 +9,15 @@ public sealed class Options : IPluginConfiguration
     public int Limit = 85, MinTime = 60;
     public bool Mount = true, Ce = true;
     public HashSet<ushort> Blocked = new();
+    public HashSet<ushort> BlockedCes = new();
+    public uint SouthernCamp, ZadnorCamp;
+    public bool Manual = true, Dodge = true, Defense = true;
+    public int DefenseHp = 55;
+    public bool ShowCounters, Compact;
+    public uint Camp(uint zone) => zone == 920 ? SouthernCamp : ZadnorCamp;
+    public void Remember(uint zone, uint camp)
+    {
+        if (zone == 920) SouthernCamp = camp;
+        if (zone == 975) ZadnorCamp = camp;
+    }
 }

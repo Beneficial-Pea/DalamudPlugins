@@ -32,10 +32,12 @@ public static class Rules
     }
 }
 
-public enum Mode : byte { Off = 0, Auto = 1, Henched = 5 }
+public enum Mode : byte { Off = 0, Auto = 1, Manual = 3, Henched = 5 }
 public sealed class Rotation(Action<Mode> send)
 {
     public Mode Active { get; private set; }
+    public bool Manual { get; set; }
+    public bool InField => Active is Mode.Henched or Mode.Manual;
     public int Commands { get; private set; }
     readonly Engagement engagement = new();
     public void Set(Mode m)
@@ -49,9 +51,9 @@ public sealed class Rotation(Action<Mode> send)
     public bool Field(bool inside, long now) => Track(inside, false, false, now);
     public bool Track(bool inside, bool listed, bool completed, long now)
     {
-        if (inside && !completed) Set(Mode.Henched);
-        if (Active == Mode.Henched && !engagement.Keep(listed, inside, completed, now)) Set(Mode.Off);
-        return Active == Mode.Henched;
+        if (inside && !completed) Set(Manual ? Mode.Manual : Mode.Henched);
+        if (InField && !engagement.Keep(listed, inside, completed, now)) Set(Mode.Off);
+        return InField;
     }
 }
 

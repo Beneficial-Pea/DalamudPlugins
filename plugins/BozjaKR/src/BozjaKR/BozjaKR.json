@@ -1,1 +1,12 @@
-{"Name":"보즈야 전선 도우미 KR","InternalName":"BozjaKR","Author":"BozjaKR","AssemblyVersion":"0.3.0.0","DalamudApiLevel":15,"ApplicableVersion":"any","Punchline":"보즈야와 자트노르 돌발 및 긴급 교전","Description":"실험판. /bzkr 로 설정을 엽니다."}
+{
+  "Name": "보즈야 전선 도우미 KR",
+  "InternalName": "BozjaKR",
+  "Author": "BozjaKR",
+  "AssemblyVersion": "0.4.0.0",
+  "DalamudApiLevel": 15,
+  "ApplicableVersion": "any",
+  "Punchline": "보즈야와 자트노르 돌발 및 긴급 교전",
+  "Description": "보즈야 남부전선과 자트노르 고원의 돌발·긴급 교전 도우미. /bzkr 메인 창 · /bzkr config 설정 · /bzkr stop 중지. 한국용 API 15 시험판, 게임 내 미검증.",
+  "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
+  "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR"
+}

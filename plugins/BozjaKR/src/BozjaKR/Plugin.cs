@@ -15,7 +15,7 @@ using Obj = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject;
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("windows7.0")]
 namespace BozjaKR;
 
-public unsafe class Plugin : IDalamudPlugin
+public unsafe partial class Plugin : IDalamudPlugin
 {
     readonly IDalamudPluginInterface api;
     readonly IFramework framework;
@@ -31,37 +31,58 @@ public unsafe class Plugin : IDalamudPlugin
     readonly Travel travel;
     readonly Recruitment ce;
     readonly Rotation rotation;
-    bool open, run, home, away, returning;
+    readonly Presets presets;
+    readonly Dodge dodge;
+    readonly Defense defense = new();
+    bool run, home, away, returning;
     uint map;
     Rules.Pad? pad;
     ushort selected;
     readonly Options settings;
     readonly Chase chase = new();
+    readonly Approach approach = new();
     readonly ReturnBudget transfers = new();
     readonly Selection selection = new();
     long mountWait, nextDismount, emptySince;
     bool triedMount;
     long dismountStarted;
-    int blockId;
+
     float radius => settings.Radius;
 
     long next, ceLast, travelWait, confirmUntil;
     string state = "지역을 선택하면 시작합니다.";
     public Plugin(IDalamudPluginInterface api, IFramework framework, ICommandManager cmds,
         IObjectTable objects, ITargetManager targets, IClientState client, ICondition cond,
-        IFateTable fates, IGameGui gui, IDataManager data)
+        IFateTable fates, IGameGui gui, IDataManager data, ITextureProvider textures)
     {
         this.api = api; this.framework = framework; this.cmds = cmds; this.objects = objects; this.targets = targets;
         this.client = client; this.cond = cond; this.fates = fates; this.gui = gui; this.data = data;
         settings = api.GetPluginConfig() as Options ?? new();
         services = new(api); travel = new(services); ce = new(gui);
-        rotation = new(services.SetRotation);
-        cmds.AddHandler("/bzkr", new CommandInfo((_, a) => { if (a == "stop") Stop(); else open = !open; }) { HelpMessage = "보즈야 설정 열기 · /bzkr stop 중지" });
+        rotation = new(services.SetRotation) { Manual = settings.Manual };
+        presets = new(api); dodge = new(presets);
+        this.textures = textures;
+        mainWindow = new(this, false);
+        configWindow = new(this, true);
+        windows.AddWindow(mainWindow);
+        windows.AddWindow(configWindow);
+        cmds.AddHandler("/bzkr", new CommandInfo((_, arg) => Command(arg)) { HelpMessage = "메인 창 · /bzkr config 설정 · /bzkr stop 중지" });
         api.UiBuilder.Draw += Draw;
-        api.UiBuilder.OpenConfigUi += Show;
+        api.UiBuilder.OpenMainUi += Show;
+        api.UiBuilder.OpenConfigUi += ShowConfig;
         framework.Update += Tick;
     }
-    void Show() => open = true;
+    void Show() => mainWindow.IsOpen = true;
+    void ShowConfig() => OpenPage(pageId);
+    void Command(string arg)
+    {
+        switch (arg.Trim().ToLowerInvariant())
+        {
+            case "stop": Stop(); break;
+            case "config": case "settings": ShowConfig(); break;
+            default: mainWindow.Toggle(); break;
+        }
+    }
     bool Check()
     {
         try
@@ -74,8 +95,9 @@ public unsafe class Plugin : IDalamudPlugin
     }
     void Stop()
     {
+        dodge.Release();
         run = false; selected = 0; ceLast = travelWait = confirmUntil = 0; returning = away = home = false; ce.Reset();
-        chase.Reset(); transfers.Reset(); dismountStarted = mountWait = emptySince = 0; triedMount = false;
+        chase.Reset(); approach.Reset(); transfers.Reset(); dismountStarted = mountWait = emptySince = 0; triedMount = false;
         state = "중지";
         try { travel.Stop(); } catch (Exception e) { state = e.Message; }
         try { rotation.Set(Mode.Off); } catch (Exception e) { state = e.Message; }
@@ -84,49 +106,11 @@ public unsafe class Plugin : IDalamudPlugin
     {
         framework.Update -= Tick;
         api.UiBuilder.Draw -= Draw;
-        api.UiBuilder.OpenConfigUi -= Show;
+        api.UiBuilder.OpenConfigUi -= ShowConfig;
+        api.UiBuilder.OpenMainUi -= Show;
+        windows.RemoveAllWindows();
+        SaveChanges();
         cmds.RemoveHandler("/bzkr"); Stop();
-    }
-    void Draw()
-    {
-        if (!open) return;
-        if (ImGui.Begin("보즈야 전선 도우미  ·  KR 0.3", ref open, ImGuiWindowFlags.AlwaysAutoResize))
-        {
-            var zone = client.TerritoryType;
-            ImGui.TextUnformatted(zone switch { 920 => "보즈야 남부전선", 975 => "자트노르 고원", _ => "보즈야 또는 자트노르에서 사용하세요." });
-            foreach (var p in Rules.Pads(zone).Where(p => p.Area > 0))
-            {
-                var label = data.GetExcelSheet<PlaceName>().GetRow(p.Name).Name.ToString();
-                if (ImGui.Button($"{p.Area}구역   {label}##{p.Name}") && (!run || pad != p))
-                {
-                    Stop(); if (!Check()) continue; pad = p; map = zone; run = home = true; state = "이동 준비";
-                }
-            }
-            bool changed = ImGui.SliderFloat("우회 반경 (m)", ref settings.Radius, 0, 30);
-            changed |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
-            changed |= ImGui.Checkbox("긴급 교전 신청 및 입장", ref settings.Ce);
-            if (ImGui.CollapsingHeader("돌발 선택 및 제외 목록"))
-            {
-                changed |= ImGui.SliderInt("최대 진행률 (%)", ref settings.Limit, 0, 100);
-                changed |= ImGui.SliderInt("최소 남은 시간 (초)", ref settings.MinTime, 0, 300);
-                ImGui.InputInt("제외할 돌발 ID", ref blockId);
-                if (ImGui.Button("제외 목록 추가") && (Sector.Fate(920, blockId) > 0 || Sector.Fate(975, blockId) > 0))
-                    changed |= settings.Blocked.Add((ushort)blockId);
-                if (selected != 0 && ImGui.Button("현재 돌발 제외")) changed |= settings.Blocked.Add(selected);
-                foreach (var id in settings.Blocked.ToArray())
-                    if (ImGui.SmallButton($"{id} 제외 해제")) changed |= settings.Blocked.Remove(id);
-            }
-            if (changed) api.SavePluginConfig(settings);
-            ImGui.Separator();
-            ImGui.TextUnformatted($"{(run ? pad?.Area + "구역" : "대기")}  ·  RSR {rotation.Active}");
-            ImGui.TextUnformatted(travel.Loading ? "이동 지도 로딩 대기" : state);
-            if (!run && ImGui.Button("연동 점검")) Check();
-            if (run) ImGui.TextUnformatted($"경로 적용 {travel.Moves}회 · 정체 복구 {travel.Recoveries}회");
-            if (run) ImGui.TextUnformatted($"돌발 ID {selected}  ·  RSR 명령 {rotation.Commands}회");
-            ImGui.TextUnformatted(ce.Info);
-            if (ImGui.Button("중지  /bzkr stop")) Stop();
-        }
-        ImGui.End();
     }
     void Tick(IFramework _)
     {
@@ -138,10 +122,10 @@ public unsafe class Plugin : IDalamudPlugin
             var me = objects.LocalPlayer;
             if (me == null || cond[ConditionFlag.BetweenAreas] || cond[ConditionFlag.BetweenAreas51])
             {
-                travel.Stop();
+                travel.Stop(); dodge.Release();
                 return;
             }
-            if (me.IsDead) { dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
+            if (me.IsDead) { approach.Reset(); dodge.Release(); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
             if (now < next) return;
             next = now + 100;
             var pos = me.Position;
@@ -156,7 +140,7 @@ public unsafe class Plugin : IDalamudPlugin
                 away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
                 home = false;
                 state = "긴급 교전 · " + current->Name.ToString();
-                rotation.Set(Mode.Auto); return;
+                dodge.Release(); rotation.Set(Mode.Auto); return;
             }
             if (ceLast != 0)
             {
@@ -165,10 +149,10 @@ public unsafe class Plugin : IDalamudPlugin
                 ceLast = 0; home = away; travelWait = 0;
             }
             if (!settings.Ce && ce.Info.Length > 0) ce.Reset();
-            if (settings.Ce && ce.Poll(map, now))
+            if (settings.Ce && ce.Poll(map, now, settings.BlockedCes))
             {
                 travel.Stop();
-                if (rotation.Active == Mode.Henched) targets.Target = null;
+                dodge.Release(); if (rotation.InField) targets.Target = null;
                 state = "긴급 교전 입장 대기"; return;
             }
             if (home)
@@ -178,13 +162,13 @@ public unsafe class Plugin : IDalamudPlugin
             }
             Field(pos, now);
         }
-        catch (Exception e) { Stop(); state = "중단 · " + e.Message; open = true; }
+        catch (Exception e) { Stop(); state = "중단 · " + e.Message; Show(); }
     }
     void ReturnHome(Vector3 pos, long now)
     {
         if (Rules.Arrived(pad!, pos)) { returning = home = away = false; travel.Stop(); travelWait = confirmUntil = 0; return; }
         if (cond[ConditionFlag.InCombat]) { travel.Stop(); state = "전투 종료 대기"; return; }
-        if (!transfers.Allow(now) && now >= travelWait) { Stop(); state = "복귀 실패 · 에테라이트 해금 및 데존 확인"; open = true; return; }
+        if (!transfers.Allow(now) && now >= travelWait) { Stop(); state = "복귀 실패 · 에테라이트 해금 및 데존 확인"; Show(); return; }
         if (Dismount(now)) return;
         if (now < confirmUntil && Recruitment.Confirm(gui, s => !s.Contains("취소") && (s.Contains("데존") || s.Contains("귀환하시겠") || s.Contains("귀환하겠")))) confirmUntil = 0;
         bool atBase = Rules.AtBase(map, pos);
@@ -202,7 +186,7 @@ public unsafe class Plugin : IDalamudPlugin
             {
                 var delta = pos - stone.Position; delta.Y = 0; if (delta.LengthSquared() < 0.01f) { travel.Stop(); return; }
                 if (!travel.Go(pos, stone.Position + Vector3.Normalize(delta) * 2.4f, [], 0, now))
-                { Stop(); state = "에테라이트 접근 실패"; open = true; }
+                { Stop(); state = "에테라이트 접근 실패"; Show(); }
                 return;
             }
             travel.Stop();
@@ -224,7 +208,7 @@ public unsafe class Plugin : IDalamudPlugin
     {
         if (!cond[ConditionFlag.Mounted]) { dismountStarted = 0; return false; }
         if (dismountStarted == 0) dismountStarted = now;
-        if (now - dismountStarted > 8000) { Stop(); state = "하차 실패 · 직접 하차 후 다시 시작하세요."; open = true; return true; }
+        if (now - dismountStarted > 8000) { Stop(); state = "하차 실패 · 직접 하차 후 다시 시작하세요."; Show(); return true; }
         if (!rolling) travel.Stop();
         if (now >= nextDismount)
         {
@@ -238,19 +222,22 @@ public unsafe class Plugin : IDalamudPlugin
 
     void LeaveField(long now, bool defer)
     {
+        dodge.Release();
         if (defer && selected != 0) selection.Defer(selected, now);
-        if (rotation.Active == Mode.Henched)
+        if (rotation.InField)
         {
             targets.Target = null;
             rotation.Set(Mode.Off);
         }
-        travel.Stop(); selected = 0; triedMount = false; mountWait = emptySince = 0; chase.Reset();
+        travel.Stop(); selected = 0; triedMount = false; mountWait = emptySince = 0; chase.Reset(); approach.Reset();
         state = defer ? "접근 실패 · 60초간 제외" : "돌발 대기";
     }
     void Field(Vector3 pos, long now)
     {
+        rotation.Manual = settings.Manual;
         var manager = FateManager.Instance();
-        ushort local = manager == null ? (ushort)0 : manager->GetCurrentFateId();
+        ushort local = manager == null ? (ushort)0 : Arrival.Current(manager->GetCurrentFateId(),
+            manager->CurrentFate == null ? (ushort)0 : manager->CurrentFate->FateId);
         var list = fates.Where(f => Sector.Fate(map, f.FateId) == pad!.Area && f.Position != Vector3.Zero &&
             float.IsFinite(f.Position.LengthSquared()) && !settings.Blocked.Contains(f.FateId)).ToList();
         if (selected != 0 && settings.Blocked.Contains(selected)) { LeaveField(now, false); return; }
@@ -264,20 +251,25 @@ public unsafe class Plugin : IDalamudPlugin
         var fate = list.FirstOrDefault(f => f.FateId == selected);
         bool complete = fate != null && (fate.Progress >= 100 || fate.State is FateState.Ended or FateState.Failed);
         bool inside = fate != null && local == selected && fate.State == FateState.Running &&
-            Vector2.Distance(new(pos.X, pos.Z), new(fate.Position.X, fate.Position.Z)) <= fate.Radius + 2;
+            Arrival.Horizontal(pos, fate.Position) <= fate.Radius + 2;
         if (complete) { LeaveField(now, false); return; }
-        if (rotation.Active == Mode.Henched)
+        if (rotation.InField)
         {
-            if (!inside) targets.Target = null;
-            if (!rotation.Track(inside, fate != null, complete, now)) { LeaveField(now, false); return; }
             if (!inside)
             {
-                travel.Stop(); state = "돌발 재인식 대기"; return;
+                targets.Target = null;
+                dodge.Update(settings.Dodge, float.PositiveInfinity, settings.Dodge && presets.Danger(pos, fate?.Position ?? pos, 0), now);
+            }
+            if (!inside && !rotation.Track(false, fate != null, complete, now)) { LeaveField(now, false); return; }
+            if (!inside)
+            {
+                if (fate == null || fate.State != FateState.Running || !Arrival.Search(Arrival.Horizontal(pos, fate.Position), cond[ConditionFlag.InCombat], dodge.Avoiding, ce.Imminent))
+                { travel.Stop(); state = "돌발 재인식 대기"; return; }
             }
         }
         if (fate == null || fate.State != FateState.Running) { LeaveField(now, false); return; }
-        float distance = Vector3.Distance(pos, fate.Position);
-        if ((inside || distance < Math.Max(8, fate.Radius + 3)) && Dismount(now, !inside && distance > 5)) return;
+        float distance = Arrival.Horizontal(pos, fate.Position);
+        if ((inside || distance < Math.Max(8, fate.Radius + 3)) && Dismount(now, distance > 6)) return;
         if (!inside && !triedMount && settings.Mount && distance > Math.Max(65, fate.Radius + 20) &&
             !cond[ConditionFlag.InCombat] && !cond[ConditionFlag.Mounted] && !ce.Imminent)
         {
@@ -287,30 +279,55 @@ public unsafe class Plugin : IDalamudPlugin
             { mountWait = now + 3000; state = "탑승 대기"; return; }
         }
         if (!inside && !cond[ConditionFlag.Mounted] && now < mountWait && !cond[ConditionFlag.InCombat]) return;
-        var mobs = objects.OfType<IBattleNpc>().Where(o => o.BattleNpcKind == BattleNpcSubKind.Combatant &&
+        var mobs = objects.OfType<IBattleNpc>().Where(o => o.Address != 0 && (o.BattleNpcKind == BattleNpcSubKind.Combatant || MobId(o) == selected) &&
             !o.IsDead && o.IsTargetable && o.StatusFlags.HasFlag(StatusFlags.Hostile) &&
-            (o.StatusFlags & (StatusFlags.PartyMember | StatusFlags.AllianceMember)) == 0).ToList();
+            (o.StatusFlags & (StatusFlags.PartyMember | StatusFlags.AllianceMember | StatusFlags.Friend)) == 0).ToList();
         List<Threat> Threats() => radius <= 0 ? [] : mobs.Where(m => MobId(m) == 0 &&
             !m.StatusFlags.HasFlag(StatusFlags.InCombat) && Vector3.DistanceSquared(m.Position, pos) < 4225)
             .Select(m => new Threat(m.Position, Threat.Classify(m.BaseId), m.Rotation)).ToList();
         if (inside)
         {
-            var aim = mobs.Where(m => Rules.Target(selected, local, MobId(m)) &&
-                Vector3.Distance(m.Position, fate.Position) <= fate.Radius + 3)
+            // Same enemy check RSR uses (Blizzard PvE, target legality only).
+            var aim = mobs.Where(m => m.Address != 0 && Rules.Target(selected, local, MobId(m)) &&
+                ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address) &&
+                Arrival.Horizontal(m.Position, fate.Position) <= fate.Radius + 3)
                 .OrderByDescending(m => m.GameObjectId == targets.Target?.GameObjectId)
                 .ThenBy(m => Vector3.Distance(pos, m.Position)).FirstOrDefault();
+            if (targets.SoftTarget is { } soft && soft.GameObjectId != aim?.GameObjectId) targets.SoftTarget = null;
             if (targets.Target?.GameObjectId != aim?.GameObjectId) targets.Target = aim;
-            rotation.Field(true, now);
+            if (aim != null || rotation.InField) rotation.Field(true, now);
+            if (rotation.InField && objects.LocalPlayer is { } self) defense.Update(settings.Defense, cond[ConditionFlag.InCombat], self.CurrentHp, self.MaxHp, settings.DefenseHp, now, services.RequestDefense);
             state = aim == null ? "돌발 대상 대기" : aim.Name.TextValue;
             if (aim == null)
             {
-                chase.Reset(); travel.Stop();
+                bool yieldMove = dodge.Update(settings.Dodge, float.PositiveInfinity, settings.Dodge && presets.Danger(pos, fate.Position, 0), now);
+                chase.Reset(); approach.Reset();
+                bool fighting = cond[ConditionFlag.InCombat];
+                if (Arrival.Search(distance, fighting, yieldMove, ce.Imminent))
+                {
+                    emptySince = 0;
+                    state = "하차 후 돌발 안쪽 탐색 · " + fate.Name.TextValue;
+                    if (!travel.Go(pos, fate.Position, Threats(), radius, now)) LeaveField(now, true);
+                    return;
+                }
+                travel.Stop();
+                if (fighting || yieldMove || ce.Imminent) { emptySince = 0; state = yieldMove ? "장판 회피 중" : "다음 돌발 대상 확인 중"; return; }
                 if (emptySince == 0) emptySince = now;
-                if (now - emptySince > 45000 && !cond[ConditionFlag.InCombat]) LeaveField(now, true);
+                state = $"공격 가능한 돌발 몹 대기 · {(now - emptySince) / 1000}/15초";
+                if (now - emptySince >= 15000) LeaveField(now, true);
                 return;
             }
             emptySince = 0;
-            if (chase.Follow(aim.GameObjectId, Vector3.Distance(pos, aim.Position) - aim.HitboxRadius))
+            float gap = Vector3.Distance(pos, aim.Position) - aim.HitboxRadius;
+            if (targets.Target?.GameObjectId != aim.GameObjectId) { chase.Reset(); travel.Stop(); return; }
+            bool danger = settings.Dodge && presets.Danger(pos, aim.Position, aim.HitboxRadius);
+            bool fallback = approach.NeedsPath(aim.GameObjectId, pos, gap, danger || dodge.Avoiding, now);
+            if (dodge.Update(settings.Dodge, fallback ? float.PositiveInfinity : gap, danger, now))
+            {
+                chase.Reset(); travel.Stop(); return;
+            }
+            if (fallback) state = "대상 재접근 · " + aim.Name.TextValue;
+            if (chase.Follow(aim.GameObjectId, gap))
             {
                 if (!travel.Go(pos, aim.Position, Threats(), radius, now)) LeaveField(now, true);
             }
@@ -320,7 +337,7 @@ public unsafe class Plugin : IDalamudPlugin
         state = "이동 · " + fate.Name.TextValue;
         if (distance < 3)
         {
-            travel.Stop();
+            state = "돌발 참가 ID 확인 중"; travel.Stop();
             if (emptySince == 0) emptySince = now;
             if (now - emptySince > 12000) LeaveField(now, true);
             return;
