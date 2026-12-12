@@ -1,8 +1,18 @@
+<div align="center">
+
 # BozjaKR · 보즈야 전선 도우미 KR
 
-[← 플러그인 목록](../../README.md) · [한국어](#한국어) · [English](#english)
+`Dalamud API 15`　`Experimental`　`/bzkr`
+
+[플러그인 목록](../../README.md)　·　[한국어](#한국어)　·　[English](#english)
+
+</div>
+
+---
 
 ## 한국어
+
+[설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
 보즈야 남부전선과 자트노르 고원에서 돌발을 반복할 때 쓸 수 있는 **BozjaKR 0.2.0**을 공개합니다.
 
@@ -15,10 +25,12 @@
 
 ### 주요 기능
 
-- **일반 돌발**에서는 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. RSR은 Henched로 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다.
-- **긴급 교전**은 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 입장하면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다.
-- **구역 복귀**는 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다.
-- **일반 몹 우회**는 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다.
+| 기능 | 동작 |
+| --- | --- |
+| **일반 돌발** | 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. RSR은 Henched로 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다. |
+| **긴급 교전** | 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 입장하면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
+| **구역 복귀** | 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다. |
+| **일반 몹 우회** | 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다. |
 
 ### 설치
 
@@ -62,17 +74,23 @@
 
 ## English
 
+[Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
+
 **BozjaKR 0.2.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward. BOCCHI is not required.
 
 > [!IMPORTANT]
-> Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run. **Closing the window leaves automation running.** Use `/bzkr stop` to stop it.
+> Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run.
+>
+> **Closing the window leaves automation running.** Use `/bzkr stop` to stop it.
 
 ### Features
 
-- Skirmishes use RSR Henched. The plugin selects enemies from your current skirmish and keeps Henched active between targets.
-- The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto on entry. Duels and raids are excluded.
-- After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends.
-- The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary.
+| Feature | How it works |
+| --- | --- |
+| **Skirmishes** | Skirmishes use RSR Henched. The plugin selects enemies from your current skirmish and keeps Henched active between targets. |
+| **Critical Engagements** | The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto on entry. Duels and raids are excluded. |
+| **Return to camp** | After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends. |
+| **Detours** | The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary. |
 
 ### Installation
 
@@ -86,14 +104,16 @@ Turn off RSR, automatic RSR startup and other combat or movement automation. Are
 
 Enter either zone and open `/bzkr`. **Selecting an unlocked aetheryte starts automation immediately.** Stopping the plugin does not cancel a submitted registration or a transfer already queued in Lifestream.
 
-Overlapping recruitment windows or unfamiliar prompts may require manual input. Area boundaries are approximate. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
-
 ### Commands
 
 | Command | Function |
 | --- | --- |
 | `/bzkr` | Toggle the settings window |
 | `/bzkr stop` | Stop movement and combat automation |
+
+### Before you play
+
+Overlapping recruitment windows or unfamiliar prompts may require manual input. Area boundaries are approximate. NPC interactions, item turn-ins and mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
 
 ### Support
 
@@ -135,3 +155,5 @@ Report issues on [GitHub Issues](https://github.com/Beneficial-Pea/DalamudPlugin
 - 게임 프로세스가 필요한 모집창 클릭, 이동 결과, 데존, 에테라이트 전송, 논글쿨은 검증 대상에 포함되지 않았습니다. 테스트 결과는 [verification](verification/) 폴더에 있습니다.
 
 </details>
+
+[↑ 한국어](#한국어) · [↑ English](#english) · [플러그인 목록](../../README.md)
