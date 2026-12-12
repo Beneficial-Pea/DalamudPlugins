@@ -23,6 +23,7 @@
   {
     "Name": "보즈야 전선 도우미 KR",
     "InternalName": "BozjaKR",
+    "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
     "AssemblyVersion": "0.3.0.0",
     "DalamudApiLevel": 15,
