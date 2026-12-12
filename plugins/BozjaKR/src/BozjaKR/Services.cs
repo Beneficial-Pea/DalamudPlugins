@@ -48,6 +48,11 @@ sealed class Services(IDalamudPluginInterface api) : INavigation
         }
         catch { return null; }
     }
+    public bool TransferBusy()
+    {
+        var busy = api.GetIpcSubscriber<bool>("Lifestream.IsBusy");
+        return busy.HasFunction && busy.InvokeFunc();
+    }
     public bool Teleport(uint id) => api.GetIpcSubscriber<uint, bool>("Lifestream.AethernetTeleportByPlaceNameId").InvokeFunc(id);
     public bool Ready => api.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc();
     public bool Running => api.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc();

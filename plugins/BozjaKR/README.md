@@ -14,11 +14,17 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.5**를 공개합니다.
+**BozjaKR 0.4.6**을 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
-이제 남부전선이나 자트노르 고원에 들어가면 로딩과 컷신이 끝난 뒤 **설정창이 한 번 열립니다.** 창을 닫아도 같은 지역에서 에테라이트를 탈 때는 다시 열리지 않습니다. 자동으로 열리지 않게 하려면 **설정 → 화면 → 보즈야·자트노르 입장 시 설정창 자동 열기**를 꺼 주세요.
+시작 거점에서 활동 구역을 눌러도 그 자리에 남아 있던 문제를 손봤습니다. 자트노르 고원에서 **3구역 아르마비르 진지**를 누르면 출발지 에테라이트까지 걸어가서 Lifestream으로 전송을 요청합니다. 목적지에 도착한 뒤 참여할 활동이 없으면 **3구역 에테라이트 · 돌발 대기**가 표시됩니다.
+
+이미 ‘진행 중’인 구역도 다시 눌러 이동할 수 있습니다. 전송 요청을 보낸 직후에는 중복 요청을 막습니다. 목적지 에테라이트가 해금돼 있어야 하며, 이동이 끝나지 않으면 화면에 표시되는 단계와 Lifestream 상태를 확인해 주세요.
+
+### 0.4.5에서 달라진 점
+
+남부전선이나 자트노르 고원에 들어가면 로딩과 컷신이 끝난 뒤 **설정창이 한 번 열립니다.** 창을 닫아도 같은 지역에서 에테라이트를 탈 때는 다시 열리지 않습니다. 자동으로 열리지 않게 하려면 **설정 → 화면 → 보즈야·자트노르 입장 시 설정창 자동 열기**를 꺼 주세요.
 
 설정창이 열려도 사냥은 시작되지 않습니다. 시작하려면 `/bzkr`로 메인 창을 열고 거점을 선택하세요.
 
@@ -129,7 +135,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.5** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.6** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.6
+
+Selecting an area at the entrance now directs the player to the local crystal and requests an aethernet transfer through Lifestream. The plugin checks the destination coordinates before waiting for activities. You can select the active area again to travel back. Unlock the destination first.
 
 ### Changes in 0.4.5
 
@@ -237,6 +247,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.6 검증 범위
+
+- [독립 로직 테스트 192개](verification/test046.txt) · [한국용 라이브러리 및 이동 모의 검사](verification/smoke046.txt)
+- 두 지역의 시작 거점에서 3구역을 선택하고, 에테라이트 접근과 전송 요청, 로딩 후 목적지 도착과 대기까지 모의했습니다. 실제 게임에서 이동과 전송은 아직 확인하지 못했습니다.
 
 ### 0.4.5 검증 범위
 

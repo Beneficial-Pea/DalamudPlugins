@@ -3,17 +3,20 @@ namespace BozjaKR;
 
 public static class Rules
 {
-    public record Pad(uint Name, float X, float Z, int Area)
+    public record Pad(uint Name, float X, float Z, int Area, float Y)
     {
+        public Vector3 Position => new(X, Y, Z);
         public float Distance(Vector3 p) => Vector2.Distance(new(X, Z), new(p.X, p.Z));
     }
     public static Pad[] Pads(uint map) => map switch
     {
-        920 => [new(3529, -202, 847, 1), new(3530, 486.8f, 531.3f, 2), new(3531, -258, 534.4f, 2), new(3575, 169.8f, 192.3f, 3)],
-        975 => [new(3664, 679.7f, 660, 0), new(3665, -356.5f, 758.4f, 1), new(3666, -689.4f, -292.2f, 2), new(3667, 106.4f, -130.8f, 3)],
+        920 => [new(3529, -202, 847, 1, 5.02f), new(3530, 486.8f, 531.3f, 2, 34.93f),
+                new(3531, -258, 534.4f, 2, 35.93f), new(3575, 169.8f, 192.3f, 3, 2.95f)],
+        975 => [new(3664, 679.7f, 660, 0, 297.29f), new(3665, -356.5f, 758.4f, 1, 286.03f),
+                new(3666, -689.4f, -292.2f, 2, 276.54f), new(3667, 106.4f, -130.8f, 3, 300.95f)],
         _ => []
     };
-    public static bool Arrived(Pad pad, Vector3 pos) => pad.Distance(pos) < 28;
+    public static bool Arrived(Pad pad, Vector3 pos) => pad.Distance(pos) <= 12 && Math.Abs(pos.Y - pad.Y) < 8;
     public static bool AtBase(uint map, Vector3 pos)
         => (map is 920 or 975) && Pads(map)[0].Distance(pos) < 55;
     public static bool Regular(uint map, int id) => map switch

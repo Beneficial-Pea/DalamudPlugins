@@ -138,10 +138,12 @@ public unsafe partial class Plugin
                         foreach (var c in Rules.Pads(zone).Where(p => p.Area > 0))
                         {
                             bool active = run && zone == map && pad == c;
-                            string label = $"{c.Area}구역   {CampName(c)}" + (active ? "   · 진행 중" : "");
-                            if (ImGui.RadioButton(ControlLabel(label, $"camp{c.Name}"), camp == c) && !active) Start(zone, c);
+                            string label = $"{c.Area}구역   {CampName(c)}" + (active ? (home ? "   · 이동 중" : "   · 진행 중") : "");
+                            if (ImGui.RadioButton(ControlLabel(label, $"camp{c.Name}"), camp == c) &&
+                                CampRoute.CanSelect(active, ceLast, travelWait, Environment.TickCount64))
+                                Start(zone, c);
                         }
-                        ImGui.TextDisabled("거점을 선택하면 바로 이동합니다.");
+                        ImGui.TextDisabled("같은 거점을 다시 눌러도 이동합니다.");
                     }
                 }
                 using (Card("빠른 설정"))
@@ -244,7 +246,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.5");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.6");
         if (!page.Visible) return;
         switch (pageId)
         {

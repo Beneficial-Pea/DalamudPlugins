@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
@@ -84,6 +85,50 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (!IsOpen("mainWindow") || (bool)entry.GetField("run", flags)!.GetValue(plugin)!) throw new Exception("main");
     if (!File.Exists(Path.Combine(Path.GetDirectoryName(dll)!, "images", "icon.png")) || !manifest.GetProperty("IconUrl").GetString()!.EndsWith("icon.png")) throw new Exception("icon");
     Console.WriteLine("PASS UI handlers, separate main/config, idle on open, packaged icon and URL");
+    var start = entry.GetMethod("Start", flags)!;
+    var transfer = entry.GetMethod("ReturnHome", flags)!;
+    var idle = entry.GetMethod("MoveAhead", flags)!;
+    var pads = assembly.GetType("BozjaKR.Rules")!.GetMethod("Pads")!;
+    bool Going() => (bool)entry.GetField("home", flags)!.GetValue(plugin)!;
+    foreach (var scenario in new[] {
+        (Zone: 975u, Entrance: new Vector3(679.7f,297.29f,660), End: new Vector3(106.4f,300.95f,-130.8f), Id: 3667u),
+        (Zone: 920u, Entrance: new Vector3(-202,5.02f,847), End: new Vector3(169.8f,2.95f,192.3f), Id: 3575u) })
+    {
+        Stub.Zone = scenario.Zone;
+        var camps = (Array)pads.Invoke(null, [scenario.Zone])!;
+        var destination = camps.GetValue(camps.Length - 1);
+        Stub.Transfers.Clear();
+        Stub.Walks.Clear();
+        var position = scenario.Entrance + new Vector3(20,0,-10);
+        void Step(long at) => transfer.Invoke(plugin, [position, at]);
+        start.Invoke(plugin, [scenario.Zone, destination]);
+        if (!Going()) throw new Exception("selection did not start transfer");
+        Step(100);
+        Step(200);
+        if (Stub.Walks.Count != 1 || Vector3.Distance(Stub.Walks.Single()[^1], scenario.Entrance) is < 3 or > 4)
+            throw new Exception("wrong entrance");
+        position = Stub.Walks.Single()[^1];
+        Step(1000);
+        Stub.LifestreamBusy = true;
+        Step(1500);
+        if (Stub.Transfers.Count != 0) throw new Exception("busy provider");
+        Stub.LifestreamBusy = false;
+        Step(2100);
+        Step(3100);
+        if (!Going() || !Stub.Transfers.SequenceEqual([scenario.Id])) throw new Exception("transfer acceptance is not arrival");
+        Stub.Zone = 0; Stub.Busy = "BetweenAreas";
+        tick.Invoke(plugin, [services[1]]);
+        if (!Going()) throw new Exception("transfer lost during load");
+        Stub.Zone = scenario.Zone; Stub.Busy = "";
+        position = scenario.End + Vector3.UnitX * 5;
+        Step(5000);
+        idle.Invoke(plugin, [position, 5100L]);
+        var status = (string)entry.GetField("state", flags)!.GetValue(plugin)!;
+        if (Going() || !status.Contains("3구역") || !status.Contains("돌발 대기") || Stub.Transfers.Count != 1)
+            throw new Exception("wrong waiting state");
+        Console.WriteLine($"PASS {scenario.Zone} start > walk > Lifestream {scenario.Id} once > load > sector 3 standby");
+        command.Invoke(plugin, ["stop"]);
+    }
     var rotation = entry.GetField("rotation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plugin)!;
     var field = rotation.GetType().GetMethod("Field")!;
     for (int i = 0; i < 600; i++) field.Invoke(rotation, [i % 40 < 34, i * 100L]);
@@ -106,6 +151,10 @@ public class Stub : DispatchProxy
     public static List<byte> Sent = new();
     public static bool ManualOverride, Defense;
     public static bool Available = true;
+    string? channel;
+    public static bool LifestreamBusy;
+    public static List<uint> Transfers = [];
+    public static List<List<Vector3>> Walks = [];
     public static uint Zone;
     public static string Busy = "";
     public static bool LoggedIn = true, NoPlayer;
@@ -114,11 +163,24 @@ public class Stub : DispatchProxy
     protected override object? Invoke(MethodInfo? m, object?[]? args)
     {
         History.Add(m!.Name);
+        if (m.Name == "GetIpcSubscriber")
+        {
+            var proxy = (Stub)Make(m.ReturnType);
+            proxy.channel = args![0] as string;
+            return proxy;
+        }
+        if (m.Name == "InvokeFunc")
+        {
+            if (channel == "Lifestream.IsBusy") return LifestreamBusy;
+            if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
+            if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });
+        }
+        if (m.Name == "InvokeAction" && channel == "vnavmesh.Path.MoveTo") Walks.Add((List<Vector3>)args![0]!);
         if (m.Name == "get_TerritoryType") return Zone;
         if (m.Name == "get_IsLoggedIn") return LoggedIn;
         if (m.Name == "get_LocalPlayer" && NoPlayer) return null;
         if (m.Name == "get_Item" && m.ReturnType == typeof(bool)) return args?[0]?.ToString() == Busy;
-        if (m.Name == "InvokeAction" && args?[0] is byte value)
+        if (m.Name == "InvokeAction" && args is { Length: > 0 } && args[0] is byte value)
         {
             if (args.Length == 2) Defense = value == 4 && Equals(args[1], 3f);
             else

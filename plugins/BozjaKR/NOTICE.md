@@ -14,3 +14,7 @@ BozjaKR은 한국 서버의 보즈야 남부전선과 자트노르 고원용으�
 
 - [남부전선](https://ffxiv.consolegameswiki.com/wiki/The_Bozjan_Southern_Front)과 [자트노르](https://ffxiv.consolegameswiki.com/wiki/Zadnor)의 FFXIV Community Wiki 소환 조건 표와 [게임 데이터](https://github.com/xivapi/ffxiv-datamining/tree/master/csv/en)의 BNpcName, Fate, DynamicEvent 이름을 대조했습니다. 한국어 표기는 클라이언트에서 읽습니다.
 - [BOCCHI](https://github.com/OhKannaDuh/BOCCHI/tree/8ba48655ebb7b3e6d37c401be5e60ca20569c981/BOCCHI.MobFarmer)의 대상 선택과 사냥 지점 설정을 참고했습니다.
+
+## 0.4.6 참고 자료
+
+- [Lifestream](https://github.com/NightmareXIV/Lifestream/tree/d4780877826ab1042f6a587f94236bbd523a7aa0/Lifestream)과 [Botja](https://github.com/solenmingco/Botja/blob/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services/FateNavigationService.cs)의 거점 위치와 높이를 대조했습니다.

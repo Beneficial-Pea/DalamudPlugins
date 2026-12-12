@@ -80,7 +80,7 @@ foreach (uint map in new uint[] { 920, 975 })
 {
     var pads = Rules.Pads(map);
     var selected = pads[^1];
-    Vector3 position = new(selected.X, 0, selected.Z);
+    Vector3 position = selected.Position;
     Vector3 other = new(pads[1].X, 0, pads[1].Z);
     Vector3 camp = new(pads[0].X, 0, pads[0].Z);
     Check(Sector.Ce(map, map == 920 ? 15 : 28) == selected.Area && Sector.Ce(map, map == 920 ? 6 : 22) != selected.Area, $"foreign CE by ID {map}");
@@ -521,6 +521,32 @@ for(int i=0;i<120;i++)
 }
 Console.WriteLine($"Flat seeded packs passed {completeDetours}/120");
 Check(completeDetours==120,"120 four-mob layouts, one safe move each");
+
+foreach (uint zoneId in new uint[] { 920, 975 })
+{
+    var network = Rules.Pads(zoneId);
+    var sourceCamp = network[0];
+    var third = network[^1];
+    var trip = new CampRoute();
+    var spawn = sourceCamp.Position + new Vector3(14, .2f, 20);
+    Check(CampRoute.NeedsTransferFromBase(zoneId, third, spawn) &&
+        !CampRoute.NeedsTransferFromBase(zoneId, sourceCamp, spawn), $"recover only when waiting at wrong base {zoneId}");
+    var firstStep = trip.Next(zoneId, third, spawn, false, 0);
+    Check(firstStep.Step == CampStep.Approach && sourceCamp.Distance(firstStep.Point) is > 3.2f and < 3.6f &&
+        firstStep.Point.Y == sourceCamp.Y, $"walk to crystal edge without object table {zoneId}");
+    Check(trip.Next(zoneId, third, firstStep.Point, false, 1000).Step == CampStep.Settle &&
+        trip.Next(zoneId, third, firstStep.Point, false, 1399).Step == CampStep.Settle &&
+        trip.Next(zoneId, third, firstStep.Point, false, 1400).Step == CampStep.Transfer, $"settle before transfer {zoneId}");
+    Check(!Rules.Arrived(third, firstStep.Point) && !Rules.Arrived(third, third.Position + new Vector3(0, 20, 0)) &&
+        trip.Next(zoneId, third, third.Position + new Vector3(5,0,1), false, 2000).Step == CampStep.Arrived,
+        $"verify destination coordinates after transfer {zoneId}");
+    Check(trip.Next(zoneId, third, third.Position + new Vector3(20,0,0),false,3000).Step == CampStep.Approach,
+        $"walk toward nearby destination without self-teleport {zoneId}");
+    Check(trip.Next(zoneId, third, network[1].Position, true, 4000).Step == CampStep.Return &&
+        trip.Next(zoneId, third, spawn, true, 5000).Step == CampStep.Approach, $"return from foreign CE before using source crystal {zoneId}");
+}
+Check(CampRoute.CanSelect(true,0,0,100) && !CampRoute.CanSelect(true,0,200,100)
+    && !CampRoute.CanSelect(true,10,0,100), "click active area again except pending transfer or CE");
 
 class FakePresets : IPresets
 {
