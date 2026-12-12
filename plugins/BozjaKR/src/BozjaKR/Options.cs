@@ -10,7 +10,17 @@ public sealed class Options : IPluginConfiguration
     public bool Mount = true, Ce = true, Advance = true;
     public HashSet<ushort> Blocked = new();
     public HashSet<ushort> BlockedCes = new();
-    public bool Farm, FocusChain;
+    public bool JoinFarmChain;
+    public ushort SouthernFarm, ZadnorFarm;
+    public ushort FarmChoice(uint zone) => zone == 920 ? SouthernFarm : ZadnorFarm;
+    internal void SelectFarm(SummonChain chain, bool enabled)
+    {
+        chain.Select(FarmChains, enabled);
+        if (!enabled && FarmChoice(chain.Zone) != chain.Ce) return;
+        ushort id = enabled ? chain.Ce : (ushort)0;
+        if (chain.Zone == 920) SouthernFarm = id;
+        else ZadnorFarm = id;
+    }
     public HashSet<ushort> FarmChains = new();
     public Dictionary<ushort, FarmSpot> FarmSpots = new();
     public uint MountId;

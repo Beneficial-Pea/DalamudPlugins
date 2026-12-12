@@ -228,6 +228,75 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         }
         command.Invoke(plugin, ["stop"]);
     }
+    // Full empty-field farm startup without the game client or a saved spot.
+    Stub.Zone = 975;
+    var rule = assembly.GetType("BozjaKR.SummonChain")!;
+    var row = ((Array)rule.GetField("All")!.GetValue(null)!).Cast<object>()
+        .Single(c => (uint)rule.GetProperty("Enemy")!.GetValue(c)! == 10163);
+    // DispatchProxy does not reproduce Lumina's generic sheet constraints.
+    // Supply the display name only. Exercise real route selection and travel.
+    var enemyNames = (Dictionary<uint,string>)entry.GetField("enemyNames", flags)!.GetValue(plugin)!;
+    enemyNames[10163] = "IV군단 헬다이버";
+    var beginFarm = entry.GetMethod("StartFarmInSector", flags)!;
+    var session = entry.GetField("activeFarm", flags)!;
+    var farmSettings = options.GetType();
+    var where = farmSettings.GetField("ZadnorCamp")!;
+    var chosenFarm = farmSettings.GetMethod("SelectFarm", flags)!;
+    var farmField = entry.GetMethod("Field",flags)!;
+    var homeCamp = ((Array)pads.Invoke(null,[975u])!).GetValue(1);
+    where.SetValue(options,3665u);
+    beginFarm.Invoke(plugin,[975u,row,3]);
+    if (session.GetValue(plugin) != null) throw new Exception("farm began without selection");
+    chosenFarm.Invoke(options,[row,true]);
+    Stub.NoGround = true;
+    beginFarm.Invoke(plugin,[975u,row,0]);
+    if (session.GetValue(plugin) != null || Going()) throw new Exception("patrol started without mesh projection");
+    Console.WriteLine("PASS unavailable ground projection does not start a stalled patrol");
+    Stub.NoGround = false;
+    start.Invoke(plugin,[975u,homeCamp,false]);
+    beginFarm.Invoke(plugin,[975u,row,3]);
+    if (session.GetValue(plugin) != null) throw new Exception("farm took over automatic mode");
+    command.Invoke(plugin,["stop"]);
+    beginFarm.Invoke(plugin,[975u,row,0]);
+    if (!Going() || session.GetValue(plugin) != row) throw new Exception("no transfer for farm");
+    command.Invoke(plugin,["stop"]);
+    beginFarm.Invoke(plugin,[975u,row,3]);
+    start.Invoke(plugin,[975u,homeCamp,true]);
+    if (Going() || session.GetValue(plugin) != row || (uint)where.GetValue(options)! != 3665)
+        throw new Exception("farm start or separate camp preference");
+    Console.WriteLine("PASS independent automatic/farm starts, no takeover, sector 3 from base or in place");
+    farmSettings.GetField("Mount")!.SetValue(options,false);
+    Stub.Walks.Clear();
+    void FarmStep(Vector3 at, long ms) => farmField.Invoke(plugin,[at,ms]);
+    var hrmovir = new Vector3(106.4f,300.95f,-130.8f);
+    FarmStep(hrmovir,100); FarmStep(hrmovir,200);
+    if (Stub.Walks.Count != 1) throw new Exception("no farm travel from Hrmovir");
+    var firstPack = Stub.Walks[0][^1];
+    // The nearest northern pack to Hrmovir is X20.34 Y16.48.
+    if (Math.Abs(21.5f + firstPack.X*41/2048-20.34f) > .01f ||
+        Math.Abs(21.5f + firstPack.Z*41/2048-16.48f) > .01f)
+        throw new Exception($"unexpected first pack {firstPack}");
+    FarmStep(firstPack,300); FarmStep(firstPack,6400);
+    FarmStep(firstPack,7800); FarmStep(firstPack,7900);
+    if (Stub.Walks.Count != 2 || Stub.Walks[1][^1] == firstPack) throw new Exception("empty camp did not advance");
+    Console.WriteLine("PASS Zadnor Helldiver without saved location, reachable mesh projection and next pack");
+    command.Invoke(plugin,["stop"]);
+    if (session.GetValue(plugin) != null || (bool)entry.GetField("run", flags)!.GetValue(plugin)!)
+        throw new Exception("stop did not clear farm");
+    var fixedSpot = hrmovir + new Vector3(50,0,20);
+    var spots = (System.Collections.IDictionary)farmSettings.GetField("FarmSpots")!.GetValue(options)!;
+    spots.Add((ushort)27,assembly.GetType("BozjaKR.FarmSpot")!.GetMethod("At")!.Invoke(null,[fixedSpot])!);
+    Stub.Walks.Clear();
+    beginFarm.Invoke(plugin,[975u,row,3]);
+    FarmStep(hrmovir,8100); FarmStep(hrmovir,8200);
+    FarmStep(fixedSpot,8400); FarmStep(fixedSpot,18000); FarmStep(fixedSpot,21000);
+    if (Stub.Walks.Count != 1 || Stub.Walks[0][^1] != fixedSpot) throw new Exception("saved spot overridden");
+    command.Invoke(plugin,["stop"]);
+    Console.WriteLine("PASS a pinned location overrides automatic patrols and stays fixed when empty");
+    start.Invoke(plugin,[975u,homeCamp,false]);
+    if (session.GetValue(plugin) != null) throw new Exception("farm leaked into automatic");
+    command.Invoke(plugin,["stop"]);
+    Console.WriteLine("PASS stopping clears the farm session before the next automatic run");
     var rotation = entry.GetField("rotation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plugin)!;
     var field = rotation.GetType().GetMethod("Field")!;
     for (int i = 0; i < 600; i++) field.Invoke(rotation, [i % 40 < 34, i * 100L]);
@@ -256,6 +325,7 @@ public class Stub : DispatchProxy
     public static bool LifestreamBusy;
     public static List<uint> Transfers = [];
     public static List<List<Vector3>> Walks = [];
+    public static bool NoGround;
     public static uint Zone;
     public static string Busy = "";
     public static bool LoggedIn = true, NoPlayer;
@@ -264,6 +334,8 @@ public class Stub : DispatchProxy
     protected override object? Invoke(MethodInfo? m, object?[]? args)
     {
         History.Add(m!.Name);
+        if (NoGround && m.Name == "get_HasFunction" && channel == "vnavmesh.Query.Mesh.NearestPointReachable") return false;
+        if (m.Name == "MoveNext") return false;
         if (m.Name == "GetIpcSubscriber")
         {
             var proxy = (Stub)Make(m.ReturnType);
@@ -274,6 +346,7 @@ public class Stub : DispatchProxy
         {
             if (channel == "Lifestream.IsBusy") return LifestreamBusy;
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
+            if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
             if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });
         }
         if (m.Name == "InvokeAction" && channel == "vnavmesh.Path.MoveTo") Walks.Add((List<Vector3>)args![0]!);

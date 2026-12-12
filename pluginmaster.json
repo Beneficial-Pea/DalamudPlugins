@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.4.10.0",
+    "AssemblyVersion": "0.4.11.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.4.10 · 보즈야와 자트노르 돌발 및 긴급 교전",
+    "Punchline": "BozjaKR 0.4.11 · 보즈야와 자트노르 돌발 및 긴급 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 장판 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.10.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.10.zip",
-    "LastUpdate": 1797117633,
-    "Changelog": "돌발 진입부터 하차, 첫 대상 접근까지 일반 몹의 감지 범위를 계속 확인합니다. 순찰 방향을 예상하고 중앙이 막히면 다른 진입 지점을 찾습니다. 보모리가 인식한 장판은 굽은 경로까지 더 촘촘하게 확인합니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.11.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.11.zip",
+    "LastUpdate": 1797119931,
+    "Changelog": "돌발 사이 이동 중 우회 경로 탐색이 길어지면 다른 길을 확인합니다. 자동 모드와 몹팜의 시작 버튼을 분리했습니다. 사냥 지점을 저장하지 않아도 밀집지를 순환하며 선택한 몹을 찾습니다."
   }
 ]

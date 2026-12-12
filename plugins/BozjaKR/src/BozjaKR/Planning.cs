@@ -154,9 +154,9 @@ record struct Widget(string Text, nint Node, nint Group);
 static class RecruitmentPlan
 {
     public static string Clean(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
-    public static Offer Choose(uint map, List<Offer> offers, ushort selected, IReadOnlySet<ushort>? blocked = null)
+    public static Offer Choose(uint map, List<Offer> offers, ushort selected, IReadOnlySet<ushort>? blocked = null, SummonChain? farm = null)
     {
-        var eligible = offers.Where(o => Rules.Regular(map, o.Id) && blocked?.Contains(o.Id) != true && (o.Register || o.Enter));
+        var eligible = offers.Where(o => FarmMode.Allows(farm, true, o.Id, true) && Rules.Regular(map, o.Id) && blocked?.Contains(o.Id) != true && (o.Register || o.Enter));
         return eligible.OrderByDescending(o => o.Enter && Rules.Enter(o.Seconds))
             .ThenByDescending(o => o.Id == selected)
             .ThenByDescending(o => o.Enter)
@@ -258,9 +258,9 @@ internal sealed class EntryPlan
         => close || distance <= Math.Min(12f, Math.Max(5f, radius * 0.55f));
     public static bool CanLand(Vector3 pos, List<Threat> threats, float radius)
         => radius <= 0 || !Detours.Unsafe(pos, threats, radius + .5f);
-    Vector3? alternate;
-    public void Reset() { attempt = 0; alternate = null; }
-    public bool Retry() { alternate = null; return ++attempt <= 2; }
+    Vector3? alternate, rejected;
+    public void Reset() { attempt = 0; alternate = rejected = null; }
+    public bool Retry() { rejected = alternate; alternate = null; return ++attempt <= 2; }
     public bool AtAlternate(Vector3 pos) => alternate is Vector3 p && Arrival.Horizontal(pos, p) <= 2.5f;
     public bool TrySafeGoal(Vector3 from, Vector3 center, float extent, List<Threat> mobs, float radius, out Vector3 goal)
     {
@@ -293,6 +293,7 @@ internal sealed class EntryPlan
             {
                 float angle = start + i * MathF.Tau / 24;
                 var point = center + offset * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
+                if (rejected is Vector3 previous && Arrival.Horizontal(point, previous) < 5) continue;
                 float cost = Arrival.Horizontal(from, point) + 1.15f * offset;
                 if ((clear && cost >= best) || !Safe(point)) continue;
                 bool direct = Clear(point);

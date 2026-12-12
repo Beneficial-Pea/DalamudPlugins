@@ -61,7 +61,7 @@ unsafe sealed class Recruitment(IGameGui gui)
         }
         return false;
     }
-    public bool Poll(uint map, long now, IReadOnlySet<ushort> blocked)
+    public bool Poll(uint map, long now, IReadOnlySet<ushort> blocked, SummonChain? farm = null)
     {
         if (selected != 0 && blocked.Contains(selected)) Reset();
         Imminent = false;
@@ -79,7 +79,7 @@ unsafe sealed class Recruitment(IGameGui gui)
         {
             foreach (ref var ev in events->Events)
             {
-                if (blocked.Contains(ev.DynamicEventId) || !Rules.Regular(map, ev.DynamicEventId) || ev.State is not (DynamicEventState.Register or DynamicEventState.Warmup)) continue;
+                if (!FarmMode.Allows(farm, true, ev.DynamicEventId, true) || blocked.Contains(ev.DynamicEventId) || !Rules.Regular(map, ev.DynamicEventId) || ev.State is not (DynamicEventState.Register or DynamicEventState.Warmup)) continue;
                 active = true;
                 if (ev.State == DynamicEventState.Warmup)
                 {
@@ -102,7 +102,7 @@ unsafe sealed class Recruitment(IGameGui gui)
             }
             if (rows.Count != data->Count) rows.Clear();
         }
-        var chosen = RecruitmentPlan.Choose(map, rows, selected, blocked);
+        var chosen = RecruitmentPlan.Choose(map, rows, selected, blocked, farm);
         if (chosen.Id == 0)
         {
             if (missingSince == 0) missingSince = now;

@@ -43,7 +43,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     readonly Options settings;
     readonly Chase chase = new();
     readonly Approach approach = new();
-    readonly EntryPlan entry = new();
+    readonly EntryPlan entry = new(), staging = new();
     readonly Patrols patrols = new();
     readonly ReturnBudget transfers = new();
     readonly CampRoute campRoute = new();
@@ -112,7 +112,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     {
         try { EndFarm(); } catch (Exception e) { state = e.Message; farming = 0; }
         ResetProofs();
-        patrols.Reset(); farmWindow.Reset(); observed.Clear(); focus = 0; nextScan = 0;
+        patrols.Reset(); farmWindow.Reset(); circuit.Reset(); farmEntry.Reset(); activeFarm = null;
         dodge.Release();
         ResetAdvance();
         reserve.Release();
@@ -176,7 +176,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             bool acquiring = selected != 0 && (dismountStarted != 0 ||
                 (!cond[ConditionFlag.Mounted] && (!rotation.InField ||
                 targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 })));
-            if (now < next && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
+            if (now < next && !travel.AnswerReady && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
             fastCheck = now + 33;
             next = now + 100;
             if (rotation.InField)
@@ -196,7 +196,8 @@ public unsafe partial class Plugin : IDalamudPlugin
                 away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
                 home = false;
                 state = "긴급 교전 · " + current->Name.ToString();
-                Guard(pos, now); rotation.Set(Mode.Auto); return;
+                bool participate = FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
+                Guard(pos, now); rotation.Set(participate ? Mode.Auto : Mode.Off); return;
             }
             if (ceLast != 0)
             {
@@ -209,8 +210,9 @@ public unsafe partial class Plugin : IDalamudPlugin
                 HandleProofs(pos, now);
                 return;
             }
-            if (!settings.Ce && ce.Info.Length > 0) ce.Reset();
-            if (settings.Ce && ce.Poll(map, now, settings.BlockedCes))
+            bool register = activeFarm == null ? settings.Ce : settings.JoinFarmChain;
+            if (!register && (ce.Info.Length > 0 || ce.Pending)) ce.Reset();
+            if (register && ce.Poll(map, now, settings.BlockedCes, activeFarm))
             {
                 EndFarm(); ResetAdvance(); travel.Stop();
                 Guard(pos, now); if (rotation.InField) targets.Target = null;
@@ -220,7 +222,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             {
                 travel.Stop(); state = "장판 회피 중"; return;
             }
-            if (HandleProofs(pos, now)) return;
+            if (activeFarm == null && HandleProofs(pos, now)) return;
             // Returning to the entrance (including after revival) must not leave
             // an idle runner waiting at the wrong camp.
             if (!home && selected == 0 && farming == 0 && movingAhead == 0 &&
@@ -456,17 +458,24 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (movingAhead != goal.Id)
         {
             travel.Stop();
+            staging.Reset();
             movingAhead = goal.Id;
             mount.Reset();
         }
         float distance = Arrival.Horizontal(pos, goal.Position);
-        if (distance <= 12)
+        var threats = Threats(Hostiles(), pos, now);
+        if ((distance <= 12 || staging.AtAlternate(pos)) && EntryPlan.CanLand(pos, threats, radius))
         {
             travel.Stop(); state = "예정 위치 도착 · 시작 대기"; return;
         }
-        if (MountForTrip(distance, now)) return;
+        if (!staging.TrySafeGoal(pos, goal.Position, 30, threats, radius, out var approachPoint))
+        {
+            travel.Stop(); advance.Drop(goal.Id); movingAhead = 0; mount.Reset();
+            state = "예정 위치 주변 혼잡 · 실제 돌발 대기"; return;
+        }
+        if (MountForTrip(Arrival.Horizontal(pos, approachPoint), now)) return;
         state = "다음 돌발로 미리 이동 중";
-        if (!travel.Go(pos, goal.Position, Threats(Hostiles(), pos, now), radius, now))
+        if (!travel.Go(pos, approachPoint, threats, radius, now))
         {
             // A speculative route must never block the actual skirmish.
             advance.Drop(goal.Id);
@@ -509,26 +518,21 @@ public unsafe partial class Plugin : IDalamudPlugin
     }
     void Field(Vector3 pos, long now)
     {
+        var chain = activeFarm;
+        if (chain != null && !settings.JoinFarmChain)
+        {
+            Farm(chain, pos, now);
+            return;
+        }
         rotation.Manual = settings.Manual;
         ushort local = CurrentFate();
         var list = fates.Where(f => Sector.Fate(map, f.FateId) == pad!.Area && f.Position != Vector3.Zero &&
             float.IsFinite(f.Position.LengthSquared())).ToList();
-        var chain = settings.Farm ? SummonChain.Pick(map, pad!.Area, settings.FarmChains) : null;
-        if (chain != null) ObserveFarm(chain, pos, now);
-        ushort nextFocus = chain != null && settings.FocusChain ? chain.Ce : (ushort)0;
-        if (focus != nextFocus)
-        {
-            focus = nextFocus;
-            if (movingAhead != 0) { travel.Stop(); mount.Reset(); }
-            advance.Reset(); movingAhead = 0; upcomingName = "";
-        }
+        if (chain != null)
+            list.RemoveAll(f => !FarmMode.Allows(chain, settings.JoinFarmChain, f.FateId, false));
         bool available = chain != null && farmWindow.Available(chain,
-            list.Any(f => chain.Fates.Contains(f.FateId) && f.State is FateState.Preparing or FateState.Running),
-            ChainOpen(chain), now);
-        if (chain == null) farmWindow.Reset();
-        if (chain != null && settings.FocusChain && selected == 0)
-            list.RemoveAll(f => !chain.Fates.Contains(f.FateId));
-        if (settings.Advance)
+            list.Any(f => f.State is FateState.Preparing or FateState.Running), ChainOpen(chain), now);
+        if (chain == null && settings.Advance)
         {
             sightings.Clear();
             foreach (var row in list)
@@ -560,11 +564,8 @@ public unsafe partial class Plugin : IDalamudPlugin
                 .Select(f => new Candidate(f.FateId, Vector3.Distance(pos, f.Position), f.Progress, (int)f.TimeRemaining));
             if (local != 0 && live.Any(f => f.Id == local) && !selection.Deferred(local, now))
                 selected = local;
-            if (selected == 0 && chain != null)
-                selected = selection.Pick(live.Where(f => chain.Fates.Contains(f.Id)), local, settings.Limit, settings.MinTime, now);
             if (selected == 0) selected = selection.Pick(live, local, settings.Limit, settings.MinTime, now);
-            if (selected == 0 && chain != null && available && local == 0 && !ce.Imminent &&
-                (!settings.Advance || advance.Next.Id == 0) && (!cond[ConditionFlag.InCombat] || farming == chain.Ce))
+            if (selected == 0 && chain != null && available && !ce.Imminent)
             {
                 Farm(chain, pos, now); return;
             }

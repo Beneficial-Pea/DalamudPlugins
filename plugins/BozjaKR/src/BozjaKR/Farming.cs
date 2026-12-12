@@ -11,21 +11,25 @@ public unsafe partial class Plugin
 {
     readonly FarmWindow farmWindow = new();
     ushort farming;
-    ulong farmTarget, unreachable;
-    long retryFarm, avoidUntil;
-    readonly Dictionary<ushort, FarmSpot> observed = [];
-    long nextScan;
-    ushort focus;
-    void ObserveFarm(SummonChain chain, Vector3 pos, long now)
+    ulong farmTarget;
+    readonly Dictionary<ulong,long> avoidUntil = [];
+    long retryFarm;
+    SummonChain? activeFarm;
+    readonly FarmCircuit circuit = new();
+    readonly EntryPlan farmEntry = new();
+    void ChangePack(long now)
     {
-        if (now < nextScan || settings.FarmSpots.ContainsKey(chain.Ce) || observed.ContainsKey(chain.Ce)) return;
-        nextScan = now + 1500;
-        var seen = Hostiles().Where(m => m.NameId == chain.Enemy && MobId(m) == 0)
-            .MinBy(m => Arrival.Horizontal(pos, m.Position));
-        if (seen != null) observed[chain.Ce] = FarmSpot.At(seen.Position);
+        travel.Stop(); chase.Reset(); mount.Reset(); farmEntry.Reset();
+        circuit.Next(); avoidUntil.Clear(); retryFarm = now + 1200;
+        state = "다음 밀집지 탐색";
     }
+    readonly Dictionary<uint, string> enemyNames = [];
     string EnemyName(SummonChain row)
-        => data.GetExcelSheet<Lumina.Excel.Sheets.BNpcName>().GetRowOrDefault(row.Enemy)?.Singular.ToString() ?? $"#{row.Enemy}";
+    {
+        if (enemyNames.TryGetValue(row.Enemy, out var name)) return name;
+        name = data.GetExcelSheet<Lumina.Excel.Sheets.BNpcName>().GetRowOrDefault(row.Enemy)?.Singular.ToString();
+        return string.IsNullOrEmpty(name) ? $"#{row.Enemy}" : enemyNames[row.Enemy] = name;
+    }
     static bool ChainOpen(SummonChain chain)
     {
         var events = DynamicEventContainer.GetInstance();
@@ -41,8 +45,8 @@ public unsafe partial class Plugin
         travel.Stop(); chase.Reset(); approach.Reset();
         if (farmTarget != 0 && targets.Target?.GameObjectId == farmTarget) targets.Target = null;
         if (rotation.InField) rotation.Set(Mode.Off);
-        farming = 0; farmTarget = unreachable = 0;
-        mount.Reset(); retryFarm = avoidUntil = 0;
+        farming = 0; farmTarget = 0; avoidUntil.Clear();
+        mount.Reset(); farmEntry.Reset(); circuit.Found(); retryFarm = 0;
     }
     void Farm(SummonChain chain, Vector3 pos, long now)
     {
@@ -55,13 +59,32 @@ public unsafe partial class Plugin
         var player = objects.LocalPlayer!;
         var mobs = Hostiles();
         string name = EnemyName(chain);
-        var spot = settings.FarmSpots.GetValueOrDefault(chain.Ce) ?? observed.GetValueOrDefault(chain.Ce);
+        bool pinned = settings.FarmSpots.TryGetValue(chain.Ce, out var spot);
         bool combat = cond[ConditionFlag.InCombat];
+        if (!pinned)
+        {
+            var pack = circuit.Choose(chain, pos);
+            if (!circuit.Observed.HasValue)
+                circuit.Observe(mobs.Where(m => chain.Eligible(m.NameId, MobId(m),
+                    m.StatusFlags.HasFlag(StatusFlags.InCombat), m.TargetObjectId == player.GameObjectId))
+                    .Select(m => m.Position).ToList(), pos);
+            if (circuit.Observed == null && circuit.Ground == null)
+            {
+                if (!services.Ready) { travel.Stop(); state = "밀집지 이동 경로 준비 중"; return; }
+                if (!circuit.Project(services.FarmGround(pack.World(pos.Y))))
+                {
+                    ChangePack(now);
+                    state = "밀집지 지형 확인 실패 · 다음 지점 탐색";
+                    return;
+                }
+            }
+            spot = FarmSpot.At((circuit.Observed ?? circuit.Ground)!.Value);
+        }
         var aim = mobs.Where(m =>
             chain.Eligible(m.NameId, MobId(m), m.StatusFlags.HasFlag(StatusFlags.InCombat),
                 m.TargetObjectId == player.GameObjectId || (combat && m.GameObjectId == farmTarget)) &&
-            (m.GameObjectId != unreachable || now >= avoidUntil) &&
-            (spot == null || spot.Contains(m.Position)) &&
+            (combat || now >= avoidUntil.GetValueOrDefault(m.GameObjectId)) &&
+            (spot!.Contains(m.Position) || (combat && m.GameObjectId == farmTarget)) &&
             Arrival.Horizontal(pos, m.Position) <= 85 &&
             ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address))
             .OrderByDescending(m => m.TargetObjectId == player.GameObjectId)
@@ -75,22 +98,31 @@ public unsafe partial class Plugin
                 travel.Stop(); chase.Reset(); farmTarget = 0; mount.Reset();
             }
             rotation.Set(Mode.Off);
-            var point = spot?.Point();
-            if (!combat && point is Vector3 p && Arrival.Horizontal(pos, p) > 12)
-            {
-                float distance = Arrival.Horizontal(pos, p);
-                if (MountForTrip(distance, now)) return;
-                state = "사냥 지점 이동 · " + name;
-                if (!travel.Go(pos, p, Threats(mobs, pos, now), radius, now)) retryFarm = now + 10000;
-            }
-            else
+            if (combat) { travel.Stop(); circuit.Found(); state = "전투 종료 대기"; return; }
+            var point = spot!.Point();
+            float distance = Arrival.Horizontal(pos, point);
+            var guards = Threats(mobs, pos, now);
+            bool nearby = distance <= 12 || (!pinned && distance <= 50 && farmEntry.AtAlternate(pos));
+            if (!pinned && circuit.Empty(nearby, now)) { ChangePack(now); return; }
+            if (nearby)
             {
                 travel.Stop();
-                state = point == null ? $"주변에 {name} 없음 · 사냥 지점 지정 가능" : $"재등장 대기 · {name}";
+                state = pinned ? $"재등장 대기 · {name}" : $"밀집지 확인 중 · {name}";
+                return;
+            }
+            if (!pinned && !farmEntry.TrySafeGoal(pos, point, 48, guards, radius, out point))
+            { ChangePack(now); return; }
+            if (MountForTrip(Arrival.Horizontal(pos, point), now)) return;
+            state = (pinned ? "저장 지점 이동 · " : "밀집지 이동 · ") + name;
+            if (!travel.Go(pos, point, guards, radius, now, strict: distance <= 70))
+            {
+                if (pinned) retryFarm = now + 10000;
+                else ChangePack(now);
             }
             return;
         }
-        if (spot == null) observed[chain.Ce] = FarmSpot.At(aim.Position);
+        if (combat) circuit.Engaged(); else circuit.Found();
+        farmEntry.Reset();
         if (farmTarget != aim.GameObjectId)
         {
             travel.Stop(); chase.Reset();
@@ -99,14 +131,14 @@ public unsafe partial class Plugin
             farmTarget = aim.GameObjectId;
         }
         float gap = Arrival.Horizontal(pos, aim.Position) - aim.HitboxRadius;
-        if (cond[ConditionFlag.Mounted] && gap < 14 && Dismount(now)) return;
         var threats = Threats(mobs, pos, now, farmTarget, engaging: true);
         var route = PullRoute.Choose(pos, aim.Position, aim.HitboxRadius, aim.Position, 20, threats, radius);
         if (route.Risk == 3 && gap > 2.9f && !combat)
         {
-            travel.Stop(); rotation.Set(Mode.Off); unreachable = farmTarget; avoidUntil = now + 6000;
+            travel.Stop(); rotation.Set(Mode.Off); avoidUntil[farmTarget] = now + 15000;
             state = "일반 몹과 겹친 대상 건너뛰기"; return;
         }
+        if (cond[ConditionFlag.Mounted] && gap < 14 && Dismount(now)) return;
         if (!combat && gap >= 20) rotation.Set(Mode.Off);
         if (!combat && MountForTrip(gap, now)) return;
         if (targets.SoftTarget is { } soft && soft.GameObjectId != farmTarget) targets.SoftTarget = null;
@@ -121,7 +153,7 @@ public unsafe partial class Plugin
         {
             if (!travel.Go(pos, route.Point, threats, radius, now, strict: true))
             {
-                unreachable = farmTarget; avoidUntil = now + 10000;
+                avoidUntil[farmTarget] = now + 15000;
                 rotation.Set(Mode.Off);
             }
         }

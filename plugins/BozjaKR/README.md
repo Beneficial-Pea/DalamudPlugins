@@ -18,6 +18,14 @@
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
+### 0.4.11에서 달라진 점
+
+돌발 하나를 끝내고 다음 돌발로 가는 길에 ‘우회 경로 탐색 중’이 오래 떠 있는 문제를 손봤습니다. 전에는 모퉁이 하나를 확인할 때마다 응답을 기다리는 시간이 새로 시작됐습니다. 이제는 한 번의 우회 탐색에 총 2.4초를 쓰고, 이미 안전한 길을 찾았다면 지름길을 확인하는 데는 최대 0.7초만 더 씁니다.
+
+첫 우회 요청에 0.9초 동안 응답이 없으면 다른 길을 확인합니다. 우회 도중 6초간 제자리라면 해당 경로를 포기하고 돌발 진입 지점을 다시 고릅니다. 아직 길이 막혀 있다면 더 기다릴 수 있습니다. 늦게 도착한 이전 경로를 따라가거나, 확인하지 못한 길로 잡몹 사이를 가로지르지는 않습니다.
+
+메인 창에 **자동 모드 시작**과 **몹팜 시작**을 따로 뒀습니다. 평소처럼 돌발을 돌 때는 자동 모드를 쓰시면 됩니다. 특정 몹만 잡으려면 [몹팜](#몹팜-사용법)에서 대상을 고르세요. 사냥 지점을 따로 찍지 않아도 밀집지를 찾아다닙니다.
+
 ### 0.4.10에서 달라진 점
 
 돌발 바로 앞까지 잘 돌아가다가도 안으로 들어가는 순간 일반 몹이 따라붙는 경우가 있었습니다. 이번에는 진입 지점을 고를 때부터 탈것에서 내려 첫 대상을 잡으러 갈 때까지 주변 몹을 계속 살피도록 바꿨습니다.
@@ -69,15 +77,18 @@
 
 돌발로 가는 길에 몹이 여럿 있을 때 이동 경로를 손봤습니다. 몹 사이로 지나갈 수 있으면 그 틈을 이용하고, 시각으로 감지하는 몹은 등 뒤로 가깝게 지나갑니다. 지형에 막히면 반대쪽도 확인합니다. 안전한 길이 이어지면 한 번에 이동하도록 했습니다.
 
-### 원하는 교전을 띄우려면
+### 몹팜 사용법
 
-**설정 → 소환 몹 사냥**에서 **돌발 대기 중 소환 몹 사냥**을 켜 주세요. 기본은 꺼짐입니다.
+1. 자동 모드가 실행 중이면 먼저 중지해 주세요. 두 모드는 동시에 실행되지 않습니다.
+2. 메인 창의 **몹팜** 탭에서 구역과 몹을 고릅니다. 예를 들어 자트노르 고원에서 **3구역 → IV군단 헬다이버**를 선택하면 아래에 연계 교전이 표시됩니다.
+3. **몹팜 시작**을 누르면 선택한 구역의 밀집지로 이동합니다. 이미 그 구역에 있다면 현재 위치에서 출발합니다. 자동 모드에 저장해 둔 거점은 그대로 남습니다.
+4. 교전까지 이어서 하려면 시작 전에 **선택한 연계 돌발·긴급 교전 참가**를 켜 주세요. 제외해 둔 교전은 계속 제외됩니다. 연계 교전이 사라지면 후속 교전을 90초간 기다립니다. 옵션을 끄면 선택한 몹만 사냥합니다.
 
-1. 남부전선과 자트노르 중 한 곳을 선택하고 몹이나 교전 이름으로 검색하세요. 구역별로 한 줄씩 고를 수 있습니다. 몹 이름 아래에 그 몹을 잡으면 이어질 수 있는 돌발과 긴급 교전이 순서대로 표시됩니다.
-2. 사냥터에 있다면 **현재 위치를 사냥 지점으로 저장**을 눌러 두세요. 저장한 곳에서 반경 65m 안에 있는 지정 몹만 대상으로 삼습니다. 지점이 없으면 이번 실행 중 처음 본 대상 몹의 위치를 기억합니다. 한 번도 발견하지 못했다면 사냥터까지 직접 이동하거나 지점을 저장해 주세요.
-3. 메인 창에서 해당 구역을 선택하세요. 평소에는 돌발과 미리 이동이 우선입니다. 다른 돌발을 건너뛰려면 **일반 교전은 선택한 연계만 참여**를 켜세요. 긴급 교전은 기존 신청 설정을 따릅니다. 교전 목록에서 제외한 항목은 자동으로 다시 켜지지 않습니다.
+**한 곳에 계속 머무른다면** 설정 → 소환 몹 사냥에서 저장한 지점이 있는지 확인해 주세요. 저장한 지점이 있으면 그곳에서 반경 65m 안의 대상을 기다립니다. **지점 해제**를 누르고 다시 시작하면 밀집지를 순환합니다.
 
-소환 몹 사냥에서는 RSR Manual을 사용합니다. 같은 이름이라도 돌발에 속한 몹은 잡지 않습니다. 연계 돌발이나 긴급 교전이 보이면 사냥을 멈추고, 목록에서 사라진 뒤에도 후속 교전을 90초간 기다립니다. 이 시간은 플러그인의 대기 설정입니다. 서버의 누적 처치 수와 재등장 시각은 알 수 없으며, 몹을 잡아도 교전이 바로 열리지 않을 수 있습니다.
+밀집지에 도착해서 6초 동안 대상이 보이지 않으면 다음 지점으로 이동합니다. 몹팜은 RSR Manual을 사용하며, 선택한 몹과 이름이 같아도 돌발에 속한 몹은 대상으로 잡지 않습니다. 서버의 누적 처치 수와 재등장 시각은 확인할 수 없어 교전이 바로 열리지 않을 수 있습니다.
+
+남부전선의 순환 순서는 [BozjaBuddy의 A·B·C·D 동선](https://github.com/kaleidocli/BozjaBuddy/blob/979dd4a5fac436e1045791b1d45d9518e9d1d6fc/BozjaBuddy/db/img/farm_cluster_1.png)을 참고했습니다. 두 지역의 밀집지 34곳은 [xivfo 지도](https://github.com/ClassicRagu/xivfo/tree/ff154e5f73f08816f83ae7b80c9399e161d5efc0/src/static/bozja/Farming/Fragment_Map)의 IV군단 위치 330개를 묶어 추정했습니다. 지도만으로는 어떤 종류가 있는지 알 수 없어 현장에서 지형과 대상 몹을 다시 확인합니다.
 
 ### 창 크기 조절
 
@@ -94,7 +105,7 @@
 
 - **다음 돌발 미리 이동**은 빠른 설정에서 켜고 끌 수 있습니다. 기본은 켜짐입니다. 지금 참여할 돌발이 없을 때 선택한 구역에서 체크한 돌발만 찾아갑니다. 진행 중인 교전과 긴급 교전 입장이 우선입니다.
 - **준비 중**은 게임 목록에 먼저 잡힌 돌발입니다. **연계 예상**은 선행 돌발 진행률이 95% 이상일 때 예상한 후속 돌발입니다. 남부전선 13쌍과 자트노르 1쌍을 반영했습니다. 예를 들어 자트노르에서 황금색 강화병 다음에는 강화병 부대의 강습을 예상합니다. ACT 설치는 필요 없습니다.
-- 예상 위치 12m 안에서 시작을 기다립니다. 준비 신호는 최대 90초, 연계 예상은 마지막 단계 갱신 후 최대 45초까지만 유지합니다. 실제 돌발의 위치와 시작 여부가 확인되면 그 정보를 우선합니다. 모든 돌발의 출현 순서나 시간을 알 수 있는 기능은 아닙니다.
+- 예상 위치 12m 안에서 시작을 기다립니다. 중앙이 막히면 주변의 안전한 지점을 고릅니다. 준비 신호는 최대 90초, 연계 예상은 마지막 단계 갱신 후 최대 45초까지만 유지합니다. 실제 돌발의 위치와 시작 여부가 확인되면 그 정보를 우선합니다. 모든 돌발의 출현 순서나 시간을 알 수 있는 기능은 아닙니다.
 - **설정 → 이동 → 이동 시 자동 탑승** 아래에서 보유 탈것을 검색해 하나만 지정할 수 있습니다. 지정한 탈것을 쓸 수 없으면 걸어서 이동합니다. 무작위 호출을 선택하면 이전과 같이 작동합니다.
 - **돌발 진입** 시 경계에서 바로 내리지 않고 안쪽이나 돌발 몹 가까이까지 이동합니다. 참가 ID가 늦게 잡히거나 경로가 막히면 다른 진입 지점 두 곳까지 시도합니다. 일반 교전 중에도 주변 일반 몹을 살피고 안전하게 접근할 수 있는 돌발 몹을 우선합니다.
 
@@ -144,7 +155,7 @@
 
 1. RSR을 Off로 두고, RSR 자동 시작과 다른 자동 전투·이동 기능을 꺼 주세요. **주변 일반 몹까지 맞는다면** RSR의 광역기 설정도 확인하세요. 지원 버전에서는 `/rotation Settings AoEType Off`로 끌 수 있습니다. 이 설정은 긴급 교전에도 적용됩니다.
 2. 보즈야 남부전선이나 자트노르 고원에 들어가 `/bzkr`을 엽니다.
-3. **해금한 에테라이트 버튼을 누르면 바로 시작합니다.** 보즈야 2구역은 동쪽과 서쪽 중 원하는 거점을 고를 수 있습니다.
+3. **자동 모드 시작**을 누르거나, 바로 이동하려면 해금한 에테라이트를 선택하세요. 보즈야 2구역은 동쪽과 서쪽 중 원하는 거점을 고를 수 있습니다.
 4. 종료할 때는 창에서 **중지**를 누르거나 `/bzkr stop`을 입력합니다. 이미 접수된 교전 신청이나 Lifestream 전송은 취소되지 않습니다.
 
 ### 명령어
@@ -172,7 +183,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.10** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.11** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.11
+
+Automatic mode and mob farming now have separate start and stop buttons. Stop the current mode before switching. When travelling between skirmishes, each detour gets a shared 2.4-second budget across turns. If the first query stalls for 0.9 seconds, the plugin checks alternate waypoints. A verified route can be used after at most 0.7 seconds of looking for shortcuts. Failed approaches can retry, so total travel time varies.
 
 ### Changes in 0.4.10
 
@@ -204,9 +219,11 @@ Selecting an area at the entrance now directs the player to the local crystal an
 
 Detours now check several nearby enemies, try gaps or a short pass behind sight-based enemies, and validate each leg on the ground mesh before issuing one movement command. The existing route can pause if a mob gets too close during planning.
 
-Under **소환 몹 사냥**, enable the first checkbox and choose one trigger chain per sector. Search by enemy, skirmish or CE. Save your current hunting spot to hunt within 65 m, or let the plugin remember the first matching field enemy it sees this run. Without a saved or observed location, it waits for a matching enemy nearby. Select the corresponding sector in the main window to start.
+### Mob farming
 
-Farming is off by default. It uses RSR Manual between activities. The second checkbox limits ordinary skirmishes to the selected chain. CE registration and exclusions still apply. Farming pauses while a linked event is visible and for another 90 seconds afterward. The instance kill count and spawn timers are unknown.
+Open **몹팜**, select the sector and enemy, then press **몹팜 시작**. A saved spot takes priority and restricts hunting to 65 m. Clear it with **지점 해제** in **설정 → 소환 몹 사냥** to resume patrols. The plugin checks the terrain and live enemy IDs at estimated pack locations, moving on after six seconds without a match.
+
+By default this mode hunts the selected field enemy using RSR Manual. Enable **선택한 연계 돌발·긴급 교전 참가** to join linked skirmishes and CEs, respecting exclusions. The plugin waits 90 seconds for follow-ups. Instance kill counts and spawn timers are unknown.
 
 ### Changes in 0.4.3
 
@@ -302,6 +319,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.11 검증 범위
+
+- 한국용 Dalamud 15.0.4.2 기준으로 [로직 테스트 345개](verification/test0411.txt)와 [모의 점검 38개](verification/smoke0411.txt)를 통과했습니다.
+- ‘화려한 첫선’ 종료 후 다음 돌발 선택, 우회 응답 지연과 늦게 도착한 경로 무시, 진입 지점 변경, 두 모드의 독립 실행과 6개 구역의 몹팜 순환을 검사했습니다.
+- 실제 한국 서버에서 지형, 몹 분포, 이동 지연과 어그로 여부는 확인하지 못했습니다.
 
 ### 0.4.10 검증 범위
 

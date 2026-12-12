@@ -742,6 +742,130 @@ Check(wrapPull.Risk == 2 && wrapPull.Point.X > 30 && !Detours.Unsafe(wrapPull.Po
 Console.WriteLine($"Entry simulation: {reachable410}/240 safe destinations, {direct410} clear approaches");
 Check(reachable410 >= 220 && direct410 >= 90, "mixed five-mob arena entrances retain safe landing options");
 
+Check(Pack.All.Length == 34 && Pack.All.Sum(p => p.Markers) == 330,
+    "330 IVth Legion markers grouped into 34 destinations");
+var allLanes = Pack.All.GroupBy(p => (p.Zone,p.Area)).ToList();
+Check(allLanes.Count == 6 && allLanes.All(g => g.Count() >= 5), "patrols for both zones, sectors 1-3");
+foreach (var row411 in SummonChain.All)
+{
+    var pool = Pack.All.Where(p => p.Zone == row411.Zone && p.Area == row411.Area).ToArray();
+    var route = new FarmCircuit();
+    var origin = FarmMode.Destination(row411,0).Position;
+    var visited = new HashSet<Pack>();
+    Pack? last = null;
+    for (int i = 0; i < pool.Length; ++i)
+    {
+        var here = route.Choose(row411,origin);
+        if (!visited.Add(here) || !pool.Contains(here)) throw new Exception("patrol repeated early or left sector");
+        if (route.Choose(row411,Vector3.Zero) != here) throw new Exception("unstable pack selection");
+        origin = here.World(origin.Y);
+        if (!route.Project(origin)) throw new Exception("rejecting ground position");
+        route.Next();
+        last = here;
+    }
+    Check(visited.SetEquals(pool) && route.Choose(row411,origin) != last,
+        $"scan all packs then wrap without repeating {row411.Zone}/{row411.Area} {row411.Enemy}");
+}
+foreach (var name411 in new[]{"A","B","C","D"})
+{
+    var lane = Pack.All.Where(p => p.Zone == 920 && p.Lane == name411).ToArray();
+    var chain411 = SummonChain.All.First(c => c.Zone == 920 && c.Area == lane[0].Area);
+    var circuit411 = new FarmCircuit();
+    var origin = lane[0].World(0);
+    for (int i = 0; i < lane.Length; ++i)
+    {
+        if (circuit411.Choose(chain411,origin) != lane[i]) throw new Exception("wrong circuit order");
+        circuit411.Engaged();
+        circuit411.Next();
+    }
+    Check(circuit411.Choose(chain411,origin) == lane[0], $"productive southern circuit {name411} repeats");
+}
+var helldiver411 = SummonChain.All.Single(c => c.Enemy == 10163);
+var tour411 = new FarmCircuit();
+var spot411 = tour411.Choose(helldiver411,Rules.Pads(975)[3].Position).World(300);
+Check(!tour411.Project(null) && !tour411.Project(new(float.NaN,0,0)) && !tour411.Project(spot411+new Vector3(60,0,0)),
+    "unavailable, invalid and distant mesh results are never used for navigation");
+tour411.Observe([spot411+new Vector3(100,0,0)],spot411);
+Check(tour411.Observed == null, "ignore a stray outside the current pack");
+var dense411 = spot411 + new Vector3(-35,0,0);
+tour411.Observe([spot411+new Vector3(60,0,0),dense411,dense411+new Vector3(0,0,6)],spot411+new Vector3(60,0,0));
+Check(tour411.Observed == dense411, "prefer actual local group over nearer isolated enemy");
+Check(!tour411.Empty(true,0) && !tour411.Empty(true,5999) && tour411.Empty(true,6000), "allow six seconds for spawn data");
+tour411.Found();
+Check(!tour411.Empty(true,6200) && !tour411.Empty(false,14000) && !tour411.Empty(true,14001), "do not rotate during approach or combat");
+tour411.Next();
+Check(tour411.Observed == null && tour411.Ground == null, "clear old observations and projection between packs");
+Check(FarmMode.Resolve(975,27,1,[21,27]) == helldiver411 && FarmMode.Resolve(920,27,3,[27]) == null,
+    "last selected monster independent of automatic camp and territory");
+Check(!FarmMode.Allows(rearGuard,false,1739,false) && !FarmMode.Allows(rearGuard,false,18,true) &&
+    FarmMode.Allows(rearGuard,true,1740,false) && !FarmMode.Allows(rearGuard,true,1736,false),
+    "farm only or explicit linked skirmishes, never unrelated events");
+List<Offer> offers411 = [new(27,"other",false,true,5),new(18,"linked",true,false,30)];
+Check(RecruitmentPlan.Choose(975,offers411,0,null,rearGuard).Id == 18 &&
+    RecruitmentPlan.Choose(975,offers411,0,new HashSet<ushort>{18},rearGuard).Id == 0 &&
+    RecruitmentPlan.Choose(975,offers411,0).Id == 27, "farm CE filters and auto priority independent");
+Check(FarmMode.Allows(groups.Single(c => c.Enemy == 9547),true,10,true), "second CE eligible in linked mode");
+
+// Delay only the first vnavmesh answer, as on a crowded approach.
+var slowMesh = new FakeNav { Ready = true };
+var quick411 = new Travel(slowMesh);
+quick411.Go(zero,end,single,16,0);
+var staleAnswer = slowMesh.Pending;
+quick411.Go(zero,end,single,16,899);
+Check(slowMesh.Queries == 1 && quick411.PlanningDetour && !quick411.AnswerReady,"allow the initial avoid query a short window");
+quick411.Go(zero,end,single,16,900);
+Check(slowMesh.Queries == 2 && slowMesh.Avoid == null && quick411.DetourStatus!.Contains("1/"),"slow avoid switches to terrain-checked bends at 900ms");
+staleAnswer.SetResult([end]);
+Check(!quick411.AnswerReady && !slowMesh.Running, "late unsafe avoid answer is ignored");
+int resumedAt = 900;
+while (!slowMesh.Running && resumedAt < 2000)
+{
+    slowMesh.Pending.TrySetResult([slowMesh.From,slowMesh.Goal]);
+    if (!quick411.AnswerReady) break;
+    resumedAt += 33;
+    quick411.Go(zero,end,single,16,resumedAt);
+}
+Check(slowMesh.Moves == 1 && slowMesh.Path[^1]==end && resumedAt < 1300 &&
+    Travel.FirstRisk(zero,end,slowMesh.Path,single,16) == null, $"safe single move at {resumedAt} ms with 33ms simulated leg polls");
+foreach (bool newMob in new[]{false,true})
+{
+    var mesh = new FakeNav {Ready=true};
+    var shortcut = new Travel(mesh);
+    shortcut.Go(zero,end,single,16,0);
+    Vector3 corner411 = new(50,0,43);
+    mesh.Pending.SetResult([corner411,end]);
+    shortcut.Go(zero,end,single,16,100);
+    Check(mesh.Moves==0 && shortcut.DetourStatus!.Contains("확보"), "shortening a verified mesh path");
+    shortcut.Go(zero,end,newMob ? [..single,new(corner411)] : single,16,800);
+    Check(!shortcut.PlanningDetour && (newMob ? mesh.Moves==0 : mesh.Moves==1 && mesh.Path[0]==corner411),
+        newMob ? "discard newly occupied fallback" : "use verified route after 700ms shortening limit");
+}
+var slowLegs = new FakeNav {Ready=true};
+var limited = new Travel(slowLegs);
+limited.Go(zero,end,single,16,0);
+for (int i=1;i<=3;++i)
+{
+    slowLegs.Pending.SetResult([slowLegs.Goal]);
+    limited.Go(zero,end,single,16,i*750);
+}
+Check(limited.PlanningDetour && slowLegs.Moves==0,"slow legs still pending before total deadline");
+limited.Go(zero,end,single,16,2400);
+Check(!limited.PlanningDetour && slowLegs.Moves==0,"2.4s total limit across all bends, never move along a partial path");
+var oscillating = new FakeNav {Ready=true};
+var stationary = new Travel(oscillating);
+bool continuing = true;
+for (int t=0; t<=6000 && continuing; t+=100)
+    continuing = stationary.Go(zero,t%200==0 ? end : end+new Vector3(0,0,9),single,16,t);
+Check(!continuing && oscillating.Moves==0 && !stationary.PlanningDetour,"moving entry point cannot keep a stationary detour alive past 6s");
+var retrySide = new EntryPlan();
+Check(retrySide.TrySafeGoal(zero,end,30,[new(end)],16,out var firstChoice) && retrySide.Retry() &&
+    retrySide.TrySafeGoal(zero,end,30,[new(end)],16,out var nextChoice) && Arrival.Horizontal(firstChoice,nextChoice)>=5,
+    "avoid selecting the same blocked staging point on approach retry");
+var finished411 = new SkirmishLock();
+finished411.Keep(true,true,false,0);
+Check(!finished411.Keep(false,false,true,100) && !finished411.Joined && AdvancePlan.Successor(1734)==0 &&
+    new Selection().Pick([new(1736,85,15,280)],1734,85,60,100)==1736, "Zadnor 1734 completion releases selection for the next live event");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();
