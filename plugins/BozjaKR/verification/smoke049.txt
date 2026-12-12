@@ -1,0 +1,34 @@
+Dalamud, Version=15.0.4.2, Culture=neutral, PublicKeyToken=null
+PASS entry point and manifest
+PASS constructor and handler registration
+PASS mock IPC present / missing
+PASS outside supported areas
+PASS wait for local player
+PASS wait for area transfer
+PASS wait through cutscene
+PASS open only main panel in southern front with automation idle
+PASS respect manual close
+PASS temporary unknown territory
+PASS same-area teleport does not reopen
+PASS show camp selection in Zadnor even with compact preference
+PASS keep main open across zone change without toggling
+PASS restore compact preference after closing entry panel
+PASS opt out
+PASS enable for next visit
+PASS exit
+PASS re-enter
+PASS logout
+PASS login inside zone
+PASS UI handlers, separate main/config, idle on open, packaged icon and URL
+PASS reserve just two RSR target filters and restore original delegates
+PASS keep joined skirmish after path failure, release on completion
+PASS both KR tether slots, cleared link and unrelated target
+PASS 975 start in place without travel in sectors 1, 2 and 3
+PASS 975 start > walk > Lifestream 3667 once > load > sector 3 standby
+PASS mock proof trip > base 3664 > verified exchange > original camp 3667
+PASS 920 start in place without travel in sectors 1, 2 and 3
+PASS 920 start > walk > Lifestream 3575 once > load > sector 3 standby
+PASS Manual override flags and separate 3-second DefenseSingle request
+PASS 600 mock field ticks and 300 mock CE ticks
+PASS handler removal
+PASS mock RSR IPC bytes: 3, 1, 0

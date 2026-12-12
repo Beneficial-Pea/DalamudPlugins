@@ -75,7 +75,7 @@ public unsafe partial class Plugin
                 return false;
             }
             if (DialogueVisible() || cond[ConditionFlag.OccupiedInEvent] || cond[ConditionFlag.OccupiedInQuestEvent]) return false;
-            EndFarm(); ResetAdvance(); travel.Stop(); triedMount = false; mountWait = 0;
+            EndFarm(); ResetAdvance(); travel.Stop(); mount.Reset();
             rotation.Set(Mode.Off);
             proofs.Start(now);
             transfers.Reset(); campRoute.Reset();
@@ -101,7 +101,6 @@ public unsafe partial class Plugin
             ReturnHome(pos, now);
             return true;
         }
-        if (Dismount(now)) return true;
         returning = away = false;
         travelWait = confirmUntil = 0;
         var npc = objects.FirstOrDefault(o => o.ObjectKind == ObjectKind.EventNpc &&
@@ -113,11 +112,14 @@ public unsafe partial class Plugin
             state = "전과 인증서 · 의정관에게 이동 중";
             offset.Y = 0;
             var direction = offset.LengthSquared() < .01f ? Vector3.UnitX : Vector3.Normalize(offset);
-            if (!travel.Go(pos, npc.Position + direction * 2.1f, [], 0, now))
+            var goal = npc.Position + direction * 2.1f;
+            if (MountForTrip(Arrival.Horizontal(pos, goal), now)) return true;
+            if (!travel.Go(pos, goal, [], 0, now))
                 return HaltProofs("의정관에게 접근할 수 없습니다");
             return true;
         }
         travel.Stop();
+        if (Dismount(now)) return true;
         if (DialogueVisible() || cond[ConditionFlag.OccupiedInEvent] || cond[ConditionFlag.OccupiedInQuestEvent])
             return HaltProofs("다른 대화창이 열려 있습니다");
         LoadCouncilorText();

@@ -14,9 +14,21 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.8**을 공개합니다.
+**BozjaKR 0.4.9**를 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
+
+### 0.4.9에서 달라진 점
+
+돌발 도중 다음 몹이 나오기를 기다리고 있는데 다른 돌발로 출발하던 문제를 손봤습니다. 이미 참가한 돌발은 잠깐 대상이 없거나 길이 막혀도 계속 진행합니다. 목록에서 사라지면 최대 15초 동안 다시 확인합니다. 현재 돌발 제외와 긴급 교전 자동 입장은 그대로 작동합니다.
+
+- **시작**을 눌렀을 때 선택한 구역에 있다면 그 자리에서 돌발을 찾습니다. 남부전선과 자트노르 1·2·3구역 모두 적용됩니다. 에테라이트로 이동하고 싶을 때는 거점 이름을 직접 눌러 주세요.
+- **이동 시 자동 탑승**을 켜 두면 20m 이상 이동할 때 지정한 탈것을 호출합니다. 처음에 탑승하지 못하면 최대 두 번 더 시도합니다. 교전 중에는 타지 않습니다.
+- **Manual**은 참가 확인과 하차가 끝나면 첫 몹이 나타나기 전에도 켜집니다. 첫 대상과 다음 대상을 더 자주 확인하고, 같은 모드로 반복 전환하지 않습니다.
+- **세살신**과 사역귀 코자가 선으로 연결되면 공격할 수 있는 코자부터 노립니다. 연결이 풀리면 세살신을 다시 우선합니다.
+- **술사대대의 반격**에서 방어 역할은 바위사역마가 차단 가능한 기술을 시전할 때 말참견을 먼저 시도합니다. 말참견이 재사용 대기 중이면 비열한 기습을 시도합니다. 기절에 면역인 적은 비열한 기습으로 끊을 수 없습니다.
+
+**설정 → 전투**에 두 기술을 아끼는 옵션이 추가됐습니다. 기본은 켜짐입니다. 일반 교전과 소환 몹 사냥 때 RSR의 두 기술에만 임시 대상 필터를 적용하고, 중지하거나 긴급 교전으로 전환하면 복원합니다. RSR 설정 파일은 바꾸지 않습니다. ‘RSR 자동 사용 제한 미지원’이 보이면 해당 버전의 RSR이 다른 적에게도 두 기술을 쓸 수 있습니다.
 
 ### 입장하면 메인 창이 열립니다
 
@@ -72,13 +84,13 @@
 - **다음 돌발 미리 이동**은 빠른 설정에서 켜고 끌 수 있습니다. 기본은 켜짐입니다. 지금 참여할 돌발이 없을 때 선택한 구역에서 체크한 돌발만 찾아갑니다. 진행 중인 교전과 긴급 교전 입장이 우선입니다.
 - **준비 중**은 게임 목록에 먼저 잡힌 돌발입니다. **연계 예상**은 선행 돌발 진행률이 95% 이상일 때 예상한 후속 돌발입니다. 남부전선 13쌍과 자트노르 1쌍을 반영했습니다. 예를 들어 자트노르에서 황금색 강화병 다음에는 강화병 부대의 강습을 예상합니다. ACT 설치는 필요 없습니다.
 - 예상 위치 12m 안에서 시작을 기다립니다. 준비 신호는 최대 90초, 연계 예상은 마지막 단계 갱신 후 최대 45초까지만 유지합니다. 실제 돌발의 위치와 시작 여부가 확인되면 그 정보를 우선합니다. 모든 돌발의 출현 순서나 시간을 알 수 있는 기능은 아닙니다.
-- **설정 → 이동 → 장거리 자동 탑승** 아래에서 보유 탈것을 검색해 하나만 지정할 수 있습니다. 지정한 탈것을 쓸 수 없으면 걸어서 이동합니다. 무작위 호출을 선택하면 이전과 같이 작동합니다.
+- **설정 → 이동 → 이동 시 자동 탑승** 아래에서 보유 탈것을 검색해 하나만 지정할 수 있습니다. 지정한 탈것을 쓸 수 없으면 걸어서 이동합니다. 무작위 호출을 선택하면 이전과 같이 작동합니다.
 - **돌발 진입** 시 경계에서 바로 내리지 않고 안쪽이나 돌발 몹 가까이까지 이동합니다. 참가 ID가 늦게 잡히거나 경로가 막히면 다른 진입 지점 두 곳까지 시도합니다. 일반 교전 중에도 주변 일반 몹을 살피고 안전하게 접근할 수 있는 돌발 몹을 우선합니다.
 
 ### 0.4.0에서 달라진 점
 
 - **설정창을 따로 뺐습니다.** `/bzkr`에서 자동 모드와 월드 탭을 볼 수 있습니다. 톱니바퀴나 `/bzkr config`로 설정을 열면 됩니다. 일반 교전과 긴급 교전 목록에서 **체크한 활동만** 자동으로 선택합니다. 이름이나 ID로 검색한 뒤 전체 선택을 누르면 지금 보이는 목록만 바뀝니다.
-- **돌발 앞에 내려서 가만히 있던 경우**에는 안쪽까지 걸어가며 다시 찾습니다. 전투 중이 아니고 중심 6m 안에서도 15초 동안 적이 없으면 해당 돌발을 60초간 건너뜁니다. 대상이 있어도 4.5초 동안 제자리라면 경로를 다시 잡습니다.
+- **돌발 앞에 내려서 가만히 있던 경우**에는 안쪽까지 걸어가며 다시 찾습니다. 이미 참가한 돌발에서는 다음 대상이 나타날 때까지 기다립니다. 대상이 있어도 4.5초 동안 제자리라면 경로를 다시 잡습니다.
 - **일반 교전은 Manual, 긴급 교전은 Auto**가 기본입니다. 일반 교전에서는 BozjaKR이 현재 돌발 ID와 공격 가능 여부를 확인해 대상을 잡습니다. 예전 모드는 **전투 → Henched**에서 선택할 수 있습니다. 대상이 바뀔 때마다 RSR을 끄지 않습니다.
 - **생존기**는 일반 교전에서 전투 중 HP가 55% 이하일 때 RSR에 단일 방어를 3초간 요청합니다. 요청 간격은 최소 15초입니다. 기준 체력과 사용 여부는 전투 메뉴에서 바꿀 수 있습니다. 요청 표시만으로 실제 기술 사용을 확인할 수는 없습니다.
 
@@ -91,9 +103,9 @@
 ### 이동과 참여 조건
 
 - 새 경로를 찾는 동안에는 기존 경로를 따라가되, 감지 범위에 들어가기 직전까지 길을 찾지 못하면 잠시 멈춥니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
-- 긴 거리는 탈것으로 이동하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **장거리 자동 탑승**을 꺼 주세요.
+- 20m 이상 이동할 때는 탈것을 호출하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **이동 시 자동 탑승**을 꺼 주세요.
 - **설정 → 자동 모드**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
-- 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
+- 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 참가 전에 접근에 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
 
 ### 주요 기능
 
@@ -149,7 +161,13 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.8** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.9** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.9
+
+Start in place when you are already in the selected sector. Click the camp itself to travel there. Auto-mount now applies to trips of 20 m or more.
+
+Manual starts on confirmed entry after dismounting. The plugin checks for new targets more frequently and stays for subsequent waves. In Zadnor, it prioritizes Koja while tethered to Yamatsumi. Tanks can reserve Interject and Low Blow for interruptible casts by the rock familiar in When Mages Rage. The temporary RSR target filters depend on your RSR version. Check the combat settings for compatibility.
 
 ### Changes in 0.4.8
 
@@ -194,16 +212,16 @@ Drag the gold grip at the bottom right to resize the main and settings windows. 
 ### Changes in 0.4.0
 
 - Open the main window with `/bzkr` and the separate settings window with the cog or `/bzkr config`. Check the activities to include. Bulk changes only affect the filtered list.
-- After dismounting, the plugin searches toward the center of the skirmish. It retries a stalled approach after 4.5 seconds. It skips an empty skirmish for one minute after waiting 15 seconds near the center outside combat.
+- After dismounting, the plugin searches toward the center of the skirmish. It retries a stalled approach after 4.5 seconds. It waits for new targets after joining.
 - The default skirmish mode is Manual. Henched remains available under **전투**. At or below 55% HP in a skirmish, the plugin can request three seconds of single-target mitigation from RSR at most once every 15 seconds. The rotation decides which actions it can use.
 - Optional [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn) movement presets handle skirmish positioning and evasion. When BMR reports danger, pursuit pauses until the danger has cleared for 1.2 seconds. Avoidance depends on BMR support for each mechanic. Disable separate AI following.
 
 ### Travel and participation
 
 - The current route stays active while the ground immediately ahead is safe. Late routes that turn you back or avoid a mob that has moved away are discarded.
-- Long trips can use Mount Roulette. Disable **장거리 자동 탑승** to mount manually.
+- Trips of 20 m or more can use your selected mount or Mount Roulette. Disable **이동 시 자동 탑승** to mount manually.
 - New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **자동 모드**.
-- A persistent stall triggers up to two recovery attempts. A failed skirmish is skipped for 60 seconds.
+- A persistent stall triggers up to two recovery attempts. An unreachable skirmish is skipped for 60 seconds only before joining.
 
 ### Features
 
@@ -269,6 +287,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.9 검증 범위
+
+- 한국용 Dalamud 15.0.4.2로 빌드했습니다. [로직 테스트 269개](verification/test049.txt)와 [모의 점검 33개](verification/smoke049.txt)를 통과했습니다.
+- 구역별 시작과 거점 이동, 자동 탑승 재시도, 참가 유지, 연결 대상 판독, 차단 순서와 임시 필터 복원을 점검했습니다. 실제 게임에서의 이동, 한국어 몬스터 이름, 보호 연결, 기술 발동과 RSR 버전별 동작은 아직 확인하지 못했습니다.
 
 ### 0.4.8 검증 범위
 

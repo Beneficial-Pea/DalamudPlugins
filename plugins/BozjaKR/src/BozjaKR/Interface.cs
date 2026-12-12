@@ -1,4 +1,5 @@
 using BozjaKR.UI;
+using Dalamud.Game.ClientState.Conditions;
 using FateState = Dalamud.Game.ClientState.Fates.FateState;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -89,12 +90,28 @@ public unsafe partial class Plugin
             p.DrawMain();
         }
     }
-    void Start(uint zone, Rules.Pad camp)
+    void StartFromField(uint zone, Rules.Pad camp)
+    {
+        if (objects.LocalPlayer is not { } me || cond[ConditionFlag.BetweenAreas] ||
+            cond[ConditionFlag.BetweenAreas51]) return;
+        var info = FFXIVClientStructs.FFXIV.Client.Game.UI.TerritoryInfo.Instance();
+        int? sector = Sector.Current(zone, me.Position, info == null ? 0 : info->AreaPlaceNameId,
+            info == null ? 0 : info->SubAreaPlaceNameId, CurrentFate());
+        StartInSector(zone, camp, sector);
+    }
+    void StartInSector(uint zone, Rules.Pad camp, int? sector)
+    {
+        if (settings.Camp(zone) == 0 && sector > 0)
+            camp = Rules.Pads(zone).First(c => c.Area == sector);
+        // Unknown field position during a map update must not trigger Return.
+        Start(zone, camp, sector.HasValue && sector != camp.Area);
+    }
+    void Start(uint zone, Rules.Pad camp, bool transfer)
     {
         if (!client.IsLoggedIn || client.TerritoryType != zone || camp.Area == 0) return;
         Stop(); if (!Check()) return;
         settings.Remember(zone, camp.Name); dirty = true;
-        pad = camp; map = zone; run = home = true; state = "이동 준비";
+        pad = camp; map = zone; run = true; home = transfer; state = home ? "이동 준비" : "돌발 대기";
     }
     string CampName(Rules.Pad camp) => data.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().GetRowOrDefault(camp.Name)?.Name.ToString() ?? $"#{camp.Name}";
     void DrawMain()
@@ -105,7 +122,7 @@ public unsafe partial class Plugin
         using (ImRaii.Disabled(!run && camp == null))
         {
             if (ImGuiComponents.IconButtonWithText(run ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, run ? "중지" : "시작"))
-            { if (run) Stop(); else if (camp != null) Start(zone, camp); }
+            { if (run) Stop(); else if (camp != null) StartFromField(zone, camp); }
         }
         ImGui.SameLine(); CompactToggle();
         string mode = $"RSR · {rotation.Active}";
@@ -157,9 +174,9 @@ public unsafe partial class Plugin
                             string label = $"{c.Area}구역   {CampName(c)}" + (active ? (home ? "   · 이동 중" : "   · 진행 중") : "");
                             if (ImGui.RadioButton(ControlLabel(label, $"camp{c.Name}"), camp == c) &&
                                 CampRoute.CanSelect(active, ceLast, travelWait, Environment.TickCount64))
-                                Start(zone, c);
+                                Start(zone, c, true);
                         }
-                        ImGui.TextDisabled("같은 거점을 다시 눌러도 이동합니다.");
+                        ImGui.TextDisabled("거점을 누르면 해당 에테라이트로 이동합니다.");
                     }
                 }
                 using (Card("빠른 설정"))
@@ -218,7 +235,7 @@ public unsafe partial class Plugin
     }
     void Quick()
     {
-        dirty |= ImGui.Checkbox(ControlLabel("장거리 자동 탑승", "Mount"), ref settings.Mount);
+        dirty |= ImGui.Checkbox(ControlLabel("이동 시 자동 탑승", "Mount"), ref settings.Mount);
         if (ImGui.Checkbox(ControlLabel("전과 2천만 달성 시 인증서 3장 교환", "ExchangeProofs"), ref settings.ExchangeProofs))
         {
             dirty = true;
@@ -268,7 +285,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.8");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.9");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -285,8 +302,12 @@ public unsafe partial class Plugin
             case "movement":
                 using (Card("경로 설정"))
                 {
-                    dirty |= ImGui.Checkbox(ControlLabel("장거리 자동 탑승", "Mount"), ref settings.Mount);
-                    if (settings.Mount) MountPicker();
+                    dirty |= ImGui.Checkbox(ControlLabel("이동 시 자동 탑승", "Mount"), ref settings.Mount);
+                    if (settings.Mount)
+                    {
+                        MountPicker();
+                        ImGui.TextDisabled("20m 이상 이동할 때 탑승합니다. 전투 중에는 타지 않습니다.");
+                    }
                     SliderWidth("우회 반경");
                     dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
                     ImGui.TextUnformatted("0으로 설정하면 일반 몬스터 우회를 끕니다. 전투 중 장판 회피는 전투 메뉴에서 설정하세요.");
@@ -299,6 +320,12 @@ public unsafe partial class Plugin
                     if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
                     ImGui.TextUnformatted("현재 돌발의 공격 가능한 적만 선택합니다. 긴급 교전은 Auto로 전환합니다.");
                     dirty |= ImGui.Checkbox(ControlLabel("보모리 상시 회피 및 전투 이동", "Dodge"), ref settings.Dodge);
+                    dirty |= ImGui.Checkbox(ControlLabel("바위사역마 차단용으로 말참견과 비열한 기습 아끼기", "ReserveInterrupts"), ref settings.ReserveInterrupts);
+                    if (settings.ReserveInterrupts)
+                    {
+                        ImGui.TextUnformatted("술사대대의 반격에서 말참견을 먼저 쓰고, 재사용 중이면 비열한 기습을 시도합니다.");
+                        ImGui.TextDisabled(reserve.Status);
+                    }
                     dirty |= ImGui.Checkbox(ControlLabel("체력이 낮을 때 단일 방어 요청", "Defense"), ref settings.Defense);
                     if (settings.Defense)
                     {

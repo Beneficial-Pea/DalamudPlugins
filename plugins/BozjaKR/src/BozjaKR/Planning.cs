@@ -4,6 +4,25 @@ namespace BozjaKR;
 // Zone assignments cross-checked against Botja's sector catalog. IDs are scoped to the territory.
 static class Sector
 {
+    // Camp Vrdelnis is the entrance, separate from all three Zadnor sectors.
+    static int? Place(uint zone, uint place) => (zone, place) switch
+    {
+        (920, 3529 or 3536) or (975, 3665 or 3668) => 1,
+        (920, 3530 or 3531 or 3537) or (975, 3666 or 3669) => 2,
+        (920, 3575 or 3538) or (975, 3667 or 3670) => 3,
+        (975, 3664) => 0,
+        _ => null
+    };
+
+    public static int? Current(uint zone, Vector3 pos, uint area, uint subArea, ushort fate)
+    {
+        foreach (var camp in Rules.Pads(zone))
+            if (camp.Distance(pos) < 55) return camp.Area;
+        int active = Fate(zone, fate);
+        if (active > 0) return active;
+        return Place(zone, subArea) ?? Place(zone, area);
+    }
+
     public static int Fate(uint map, int id) => (map, id) switch
     {
         (920, >= 1597 and <= 1606) or (975, >= 1717 and <= 1724) => 1,
@@ -17,6 +36,27 @@ static class Sector
         (920, <= 10) or (975, >= 22 and <= 26) => 2,
         _ => 3
     };
+}
+
+// Keep ownership independent of rotation state. A wave change, knockback or
+// failed path says nothing about whether the skirmish itself has ended.
+sealed class SkirmishLock
+{
+    public bool Joined { get; private set; }
+    long missing = -1;
+    public void Reset() { Joined = false; missing = -1; }
+    public bool Keep(bool running, bool inside, bool finished, long now)
+    {
+        if (finished) { Reset(); return false; }
+        if (running)
+        {
+            Joined |= inside;
+            missing = -1;
+            return true;
+        }
+        if (missing < 0) missing = now;
+        return now - missing < (Joined ? 15000 : 6500);
+    }
 }
 
 record struct Candidate(ushort Id, float Distance, int Progress, int Seconds);
@@ -180,6 +220,28 @@ internal sealed class Approach
         if (fallback) return true;
         if (Arrival.Horizontal(pos, start) > 1.5f) { start = pos; since = now; }
         return fallback = now - since >= 4500;
+    }
+}
+
+enum MountStep { Move, Wait, Try }
+
+internal sealed class TripMount
+{
+    int attempts;
+    long next;
+    public void Reset() { attempts = 0; next = 0; }
+    public void Finish() { attempts = 3; next = 0; }
+    public MountStep Plan(float distance, bool enabled, bool mounted, bool combat, bool imminent, bool casting, long now)
+    {
+        if (mounted) Finish();
+        if (mounted || combat || imminent || !enabled) return MountStep.Move;
+        if (now < next || casting) return MountStep.Wait;
+        return distance >= 20 && attempts < 3 ? MountStep.Try : MountStep.Move;
+    }
+    public void Record(bool accepted, long now)
+    {
+        ++attempts;
+        next = now + (accepted ? 3000 : attempts < 3 ? 800 : 0);
     }
 }
 

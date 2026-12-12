@@ -42,14 +42,14 @@ public unsafe partial class Plugin
         if (farmTarget != 0 && targets.Target?.GameObjectId == farmTarget) targets.Target = null;
         if (rotation.InField) rotation.Set(Mode.Off);
         farming = 0; farmTarget = unreachable = 0;
-        triedMount = false; retryFarm = avoidUntil = mountWait = 0;
+        mount.Reset(); retryFarm = avoidUntil = 0;
     }
     void Farm(SummonChain chain, Vector3 pos, long now)
     {
         if (farming != chain.Ce)
         {
             EndFarm(); travel.Stop(); movingAhead = 0;
-            farming = chain.Ce; triedMount = false;
+            farming = chain.Ce; mount.Reset();
         }
         if (now < retryFarm) { state = "사냥 지점 경로 재탐색 대기"; return; }
         var player = objects.LocalPlayer!;
@@ -72,14 +72,14 @@ public unsafe partial class Plugin
             if (farmTarget != 0)
             {
                 if (targets.Target?.GameObjectId == farmTarget) targets.Target = null;
-                travel.Stop(); chase.Reset(); farmTarget = 0;
+                travel.Stop(); chase.Reset(); farmTarget = 0; mount.Reset();
             }
             rotation.Set(Mode.Off);
             var point = spot?.Point();
             if (!combat && point is Vector3 p && Arrival.Horizontal(pos, p) > 12)
             {
                 float distance = Arrival.Horizontal(pos, p);
-                if (MountForTrip(distance, 0, now)) return;
+                if (MountForTrip(distance, now)) return;
                 state = "사냥 지점 이동 · " + name;
                 if (!travel.Go(pos, p, Threats(mobs, pos), radius, now)) retryFarm = now + 10000;
             }
@@ -95,6 +95,7 @@ public unsafe partial class Plugin
         {
             travel.Stop(); chase.Reset();
             if (targets.Target?.GameObjectId == farmTarget) targets.Target = null;
+            if (farmTarget != 0) mount.Reset();
             farmTarget = aim.GameObjectId;
         }
         float gap = Arrival.Horizontal(pos, aim.Position) - aim.HitboxRadius;
@@ -106,6 +107,8 @@ public unsafe partial class Plugin
             travel.Stop(); rotation.Set(Mode.Off); unreachable = farmTarget; avoidUntil = now + 6000;
             state = "일반 몹과 겹친 대상 건너뛰기"; return;
         }
+        if (!combat && gap >= 20) rotation.Set(Mode.Off);
+        if (!combat && MountForTrip(gap, now)) return;
         if (targets.SoftTarget is { } soft && soft.GameObjectId != farmTarget) targets.SoftTarget = null;
         if (targets.Target?.GameObjectId != farmTarget) targets.Target = aim;
         if (targets.Target?.GameObjectId != farmTarget) { rotation.Set(Mode.Off); travel.Stop(); return; }

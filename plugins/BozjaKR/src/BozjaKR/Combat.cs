@@ -1,5 +1,17 @@
 namespace BozjaKR;
 
+internal static class Yamatsumi
+{
+    public const uint Boss = 10182;
+    public static bool Encounter(uint zone, ushort selected)
+        => zone == 975 && selected is 1720 or 1728 or 1736;
+    public static bool Koja(uint name) => name is 10239 or 6529;
+    public static bool Linked(ushort selected, ushort bossFate, ushort addFate, bool fromBoss, bool fromAdd)
+        => (bossFate == selected || bossFate == 0) && (addFate == selected || addFate == 0) &&
+            (fromBoss || fromAdd);
+    public static int Priority(uint name, bool linked) => linked ? 0 : name == Boss ? 1 : 2;
+}
+
 internal sealed class Defense
 {
     public const byte DefenseSingle = 4;
@@ -114,5 +126,29 @@ internal sealed class Dodge(IPresets ipc)
             catch { Status = "기존 프리셋 복구 실패"; return; }
         }
         owned = paused = Avoiding = false; previous = current = null; next = holdUntil = retryAt = 0; Status = "대기";
+    }
+}
+
+internal sealed class InterruptPlan
+{
+    public const uint Interject = 7538, LowBlow = 7540;
+    ulong lastTarget;
+    uint lastAction;
+    long lastStart, next;
+    // Rock and Stone familiars share the encounter. Trust the KR name when present.
+    public static bool Familiar(ushort fate, uint name, string label)
+        => fate == 1738 && name is 10242 or 10250 &&
+            (label.Any(c => c is >= '가' and <= '힣') ? label.Replace(" ", "") == "바위사역마" : name == 10242);
+    public static uint Pick(bool ready, bool onCooldown, bool stunReady)
+        => ready ? Interject : onCooldown && stunReady ? LowBlow : 0;
+    public bool Ready(ulong id, uint action, float elapsed, long now)
+        => now >= next && (id != lastTarget || action != lastAction ||
+            Math.Abs(now - (long)(elapsed * 1000) - lastStart) > 500);
+    public void Sent(ulong id, uint action, float elapsed, long now)
+    {
+        lastTarget = id;
+        lastAction = action;
+        lastStart = now - (long)(elapsed * 1000);
+        next = now + 800;
     }
 }

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Runtime.InteropServices;
 
 var lib = Path.GetFullPath(args[0]);
 var dll = Path.GetFullPath(args[1]);
@@ -95,7 +96,54 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (!IsOpen("mainWindow") || (bool)entry.GetField("run", flags)!.GetValue(plugin)!) throw new Exception("main");
     if (!File.Exists(Path.Combine(Path.GetDirectoryName(dll)!, "images", "icon.png")) || !manifest.GetProperty("IconUrl").GetString()!.EndsWith("icon.png")) throw new Exception("icon");
     Console.WriteLine("PASS UI handlers, separate main/config, idle on open, packaged icon and URL");
+    var reserve = entry.GetField("reserve", flags)!.GetValue(plugin)!;
+    var targetType = entry.GetInterface("IDalamudPlugin")!.Assembly.GetType("Dalamud.Game.ClientState.Objects.Types.IBattleChara")!;
+    typeof(MockRoles<>).MakeGenericType(targetType).GetMethod("Verify")!.Invoke(null, [reserve]);
+    Console.WriteLine("PASS reserve just two RSR target filters and restore original delegates");
     var start = entry.GetMethod("Start", flags)!;
+    var startInSector = entry.GetMethod("StartInSector", flags)!;
+    var selected = entry.GetField("selected", flags)!;
+    var lockState = entry.GetField("encounter", flags)!.GetValue(plugin)!;
+    selected.SetValue(plugin, (ushort)1736);
+    lockState.GetType().GetMethod("Keep")!.Invoke(lockState, [true,true,false,100L]);
+    var leave = entry.GetMethod("LeaveField", flags)!;
+    leave.Invoke(plugin, [16000L,true]);
+    if ((ushort)selected.GetValue(plugin)! != 1736) throw new Exception("dropped active skirmish on path failure");
+    leave.Invoke(plugin, [17000L,false]);
+    if ((ushort)selected.GetValue(plugin)! != 0) throw new Exception("did not release skirmish");
+    Console.WriteLine("PASS keep joined skirmish after path failure, release on completion");
+
+    // Exercise the actual client binding against a zeroed, synthetic character.
+    var linked = entry.GetMethod("TetheredTo", BindingFlags.Static | BindingFlags.NonPublic)!;
+    var npcType = linked.GetParameters()[0].ParameterType;
+    var npc = (Stub)Stub.Make(npcType);
+    var partner = (Stub)Stub.Make(npcType);
+    partner.ObjectId = 0x40001001;
+    var chr = Assembly.Load("FFXIVClientStructs").GetType("FFXIVClientStructs.FFXIV.Client.Game.Character.Character")!;
+    var vfx = chr.GetField("Vfx")!;
+    var tether = vfx.FieldType.GetNestedType("Tether")!;
+    static int Offset(FieldInfo field) => field.GetCustomAttribute<FieldOffsetAttribute>()!.Value;
+    int slots = Offset(vfx) + Offset(vfx.FieldType.GetField("_tethers", flags)!);
+    var buffer = new byte[chr.StructLayoutAttribute!.Size];
+    var pin = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+    try
+    {
+        npc.Address = pin.AddrOfPinnedObject();
+        bool Connected() => (bool)linked.Invoke(null, [npc,partner])!;
+        for (int i = 0; i < 2; i++)
+        {
+            int slot = slots + i * tether.StructLayoutAttribute!.Size;
+            Marshal.WriteInt64(npc.Address, slot + Offset(tether.GetField("TargetId")!), (long)partner.ObjectId);
+            if (Connected()) throw new Exception("stale tether");
+            Marshal.WriteInt16(npc.Address, slot + Offset(tether.GetField("Id")!), 7);
+            if (!Connected()) throw new Exception("missed tether");
+            partner.ObjectId++;
+            if (Connected()) throw new Exception("unrelated tether");
+            Marshal.WriteInt16(npc.Address, slot + Offset(tether.GetField("Id")!), 0);
+        }
+    }
+    finally { pin.Free(); }
+    Console.WriteLine("PASS both KR tether slots, cleared link and unrelated target");
     var transfer = entry.GetMethod("ReturnHome", flags)!;
     var idle = entry.GetMethod("MoveAhead", flags)!;
     var pads = assembly.GetType("BozjaKR.Rules")!.GetMethod("Pads")!;
@@ -111,7 +159,20 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         Stub.Walks.Clear();
         var position = scenario.Entrance + new Vector3(20,0,-10);
         void Step(long at) => transfer.Invoke(plugin, [position, at]);
-        start.Invoke(plugin, [scenario.Zone, destination]);
+        foreach (var camp in camps)
+        {
+            int area = (int)camp!.GetType().GetProperty("Area")!.GetValue(camp)!;
+            if (area == 0) continue;
+            startInSector.Invoke(plugin, [scenario.Zone, camp, area]);
+            if (Going() || Stub.Transfers.Count != 0 || Stub.Walks.Count != 0)
+                throw new Exception("in-sector start attempted transfer");
+        }
+        Console.WriteLine($"PASS {scenario.Zone} start in place without travel in sectors 1, 2 and 3");
+        startInSector.Invoke(plugin, [scenario.Zone, destination, null]);
+        if (Going()) throw new Exception("Return on unknown field location");
+        start.Invoke(plugin, [scenario.Zone, destination, true]);
+        if (!Going()) throw new Exception("explicit transfer ignored");
+        startInSector.Invoke(plugin, [scenario.Zone, destination, scenario.Zone == 920 ? 1 : 0]);
         if (!Going()) throw new Exception("selection did not start transfer");
         Step(100);
         Step(200);
@@ -186,6 +247,8 @@ Console.WriteLine("PASS mock RSR IPC bytes: " + string.Join(", ", Stub.Sent));
 
 public class Stub : DispatchProxy
 {
+    public nint Address;
+    public ulong ObjectId;
     public static List<byte> Sent = new();
     public static bool ManualOverride, Defense;
     public static bool Available = true;
@@ -214,6 +277,8 @@ public class Stub : DispatchProxy
             if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });
         }
         if (m.Name == "InvokeAction" && channel == "vnavmesh.Path.MoveTo") Walks.Add((List<Vector3>)args![0]!);
+        if (m.Name == "get_Address") return Address;
+        if (m.Name == "get_GameObjectId") return ObjectId;
         if (m.Name == "get_TerritoryType") return Zone;
         if (m.Name == "get_IsLoggedIn") return LoggedIn;
         if (m.Name == "get_LocalPlayer" && NoPlayer) return null;
@@ -232,5 +297,28 @@ public class Stub : DispatchProxy
         if (t == typeof(bool)) return Available;
         if (t.IsInterface) return Make(t);
         return t.IsValueType ? Activator.CreateInstance(t) : null;
+    }
+}
+
+public class MockRoles<T>
+{
+    public class Skill(uint id)
+    {
+        public uint ID => id;
+        public Skill Setting => this;
+        public Func<T, bool> CanTarget { get; set; } = _ => true;
+    }
+    public Skill[] AllBaseActions { get; } = [new(7538),new(7540),new(142)];
+    public static void Verify(object reserve)
+    {
+        var roles = new MockRoles<T>();
+        var before = roles.AllBaseActions.Select(s => s.CanTarget).ToArray();
+        var bind = reserve.GetType().GetMethod("Bind", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        for (int i = 0; i < 2; ++i) bind.Invoke(reserve, [roles]);
+        if (!roles.AllBaseActions.Select(s => s.CanTarget(default!)).SequenceEqual([false,false,true]))
+            throw new Exception("RSR role filter");
+        reserve.GetType().GetMethod("Release")!.Invoke(reserve, null);
+        if (!roles.AllBaseActions.Select(s => s.CanTarget).SequenceEqual(before))
+            throw new Exception("RSR filter restoration");
     }
 }

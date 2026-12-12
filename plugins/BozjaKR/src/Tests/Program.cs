@@ -591,6 +591,71 @@ exchange.Choose([entryProof],entryProof);
 Check(exchange.Confirm("전과 2천만으로 전과 인증서 3장을 교환하시겠습니까?",proofNameKr,20_000_000) &&
     exchange.Observe(0), "20 million to zero is a valid confirmed exchange");
 
+foreach (uint zone in new[] { 920u, 975u })
+{
+    var fieldPoint = new Vector3(201,20,-500);
+    for (int area = 1; area <= 3; ++area)
+    {
+        uint place = (uint)(zone == 920 ? 3535 : 3667) + (uint)area;
+        Check(Sector.Current(zone,fieldPoint,place,0,0) == area, $"field sector {zone}/{area} far from crystal");
+        Check(Sector.Current(zone,fieldPoint,0,place,0) == area, $"subarea sector {zone}/{area}");
+        var eventId = Activities.Ids(zone,false).First(id => Sector.Fate(zone,id) == area);
+        Check(Sector.Current(zone,fieldPoint,0,0,eventId) == area, $"local event fallback {zone}/{area}");
+    }
+    foreach (var camp in Rules.Pads(zone))
+        Check(Sector.Current(zone,camp.Position,3670,0,0) == camp.Area, $"camp beats stale area {camp.Name}");
+    Check(Sector.Current(zone,fieldPoint,0,0,0) == null, $"unknown location {zone}");
+}
+var ride = new TripMount();
+MountStep Ride(long now, float distance = 20, bool enabled = true, bool mounted = false,
+    bool combat = false, bool imminent = false, bool casting = false)
+    => ride.Plan(distance,enabled,mounted,combat,imminent,casting,now);
+Check(Ride(0,19.9f) == MountStep.Move && Ride(0) == MountStep.Try, "20m travel threshold");
+Check(Ride(1,enabled:false) == MountStep.Move && Ride(1,combat:true) == MountStep.Move &&
+      Ride(1,imminent:true) == MountStep.Move, "respect opt out, combat, imminent CE");
+ride.Record(false,100);
+Check(Ride(899) == MountStep.Wait && Ride(900) == MountStep.Try, "retry transient mount lock");
+ride.Record(true,900);
+Check(Ride(3800) == MountStep.Wait && Ride(3900,casting:true) == MountStep.Wait, "no movement during summon");
+Check(Ride(4000,mounted:true) == MountStep.Move && Ride(5000) == MountStep.Move, "no remount loop after dismount");
+ride.Reset();
+for (int i = 0; i < 3; ++i) ride.Record(false,i*800);
+Check(Ride(2400) == MountStep.Move, "walk after bounded retries");
+ride.Reset();
+Check(Ride(3000) == MountStep.Try, "fresh trip can mount");
+
+var locked = new SkirmishLock();
+Check(locked.Keep(true,true,false,0) && locked.Joined, "join locks before first enemy");
+Check(locked.Keep(true,false,false,30000) && locked.Joined, "no timeout while still listed");
+Check(locked.Keep(false,false,false,31000) && locked.Keep(false,false,false,45999), "brief table dropout");
+Check(locked.Keep(true,true,false,46000) && !locked.Keep(true,true,true,46001) && !locked.Joined, "finish releases lock");
+locked.Keep(true,true,false,47000);
+locked.Keep(false,false,false,48000);
+Check(!locked.Keep(false,false,false,63000), "missing for 15s permits next event");
+foreach (var id in new ushort[] {1720,1728,1736})
+{
+    Check(Yamatsumi.Encounter(975,id) && !Yamatsumi.Encounter(920,id), $"Zadnor encounter {id} only");
+    Check(Yamatsumi.Linked(id,id,0,true,false) && Yamatsumi.Linked(id,id,id,false,true), $"either tether direction {id}");
+    Check(!Yamatsumi.Linked(id,id,1738,true,true) && !Yamatsumi.Linked(id,id,id,false,false), $"no cross-event or unrelated link {id}");
+}
+Check(Yamatsumi.Koja(10239) && !Yamatsumi.Koja(10242) && !Yamatsumi.Encounter(975,1738), "specific Koja only");
+Check(Yamatsumi.Priority(10239,true) < Yamatsumi.Priority(10182,false) &&
+    Yamatsumi.Priority(10182,false) < Yamatsumi.Priority(10239,false), "Koja on tether, boss on release");
+Check(InterruptPlan.Familiar(1738,10242,"바위 사역마") && !InterruptPlan.Familiar(1738,10250,"돌 사역마") &&
+    !InterruptPlan.Familiar(1720,10242,"바위사역마"), "only rock familiar in When Mages Rage");
+Check(InterruptPlan.Pick(true,false,true) == 7538 && InterruptPlan.Pick(false,true,true) == 7540,
+    "Interject first, Low Blow only on cooldown");
+Check(InterruptPlan.Pick(false,false,true) == 0 && InterruptPlan.Pick(false,true,false) == 0, "skip transient lock and unavailable stun");
+var counter = new InterruptPlan();
+counter.Sent(44,123,.3f,1000);
+Check(!counter.Ready(44,123,1.5f,2200) && !counter.Ready(45,123,0,1100), "no double use on a single cast");
+Check(counter.Ready(44,123,.1f,2800) && counter.Ready(45,123,1,2200), "new cast or caster");
+var quick = new Rotation(_ => {}) { Manual = true };
+quick.Field(true,0);
+Check(quick.Active == Mode.Manual && quick.Commands == 1, "immediate Manual on first joined tick");
+for (int t = 33; t < 30000; t += 33) quick.Field(true,t);
+Check(quick.Commands == 1, "no repeated Manual on fast polls");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

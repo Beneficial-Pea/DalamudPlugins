@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.4.8.0",
+    "AssemblyVersion": "0.4.9.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.4.8 · 보즈야와 자트노르 돌발 및 긴급 교전",
+    "Punchline": "BozjaKR 0.4.9 · 보즈야와 자트노르 돌발 및 긴급 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 장판 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.8.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.8.zip",
-    "LastUpdate": 1797115910,
-    "Changelog": "보즈야 남부전선과 자트노르 고원 입장 시 시작 버튼, 활동 구역, 빠른 설정이 있는 메인 창이 한 번 열립니다. 설정창은 톱니바퀴나 /bzkr config로 열 수 있습니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.9.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.9.zip",
+    "LastUpdate": 1797116953,
+    "Changelog": "같은 구역에서 바로 시작하고 20m 이상 이동 시 자동 탑승합니다. 진행 중인 돌발을 유지하고 Manual 전환과 대상 탐색을 앞당겼습니다. 세살신과 연결된 코자를 우선 공격하고 바위사역마 차단용으로 말참견과 비열한 기습을 아끼는 옵션을 추가했습니다."
   }
 ]

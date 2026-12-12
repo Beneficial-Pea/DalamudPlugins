@@ -16,6 +16,7 @@ public sealed class Options : IPluginConfiguration
     public uint MountId;
     public uint SouthernCamp, ZadnorCamp;
     public bool Manual = true, Dodge = true, Defense = true;
+    public bool ReserveInterrupts = true;
     public int DefenseHp = 55;
     public bool ExchangeProofs;
     // Preserve the saved opt-out from 0.4.5–0.4.7. The entry window is now the main panel.
