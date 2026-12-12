@@ -1,0 +1,32 @@
+PASS 1 60s, 600 updates, 15 ID gaps, no repeated commands
+PASS 2 brief dropout
+PASS 3 confirmed exit
+PASS 4 direct CE switch
+PASS 5 strict FATE IDs
+PASS 6 CE timing
+PASS 7 exclude raids and duels
+PASS 8 territory isolation
+PASS 9 route clearance
+PASS 10 pad mapping 920
+PASS 11 pad mapping 975
+PASS 12 immediate registration
+PASS 13 no duplicate registration
+PASS 14 wait until last ten seconds
+PASS 15 switch to entry despite registration cooldown
+PASS 16 ambiguous list
+PASS 17 raid blocked
+PASS 18 dialog checks
+PASS 19 navmesh load wait
+PASS 20 nearest risk on the segment
+PASS 21 one continuous route
+PASS 22 no restart during stable travel
+PASS 23 keep moving while recalculating
+PASS 24 do not send identical route
+PASS 25 replace route without stopping
+PASS 26 ignore canceled movement
+PASS 27 do not turn back when leaving detection range
+PASS 28 outside radius
+PASS 29 foreign CE return decision 920
+PASS 30 base and destination recognition 920
+PASS 31 foreign CE return decision 975
+PASS 32 base and destination recognition 975

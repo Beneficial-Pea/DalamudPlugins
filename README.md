@@ -1,3 +1,12 @@
+## DalamudPlugins
+
+- [보즈야 전선 도우미 KR (BozjaKR)](plugins/BozjaKR/) · 0.2.0 실험판 · `/bzkr`
+- [LogMimic · 로그미믹](plugins/LogMimic/) · `/lm`
+
+두 플러그인은 아래의 같은 사용자 지정 저장소 주소로 설치할 수 있습니다.
+
+---
+
 **LogMimic · 로그미믹**
 
 [![Release](https://img.shields.io/github/v/release/Beneficial-Pea/DalamudPlugins?label=release)](https://github.com/Beneficial-Pea/DalamudPlugins/releases)

@@ -1,0 +1,94 @@
+using System.Numerics;
+namespace BozjaKR;
+
+public static class Rules
+{
+    public record Pad(uint Name, float X, float Z, int Area)
+    {
+        public float Distance(Vector3 p) => Vector2.Distance(new(X, Z), new(p.X, p.Z));
+    }
+    public static Pad[] Pads(uint map) => map switch
+    {
+        920 => [new(3529, -202, 847, 1), new(3530, 486.8f, 531.3f, 2), new(3531, -258, 534.4f, 2), new(3575, 169.8f, 192.3f, 3)],
+        975 => [new(3664, 679.7f, 660, 0), new(3665, -356.5f, 758.4f, 1), new(3666, -689.4f, -292.2f, 2), new(3667, 106.4f, -130.8f, 3)],
+        _ => []
+    };
+    public static int Area(uint map, Vector3 p) => map switch
+    {
+        920 => p.Z > 670 ? 1 : p.Z > 360 ? 2 : 3,
+        975 => p.Z > 300 ? 1 : p.X < -320 ? 2 : 3,
+        _ => -1
+    };
+    public static bool MustReturn(uint map, int selectedArea, Vector3 battlePosition)
+        => (map is 920 or 975) && Area(map, battlePosition) != selectedArea;
+    public static bool Arrived(Pad pad, Vector3 pos) => pad.Distance(pos) < 28;
+    public static bool AtBase(uint map, Vector3 pos)
+        => (map is 920 or 975) && Pads(map)[0].Distance(pos) < 55;
+    public static bool Regular(uint map, int id) => map switch
+    {
+        920 => id is >= 1 and <= 15 and not (4 or 8 or 12),
+        975 => id is >= 17 and <= 31 and not (19 or 23 or 31),
+        _ => false
+    };
+    public static bool Enter(uint seconds) => seconds is > 0 and <= 10;
+    public static bool Target(ushort selected, ushort current, ushort mob) => selected != 0 && current == selected && mob == selected;
+    public static float Clearance(Vector3 a, Vector3 b, Vector3 mob)
+    {
+        var d = b - a;
+        var t = Math.Clamp(Vector3.Dot(mob - a, d) / Math.Max(.001f, d.LengthSquared()), 0, 1);
+        return Vector3.Distance(a + t * d, mob);
+    }
+}
+
+public enum Mode : byte { Off = 0, Auto = 1, Henched = 5 }
+public sealed class Rotation(Action<Mode> send)
+{
+    public Mode Active { get; private set; }
+    public int Commands { get; private set; }
+    long seen;
+    public void Set(Mode m)
+    {
+        if (Active == m) return;
+        send(m);
+        Commands++;
+        Active = m;
+    }
+    public bool Field(bool inside, long now)
+    {
+        if (inside) { seen = now; Set(Mode.Henched); }
+        else if (Active == Mode.Henched && now - seen >= 3500) Set(Mode.Off);
+        return Active == Mode.Henched;
+    }
+}
+
+public enum Request { None, Register, Enter }
+
+public sealed class Requests
+{
+    int previousId;
+    Request previous;
+    long sent;
+    public Request Decide(uint map, int count, int id, bool registering, bool canEnter, uint seconds, long now)
+    {
+        if (count != 1 || !Rules.Regular(map, id)) return Request.None;
+        Request want = canEnter && Rules.Enter(seconds) ? Request.Enter :
+                        registering && !canEnter ? Request.Register : Request.None;
+        if (previousId == id && previous == want && now - sent < 3000) return Request.None;
+        return want;
+    }
+    public void Sent(int id, Request action, long now)
+    {
+        previousId = id; previous = action; sent = now;
+    }
+    public static bool Matches(string prompt, string name, Request action)
+    {
+        if (name.Length < 3 || !prompt.Contains(name, StringComparison.Ordinal) ||
+            new[] { "취소", "포기", "철회", "탈퇴", "이탈", "퇴장", "불참", "기권", "소모", "사용", "cancel", "withdraw", "leave" }.Any(w => prompt.Contains(w, StringComparison.OrdinalIgnoreCase))) return false;
+        return action switch
+        {
+            Request.Register => prompt.Contains("신청") || prompt.Contains("등록") || prompt.Contains("register", StringComparison.OrdinalIgnoreCase),
+            Request.Enter => prompt.Contains("입장") || prompt.Contains("돌입") || prompt.Contains("이동") || prompt.Contains("참가") || prompt.Contains("commence", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+    }
+}
