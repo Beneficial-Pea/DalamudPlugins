@@ -123,7 +123,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         cmds.RemoveHandler("/bzkr"); Stop();
     }
     uint visitedZone;
-    void OpenConfigOnEntry()
+    void OpenMainOnEntry()
     {
         if (!client.IsLoggedIn) { visitedZone = 0; return; }
         uint zone = client.TerritoryType;
@@ -136,17 +136,14 @@ public unsafe partial class Plugin : IDalamudPlugin
 
         visitedZone = zone;
         if (!settings.OpenConfigOnEntry) return;
-        if (!configWindow.IsOpen) ShowConfig();
-        else if (editZone != zone)
-        {
-            editZone = zone;
-            area = 0;
-            filter = "";
-        }
+        // Expose the camp controls once without changing the saved compact preference.
+        expandOnEntry = settings.Compact;
+        selectAutoTab = true;
+        Show();
     }
     void Tick(IFramework _)
     {
-        OpenConfigOnEntry();
+        OpenMainOnEntry();
         if (!run) return;
         try
         {

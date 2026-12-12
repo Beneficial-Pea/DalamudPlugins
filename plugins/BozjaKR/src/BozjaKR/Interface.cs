@@ -30,7 +30,16 @@ public unsafe partial class Plugin
     string pageId = "automation", filter = "", checkResult = "";
     int area;
     uint editZone;
-    bool dirty;
+    bool dirty, expandOnEntry, selectAutoTab;
+    bool Compact => settings.Compact && !expandOnEntry;
+    void CompactToggle()
+    {
+        bool compact = Compact;
+        if (!ImGui.Checkbox("간략히", ref compact)) return;
+        expandOnEntry = false;
+        settings.Compact = compact;
+        dirty = true;
+    }
     void Draw() { windows.Draw(); if (dirty && !ImGui.IsAnyItemActive()) SaveChanges(); }
     void SaveChanges() { if (dirty) { api.SavePluginConfig(settings); dirty = false; } }
     void OpenPage(string id)
@@ -58,13 +67,17 @@ public unsafe partial class Plugin
                 ShowTooltip = () => ImGui.SetTooltip("설정")
             });
         }
+        public override void OnClose()
+        {
+            if (!config) p.expandOnEntry = p.selectAutoTab = false;
+        }
         public override void PreDraw()
         {
             OcelotTheme.Push();
             if (config) return;
             // Apply a remembered size only once per switch. Reapplying every frame
             // prevents the native bottom-right resize grip from tracking the mouse.
-            SizeCondition = layout.ChangeMode(p.settings.Compact) ? ImGuiCond.Always : ImGuiCond.FirstUseEver;
+            SizeCondition = layout.ChangeMode(p.Compact) ? ImGuiCond.Always : ImGuiCond.FirstUseEver;
             SizeConstraints = new WindowSizeConstraints { MinimumSize = layout.Minimum };
             Size = layout.Size;
         }
@@ -94,7 +107,7 @@ public unsafe partial class Plugin
             if (ImGuiComponents.IconButtonWithText(run ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, run ? "중지" : "시작"))
             { if (run) Stop(); else if (camp != null) Start(zone, camp); }
         }
-        ImGui.SameLine(); dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
+        ImGui.SameLine(); CompactToggle();
         string mode = $"RSR · {rotation.Active}";
         if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(mode).X
             <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X) ImGui.SameLine();
@@ -107,7 +120,7 @@ public unsafe partial class Plugin
         using var style = ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, 8f * scale)
             .Push(ImGuiStyleVar.ChildBorderSize, MathF.Max(1f, scale))
             .Push(ImGuiStyleVar.WindowPadding, new Vector2(MathF.Round(8f * scale)));
-        using var body = ImRaii.Child(settings.Compact ? "bz.summary" : "bz.details", Vector2.Zero, true);
+        using var body = ImRaii.Child(Compact ? "bz.summary" : "bz.details", Vector2.Zero, true);
         if (!body) return;
         using var controlBorder = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Border);
         using var wrap = ImRaii.TextWrapPos(0);
@@ -120,13 +133,15 @@ public unsafe partial class Plugin
             ImGui.TextUnformatted($"다음 돌발 · {(advance.Next.Preparing ? "준비 중" : "연계 예상")} · {upcomingName}");
         }
         if (rotation.InField) CombatStatus();
-        else if (run && settings.Dodge && !settings.Compact) ImGui.TextUnformatted("보모리 · " + dodge.Status);
+        else if (run && settings.Dodge && !Compact) ImGui.TextUnformatted("보모리 · " + dodge.Status);
         if (settings.ShowCounters) ImGui.TextUnformatted($"경로 {travel.Moves}  ·  복구 {travel.Recoveries}  ·  RSR 전환 {rotation.Commands}");
-        if (settings.Compact) return;
+        if (Compact) return;
         ImGui.Separator();
         using var tabs = ImRaii.TabBar("bz.tabs");
         if (!tabs) return;
-        using (var tab = ImRaii.TabItem("자동 모드"))
+        var modeFlags = selectAutoTab ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        selectAutoTab = false;
+        using (var tab = ImRaii.TabItem("자동 모드", modeFlags))
             if (tab)
             {
                 TabUnderline();
@@ -247,13 +262,13 @@ public unsafe partial class Plugin
     }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계 전과 의정관 인증서 교환", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 설정창 자동 열기", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계 전과 의정관 인증서 교환", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 메인 창 자동 열기", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.7");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.8");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -296,11 +311,10 @@ public unsafe partial class Plugin
                 break;
             case "farm": DrawFarm(); break;
             case "ui":
-                using (Card("설정창"))
-                    dirty |= ImGui.Checkbox(ControlLabel("보즈야·자트노르 입장 시 설정창 자동 열기", "OpenConfigOnEntry"), ref settings.OpenConfigOnEntry);
                 using (Card("메인 창"))
                 {
-                    dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
+                    dirty |= ImGui.Checkbox(ControlLabel("보즈야·자트노르 입장 시 메인 창 자동 열기", "OpenMainOnEntry"), ref settings.OpenConfigOnEntry);
+                    CompactToggle();
                     dirty |= ImGui.Checkbox(ControlLabel("경로 및 모드 전환 횟수 표시", "ShowCounters"), ref settings.ShowCounters);
                 }
                 break;

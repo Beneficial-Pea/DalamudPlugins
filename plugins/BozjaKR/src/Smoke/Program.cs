@@ -35,19 +35,25 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         return (bool)win.GetType().GetProperty("IsOpen")!.GetValue(win)!;
     }
     var tick = entry.GetMethod("Tick", flags)!;
-    var config = entry.GetField("configWindow", flags)!.GetValue(plugin)!;
+    var main = entry.GetField("mainWindow", flags)!.GetValue(plugin)!;
     var options = entry.GetField("settings", flags)!.GetValue(plugin)!;
     var autoOpen = options.GetType().GetField("OpenConfigOnEntry")!;
-    void CloseConfig() => config.GetType().GetProperty("IsOpen")!.SetValue(config, false);
+    var compact = options.GetType().GetField("Compact")!;
+    bool IsCompact() => (bool)entry.GetProperty("Compact", flags)!.GetValue(plugin)!;
+    void CloseMain()
+    {
+        main.GetType().GetProperty("IsOpen")!.SetValue(main, false);
+        main.GetType().GetMethod("OnClose")!.Invoke(main, null);
+    }
     void Visit(uint zone, bool open, string label)
     {
         Stub.Zone = zone;
         tick.Invoke(plugin, [services[1]]);
-        if (IsOpen("configWindow") != open || IsOpen("mainWindow") ||
+        if (IsOpen("mainWindow") != open || IsOpen("configWindow") ||
             (bool)entry.GetField("run", flags)!.GetValue(plugin)! || Stub.Sent.Count != 0)
             throw new Exception(label);
-        if (open && (uint)entry.GetField("editZone", flags)!.GetValue(plugin)! != zone)
-            throw new Exception("wrong editing zone");
+        if (open && (IsCompact() || !(bool)entry.GetField("selectAutoTab", flags)!.GetValue(plugin)!))
+            throw new Exception("camp controls not exposed on entry");
         Console.WriteLine("PASS " + label);
     }
     Visit(129, false, "outside supported areas");
@@ -59,26 +65,30 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     Stub.Busy = "WatchingCutscene";
     Visit(920, false, "wait through cutscene");
     Stub.Busy = "";
-    Visit(920, true, "open only settings in southern front with automation idle");
-    CloseConfig();
+    Visit(920, true, "open only main panel in southern front with automation idle");
+    CloseMain();
     Visit(920, false, "respect manual close");
     Visit(0, false, "temporary unknown territory");
     Visit(920, false, "same-area teleport does not reopen");
-    Visit(975, true, "open Zadnor settings");
-    Visit(920, true, "update editing zone on an already open window");
-    CloseConfig();
+    compact.SetValue(options, true);
+    Visit(975, true, "show camp selection in Zadnor even with compact preference");
+    Visit(920, true, "keep main open across zone change without toggling");
+    CloseMain();
+    if (!IsCompact() || !(bool)compact.GetValue(options)!) throw new Exception("compact preference lost");
+    Console.WriteLine("PASS restore compact preference after closing entry panel");
+    compact.SetValue(options, false);
     autoOpen.SetValue(options, false);
     Visit(975, false, "opt out");
     autoOpen.SetValue(options, true);
     Visit(975, false, "enable for next visit");
     Visit(129, false, "exit");
     Visit(975, true, "re-enter");
-    CloseConfig();
+    CloseMain();
     Stub.LoggedIn = false;
     Visit(975, false, "logout");
     Stub.LoggedIn = true;
     Visit(975, true, "login inside zone");
-    CloseConfig();
+    CloseMain();
     command.Invoke(plugin, ["config"]);
     if (IsOpen("mainWindow") || !IsOpen("configWindow")) throw new Exception("config");
     command.Invoke(plugin, [""]);

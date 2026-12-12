@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.4.7.0",
+    "AssemblyVersion": "0.4.8.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.4.7 · 보즈야와 자트노르 돌발 및 긴급 교전",
+    "Punchline": "BozjaKR 0.4.8 · 보즈야와 자트노르 돌발 및 긴급 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 장판 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.7.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.7.zip",
-    "LastUpdate": 1797115485,
-    "Changelog": "자트노르에서 전과 2천만을 인증서 3장으로 교환하고 선택한 구역으로 돌아오는 기능을 추가했습니다. 빠른 설정에서 직접 켜 주세요. 훈장 교환은 하지 않습니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.8.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.8.zip",
+    "LastUpdate": 1797115910,
+    "Changelog": "보즈야 남부전선과 자트노르 고원 입장 시 시작 버튼, 활동 구역, 빠른 설정이 있는 메인 창이 한 번 열립니다. 설정창은 톱니바퀴나 /bzkr config로 열 수 있습니다."
   }
 ]

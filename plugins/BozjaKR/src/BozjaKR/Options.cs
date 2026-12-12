@@ -18,6 +18,7 @@ public sealed class Options : IPluginConfiguration
     public bool Manual = true, Dodge = true, Defense = true;
     public int DefenseHp = 55;
     public bool ExchangeProofs;
+    // Preserve the saved opt-out from 0.4.5–0.4.7. The entry window is now the main panel.
     public bool OpenConfigOnEntry = true;
     public bool ShowCounters, Compact;
     public uint Camp(uint zone) => zone == 920 ? SouthernCamp : ZadnorCamp;
