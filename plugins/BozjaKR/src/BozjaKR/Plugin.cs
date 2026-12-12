@@ -120,8 +120,31 @@ public unsafe partial class Plugin : IDalamudPlugin
         SaveChanges();
         cmds.RemoveHandler("/bzkr"); Stop();
     }
+    uint visitedZone;
+    void OpenConfigOnEntry()
+    {
+        if (!client.IsLoggedIn) { visitedZone = 0; return; }
+        uint zone = client.TerritoryType;
+        // A temporary zero or missing player during an aethernet transfer is not an exit.
+        if (zone == 0 || zone == visitedZone) return;
+        if (zone is not (920 or 975)) { visitedZone = zone; return; }
+        if (objects.LocalPlayer == null || cond[ConditionFlag.BetweenAreas] || cond[ConditionFlag.BetweenAreas51] ||
+            cond[ConditionFlag.WatchingCutscene] || cond[ConditionFlag.WatchingCutscene78] ||
+            cond[ConditionFlag.OccupiedInCutSceneEvent]) return;
+
+        visitedZone = zone;
+        if (!settings.OpenConfigOnEntry) return;
+        if (!configWindow.IsOpen) ShowConfig();
+        else if (editZone != zone)
+        {
+            editZone = zone;
+            area = 0;
+            filter = "";
+        }
+    }
     void Tick(IFramework _)
     {
+        OpenConfigOnEntry();
         if (!run) return;
         try
         {

@@ -1,0 +1,25 @@
+Dalamud, Version=15.0.4.2, Culture=neutral, PublicKeyToken=null
+PASS entry point and manifest
+PASS constructor and handler registration
+PASS mock IPC present / missing
+PASS outside supported areas
+PASS wait for local player
+PASS wait for area transfer
+PASS wait through cutscene
+PASS open only settings in southern front with automation idle
+PASS respect manual close
+PASS temporary unknown territory
+PASS same-area teleport does not reopen
+PASS open Zadnor settings
+PASS update editing zone on an already open window
+PASS opt out
+PASS enable for next visit
+PASS exit
+PASS re-enter
+PASS logout
+PASS login inside zone
+PASS UI handlers, separate main/config, idle on open, packaged icon and URL
+PASS Manual override flags and separate 3-second DefenseSingle request
+PASS 600 mock field ticks and 300 mock CE ticks
+PASS handler removal
+PASS mock RSR IPC bytes: 3, 1, 0

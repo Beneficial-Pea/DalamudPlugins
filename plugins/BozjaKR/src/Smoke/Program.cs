@@ -33,6 +33,51 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         var win = entry.GetField(name, flags)!.GetValue(plugin)!;
         return (bool)win.GetType().GetProperty("IsOpen")!.GetValue(win)!;
     }
+    var tick = entry.GetMethod("Tick", flags)!;
+    var config = entry.GetField("configWindow", flags)!.GetValue(plugin)!;
+    var options = entry.GetField("settings", flags)!.GetValue(plugin)!;
+    var autoOpen = options.GetType().GetField("OpenConfigOnEntry")!;
+    void CloseConfig() => config.GetType().GetProperty("IsOpen")!.SetValue(config, false);
+    void Visit(uint zone, bool open, string label)
+    {
+        Stub.Zone = zone;
+        tick.Invoke(plugin, [services[1]]);
+        if (IsOpen("configWindow") != open || IsOpen("mainWindow") ||
+            (bool)entry.GetField("run", flags)!.GetValue(plugin)! || Stub.Sent.Count != 0)
+            throw new Exception(label);
+        if (open && (uint)entry.GetField("editZone", flags)!.GetValue(plugin)! != zone)
+            throw new Exception("wrong editing zone");
+        Console.WriteLine("PASS " + label);
+    }
+    Visit(129, false, "outside supported areas");
+    Stub.NoPlayer = true;
+    Visit(920, false, "wait for local player");
+    Stub.NoPlayer = false;
+    Stub.Busy = "BetweenAreas51";
+    Visit(920, false, "wait for area transfer");
+    Stub.Busy = "WatchingCutscene";
+    Visit(920, false, "wait through cutscene");
+    Stub.Busy = "";
+    Visit(920, true, "open only settings in southern front with automation idle");
+    CloseConfig();
+    Visit(920, false, "respect manual close");
+    Visit(0, false, "temporary unknown territory");
+    Visit(920, false, "same-area teleport does not reopen");
+    Visit(975, true, "open Zadnor settings");
+    Visit(920, true, "update editing zone on an already open window");
+    CloseConfig();
+    autoOpen.SetValue(options, false);
+    Visit(975, false, "opt out");
+    autoOpen.SetValue(options, true);
+    Visit(975, false, "enable for next visit");
+    Visit(129, false, "exit");
+    Visit(975, true, "re-enter");
+    CloseConfig();
+    Stub.LoggedIn = false;
+    Visit(975, false, "logout");
+    Stub.LoggedIn = true;
+    Visit(975, true, "login inside zone");
+    CloseConfig();
     command.Invoke(plugin, ["config"]);
     if (IsOpen("mainWindow") || !IsOpen("configWindow")) throw new Exception("config");
     command.Invoke(plugin, [""]);
@@ -61,11 +106,18 @@ public class Stub : DispatchProxy
     public static List<byte> Sent = new();
     public static bool ManualOverride, Defense;
     public static bool Available = true;
+    public static uint Zone;
+    public static string Busy = "";
+    public static bool LoggedIn = true, NoPlayer;
     public static HashSet<string> History = new();
     public static object Make(Type t) => Create(t, typeof(Stub));
     protected override object? Invoke(MethodInfo? m, object?[]? args)
     {
         History.Add(m!.Name);
+        if (m.Name == "get_TerritoryType") return Zone;
+        if (m.Name == "get_IsLoggedIn") return LoggedIn;
+        if (m.Name == "get_LocalPlayer" && NoPlayer) return null;
+        if (m.Name == "get_Item" && m.ReturnType == typeof(bool)) return args?[0]?.ToString() == Busy;
         if (m.Name == "InvokeAction" && args?[0] is byte value)
         {
             if (args.Length == 2) Defense = value == 4 && Equals(args[1], 3f);

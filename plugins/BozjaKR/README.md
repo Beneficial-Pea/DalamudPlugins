@@ -14,11 +14,17 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.4**을 공개합니다.
+**BozjaKR 0.4.5**를 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
-이번에는 돌발로 가는 길에 몹이 여럿 있을 때 이동 경로를 손봤습니다. 몹 사이로 지나갈 수 있으면 그 틈을 이용하고, 시각으로 감지하는 몹은 등 뒤로 가깝게 지나갑니다. 지형에 막히면 반대쪽도 확인합니다. 안전한 길이 이어지면 한 번에 이동하도록 했습니다.
+이제 남부전선이나 자트노르 고원에 들어가면 로딩과 컷신이 끝난 뒤 **설정창이 한 번 열립니다.** 창을 닫아도 같은 지역에서 에테라이트를 탈 때는 다시 열리지 않습니다. 자동으로 열리지 않게 하려면 **설정 → 화면 → 보즈야·자트노르 입장 시 설정창 자동 열기**를 꺼 주세요.
+
+설정창이 열려도 사냥은 시작되지 않습니다. 시작하려면 `/bzkr`로 메인 창을 열고 거점을 선택하세요.
+
+### 0.4.4에서 달라진 점
+
+돌발로 가는 길에 몹이 여럿 있을 때 이동 경로를 손봤습니다. 몹 사이로 지나갈 수 있으면 그 틈을 이용하고, 시각으로 감지하는 몹은 등 뒤로 가깝게 지나갑니다. 지형에 막히면 반대쪽도 확인합니다. 안전한 길이 이어지면 한 번에 이동하도록 했습니다.
 
 ### 원하는 교전을 띄우려면
 
@@ -123,7 +129,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.4** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.5** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.5
+
+The settings window opens once after loading and cutscenes when you enter either zone. Closing it keeps it closed during aethernet transfers. To opt out, turn off **보즈야·자트노르 입장 시 설정창 자동 열기** under **화면**. To start farming, open the main window with `/bzkr` and choose a camp.
 
 ### Changes in 0.4.4
 
@@ -227,6 +237,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.5 검증 범위
+
+- [독립 로직 테스트 179개](verification/test045.txt) · [한국용 라이브러리 및 설정창 모의 검사](verification/smoke045.txt)
+- 입장, 로딩, 컷신, 창 닫기, 같은 지역 내 이동, 재입장, 자동 열기 해제와 재로그인을 모의했습니다. 설정창을 열어도 사냥이나 RSR이 시작되지 않는지 확인했습니다. 실제 게임에서는 아직 확인하지 못했습니다.
 
 ### 0.4.4 검증 범위
 

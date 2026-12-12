@@ -17,6 +17,7 @@ public sealed class Options : IPluginConfiguration
     public uint SouthernCamp, ZadnorCamp;
     public bool Manual = true, Dodge = true, Defense = true;
     public int DefenseHp = 55;
+    public bool OpenConfigOnEntry = true;
     public bool ShowCounters, Compact;
     public uint Camp(uint zone) => zone == 920 ? SouthernCamp : ZadnorCamp;
     public void Remember(uint zone, uint camp)

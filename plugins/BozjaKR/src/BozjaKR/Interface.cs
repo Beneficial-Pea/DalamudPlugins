@@ -238,13 +238,13 @@ public unsafe partial class Plugin
     }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 설정창 자동 열기", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.4");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.5");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -287,6 +287,8 @@ public unsafe partial class Plugin
                 break;
             case "farm": DrawFarm(); break;
             case "ui":
+                using (Card("설정창"))
+                    dirty |= ImGui.Checkbox(ControlLabel("보즈야·자트노르 입장 시 설정창 자동 열기", "OpenConfigOnEntry"), ref settings.OpenConfigOnEntry);
                 using (Card("메인 창"))
                 {
                     dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
