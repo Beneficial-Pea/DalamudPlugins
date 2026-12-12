@@ -4,3 +4,8 @@ BozjaKR은 한국 서버의 보즈야 남부전선과 자트노르 고원용으�
 
 - [BOCCHI 8ba4865](https://github.com/OhKannaDuh/BOCCHI/tree/8ba48655ebb7b3e6d37c401be5e60ca20569c981)에서 돌발 선별과 전투 모드 중복 전환 방지 방식을 참고했습니다.
 - [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c)의 테마와 위젯을 수정해 사용했습니다. Copyright (c) 2025 Faye. [MIT 라이선스](Ocelot-LICENSE.txt)를 함께 배포합니다.
+
+## 0.4.2 참고 자료
+
+- [BozjaBuddy](https://github.com/kaleidocli/BozjaBuddy/tree/979dd4a5fac436e1045791b1d45d9518e9d1d6fc) · 선행 돌발과 후속 돌발 ID 관계를 확인했습니다.
+- [cactbot Eureka](https://github.com/OverlayPlugin/cactbot/tree/36b206c78a6615bbedfaa9e0b74be24e0d2a9175/ui/eureka) · 돌발 등록 시점과 남부전선 및 자트노르의 연계 위치를 대조했습니다. BozjaKR은 Dalamud 돌발 목록을 사용합니다.

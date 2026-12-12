@@ -71,36 +71,36 @@ internal sealed class Dodge(IPresets ipc)
         if (!enabled) { Release(); return false; }
         if (danger) holdUntil = now + 1200;
         Avoiding = now < holdUntil;
-        if (!Avoiding && gap > (current == null ? 18 : 25)) { Release(); return owned; }
-        if (paused) return true;
-        if (now < retryAt) return Avoiding || owned;
-        string desired = Avoiding ? Evade : Name;
-        if (now < next && desired == current) return true;
-        if (now < next && current == null) return Avoiding || owned;
+        // The no-target preset stays armed while travelling, waiting and in CEs.
+        bool follow = !Avoiding && gap <= (current == Name ? 25 : 18);
+        string desired = follow ? Name : Evade;
+        bool yieldMovement = Avoiding || current == Name;
+        if (paused) return Avoiding;
+        if (now < retryAt || (now < next && (desired == current || current == null))) return yieldMovement;
         next = now + 1000;
         try
         {
             if (!ipc.Available) { Status = "보모리 미연결"; return Avoiding; }
             var active = ipc.Active;
-            if (current != null && active != current)
+            if (current != null && active != current && !string.IsNullOrEmpty(active))
             {
-                paused = true; owned = false; Status = "외부 변경 · 연동 일시 정지"; return true;
+                paused = true; owned = false; Status = "외부 변경 · 연동 일시 정지"; return Avoiding;
             }
             if (active != desired)
             {
                 if (ipc.Disabled) { Status = "보모리 강제 중지"; return Avoiding; }
-                if (!ipc.Ensure(desired, Avoiding ? AvoidJson : Json)) { retryAt = now + 2000; Status = "프리셋 확인 실패"; return Avoiding || owned; }
+                if (!ipc.Ensure(desired, follow ? Json : AvoidJson)) { retryAt = now + 2000; Status = "프리셋 확인 실패"; return yieldMovement; }
                 if (!owned) previous = active;
-                if (!ipc.Activate(desired)) { retryAt = now + 2000; Status = "프리셋 전환 실패"; return Avoiding || owned; }
+                if (!ipc.Activate(desired)) { retryAt = now + 2000; Status = "프리셋 전환 실패"; return yieldMovement; }
                 owned = true;
                 current = desired;
                 if (ipc.Active != desired) { Status = "프리셋 확인 실패"; return true; }
             }
             current = desired;
-            Status = Avoiding ? "회피 우선 · 추적 중지" : "전투 이동 활성";
-            return true;
+            Status = Avoiding ? "회피 우선 · 추적 중지" : follow ? "전투 이동 활성" : "상시 회피 활성";
+            return Avoiding || follow;
         }
-        catch { retryAt = now + 2000; Status = "보모리 연동 실패"; return Avoiding || owned; }
+        catch { retryAt = now + 2000; Status = "보모리 연동 실패"; return yieldMovement; }
     }
     public void Release()
     {

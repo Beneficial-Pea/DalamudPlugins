@@ -24,13 +24,14 @@ sealed class Selection
 {
     readonly Dictionary<ushort, long> retryAt = [];
     public void Defer(ushort id, long now) => retryAt[id] = now + 60000;
+    public bool Deferred(ushort id, long now) => retryAt.GetValueOrDefault(id) > now;
     public ushort Pick(IEnumerable<Candidate> events, ushort local, int maxProgress, int minSeconds, long now)
     {
         float best = float.MaxValue;
         ushort result = 0;
         foreach (var e in events)
         {
-            if (retryAt.GetValueOrDefault(e.Id) > now) continue;
+            if (Deferred(e.Id, now)) continue;
             if (e.Id == local) return local;
             if (e.Progress > maxProgress || (e.Seconds >= 0 && e.Seconds < minSeconds)) continue;
             float score = e.Distance + e.Progress * 2.5f;
@@ -147,8 +148,8 @@ internal static class Arrival
 {
     public static float Horizontal(Vector3 a, Vector3 b) => Vector2.Distance(new(a.X, a.Z), new(b.X, b.Z));
     public static ushort Current(ushort reported, ushort context) => reported != 0 ? reported : context;
-    public static bool Search(float distance, bool inCombat, bool avoiding, bool imminent)
-        => distance > 6 && !inCombat && !avoiding && !imminent;
+    public static bool Search(float distance, bool avoiding, bool imminent)
+        => distance > 6 && !avoiding && !imminent;
 }
 
 // If a movement preset was accepted but does not move the player, make one approach
@@ -167,5 +168,48 @@ internal sealed class Approach
         if (fallback) return true;
         if (Arrival.Horizontal(pos, start) > 1.5f) { start = pos; since = now; }
         return fallback = now - since >= 4500;
+    }
+}
+
+internal static class Summon
+{
+    public static uint? Resolve(uint id, Func<uint, bool> unlocked) => id == 0 ? 9u : unlocked(id) ? id : null;
+}
+
+internal sealed class EntryPlan
+{
+    int attempt;
+    public static bool Dismount(float distance, float radius, bool close)
+        => close || distance <= Math.Min(12f, Math.Max(5f, radius * 0.55f));
+    public void Reset() => attempt = 0;
+    public bool Retry() => ++attempt <= 2;
+    public Vector3 Goal(Vector3 center, float radius)
+    {
+        float offset = Math.Min(8, Math.Max(0, radius - 3) * 0.55f);
+        return attempt switch { 1 => center + new Vector3(offset, 0, 0), 2 => center - new Vector3(offset, 0, 0), _ => center };
+    }
+}
+
+// Keep the melee approach on the near side of the hitbox when neutral mobs are nearby.
+internal readonly record struct PullRoute(Vector3 Point, int Risk)
+{
+    public static PullRoute Choose(Vector3 from, Vector3 target, float hitbox, Vector3 center, float eventRadius, List<Threat> mobs, float radius)
+    {
+        if (radius <= 0 || mobs.Count == 0) return new(target, 0);
+        var delta = from - target; delta.Y = 0;
+        if (delta.LengthSquared() < .001f) delta = Vector3.UnitX;
+        var unit = Vector3.Normalize(delta);
+        if (!mobs.Any(m => m.Intersects(from, target, radius) || m.Intersects(target, target, radius + hitbox + 1)))
+            return new(target, 0);
+        Vector3? alternate = null;
+        foreach (float angle in new float[] { 0, 0.52f, -0.52f, 1.05f, -1.05f, 1.57f, -1.57f })
+        {
+            var side = Vector3.Transform(unit, Quaternion.CreateFromAxisAngle(Vector3.UnitY, angle));
+            var point = target + side * (hitbox + 1.7f);
+            if (Arrival.Horizontal(center, point) > eventRadius || mobs.Any(m => m.Intersects(point, point, radius))) continue;
+            if (Travel.FirstRisk(from, point, [point], mobs, radius) == null) return new(point, 1);
+            alternate ??= point;
+        }
+        return alternate.HasValue ? new(alternate.Value, 2) : new(from, 3);
     }
 }

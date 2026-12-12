@@ -14,16 +14,24 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.1**을 공개합니다.
+**BozjaKR 0.4.2**을 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
-이번에는 창 너비에 맞춰 **활동 구역**과 **빠른 설정**의 양쪽 테두리가 모두 보이도록 고쳤습니다. 설정창 왼쪽 메뉴에서 로고와 이름을 빼고 검색창을 맨 위로 올렸습니다.
+이번에는 다음 돌발을 기다리는 동안 미리 이동할 수 있게 했습니다. 돌발 앞에서 내린 뒤 멈추는 문제도 다시 손봤습니다.
 
 > [!IMPORTANT]
 > 한국용 Dalamud API 15로 빌드한 **시험판**입니다. 실제 게임에서 이동 경로, 긴급 교전 신청·입장, 데존 후 복귀까지는 아직 확인하지 못했습니다. 처음에는 모집창과 캐릭터의 움직임을 함께 확인해 주세요.
 >
 > **창을 닫아도 계속 작동합니다.** 멈추려면 `/bzkr stop`을 입력하세요.
+
+### 0.4.2에서 달라진 점
+
+- **다음 돌발 미리 이동**은 빠른 설정에서 켜고 끌 수 있습니다. 기본은 켜짐입니다. 지금 참여할 돌발이 없을 때 선택한 구역에서 체크한 돌발만 찾아갑니다. 진행 중인 교전과 긴급 교전 입장이 우선입니다.
+- **준비 중**은 게임 목록에 먼저 잡힌 돌발입니다. **연계 예상**은 선행 돌발 진행률이 95% 이상일 때 예상한 후속 돌발입니다. 남부전선 13쌍과 자트노르 1쌍을 반영했습니다. 예를 들어 자트노르에서 황금색 강화병 다음에는 강화병 부대의 강습을 예상합니다. ACT 설치는 필요 없습니다.
+- 예상 위치 12m 안에서 시작을 기다립니다. 준비 신호는 최대 90초, 연계 예상은 마지막 단계 갱신 후 최대 45초까지만 유지합니다. 실제 돌발의 위치와 시작 여부가 확인되면 그 정보를 우선합니다. 모든 돌발의 출현 순서나 시간을 알 수 있는 기능은 아닙니다.
+- **설정 → 이동 → 장거리 자동 탑승** 아래에서 보유 탈것을 검색해 하나만 지정할 수 있습니다. 지정한 탈것을 쓸 수 없으면 걸어서 이동합니다. 무작위 호출을 선택하면 이전과 같이 작동합니다.
+- **돌발 진입** 시 경계에서 바로 내리지 않고 안쪽이나 돌발 몹 가까이까지 이동합니다. 참가 ID가 늦게 잡히거나 경로가 막히면 다른 진입 지점 두 곳까지 시도합니다. 일반 교전 중에도 주변 일반 몹을 살피고 안전하게 접근할 수 있는 돌발 몹을 우선합니다.
 
 ### 0.4.0에서 달라진 점
 
@@ -34,9 +42,9 @@
 
 ### 장판을 피하려면
 
-[BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn)을 설치하고 **플러그인 연동**에서 보모리 연결과 위험 위치 조회 지원 여부를 확인해 주세요. **전투 → 보모리 회피 및 전투 이동**은 기본으로 켜져 있습니다. 별도 AI 따라가기와 다른 자동 이동은 꺼 주세요.
+[BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn)을 설치하고 **플러그인 연동**에서 보모리 연결과 위험 위치 조회 지원 여부를 확인해 주세요. **전투 → 보모리 상시 회피 및 전투 이동**은 기본으로 켜져 있습니다. 별도 AI 따라가기와 다른 자동 이동은 꺼 주세요.
 
-일반 교전 중에는 전용 이동 프리셋을 사용합니다. 위험이 감지되면 적에게 붙는 동작을 빼고 보모리에 회피를 맡깁니다. 마지막 위험 신호가 사라진 뒤 1.2초간 기다렸다가 다시 접근합니다. 종료하면 기존 프리셋 복원을 시도합니다. 보모리에서 인식하지 못하는 장판이나 기절 중에는 피하지 못할 수 있습니다. 보모리가 없으면 기존 경로 이동만 사용합니다.
+자동 실행 중에는 이동하거나 기다릴 때와 긴급 교전 중에도 보모리의 회피 프리셋을 유지합니다. 일반 교전에서는 주변 일반 몹의 감지 범위를 피해 접근할 때만 추적을 경로 이동에 맡깁니다. 위험이 감지되면 적에게 붙는 동작을 빼고 보모리에 회피를 맡깁니다. 마지막 위험 신호가 사라진 뒤 1.2초간 기다렸다가 다시 접근합니다. 종료하면 기존 프리셋 복원을 시도합니다. 보모리에서 인식하지 못하는 장판이나 기절 중에는 피하지 못할 수 있습니다. 보모리가 없으면 기존 경로 이동만 사용합니다.
 
 ### 이동과 참여 조건
 
@@ -85,7 +93,7 @@
 ### 사용 전 참고해 주세요
 
 - 시각형은 전방, 청각형은 주변을 살핍니다. 마법 감지형은 이동만 할 때 우회 대상에서 뺍니다. 분류와 감지 범위는 추정값입니다. 여러 몹이 모여 있거나 목적지 바로 옆에 있는 경우에는 어그로가 생길 수 있습니다.
-- 모집이 여러 개일 때 교전명과 버튼을 짝지을 수 없거나 확인창에서 교전 이름을 찾지 못하면 직접 신청하거나 입장해야 할 수 있습니다. RSR Auto는 교전 기믹을 피하지 않습니다.
+- 모집이 여러 개일 때 교전명과 버튼을 짝지을 수 없거나 확인창에서 교전 이름을 찾지 못하면 직접 신청하거나 입장해야 할 수 있습니다. 긴급 교전 회피는 보모리가 인식하는 장판에 한정됩니다.
 - 돌발 58개와 긴급 교전 24개는 이벤트 ID로 구역을 구분합니다. 목록에 없는 이벤트는 건너뜁니다. NPC 대화와 물자 납품은 지원하지 않습니다.
 - 외부 플러그인 및 자동 플레이 사용은 게임 운영정책에 따라 제재를 받을 수 있습니다.
 
@@ -99,9 +107,14 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.1** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.2** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
 
-In this update, the area and quick settings panels have even margins and rounded borders on both sides. The settings sidebar now starts with the search box.
+### Changes in 0.4.2
+
+- **다음 돌발 미리 이동** is enabled by default. While idle, travel to an enabled preparation in the chosen sector or a predicted follow-up from one of 14 known pairs. The main window distinguishes live preparation from an estimate. No ACT installation is needed. Predictions cannot cover every spawn.
+- When a skirmish starts, ride past the perimeter, then try up to two alternate entry points if needed. Combat approaches account for nearby idle enemies.
+- Under **이동**, select one unlocked mount or use Mount Roulette. If the chosen mount is unavailable, the plugin travels on foot.
+- BossMod Reborn evasion stays enabled during travel, idle time and CEs while automation is running. Stopping attempts to restore the previous preset.
 
 > [!IMPORTANT]
 > Built against Korean Dalamud API 15. Travel, CE registration and entry, and the return trip have not been verified in game. Watch the recruitment window and your character on the first run.
@@ -153,7 +166,7 @@ Enter either zone and open `/bzkr`. **Selecting an unlocked aetheryte starts aut
 
 ### Before you play
 
-Overlapping recruitment windows or unfamiliar prompts may require manual input. Area selection uses the IDs of 58 skirmishes and 24 CEs. Sight, sound and magic detection are estimated. NPC interactions, item turn-ins and CE mechanic avoidance are unsupported. Third-party tools and automation may result in account penalties.
+Overlapping recruitment windows or unfamiliar prompts may require manual input. Area selection uses the IDs of 58 skirmishes and 24 CEs. Sight, sound and magic detection are estimated. NPC interactions and item turn-ins are unsupported. Avoidance depends on the mechanics detected by BossMod Reborn. Third-party tools and automation may result in account penalties.
 
 ### Support
 
@@ -186,6 +199,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.2 검증 범위
+
+- [독립 로직 테스트 138개](verification/test042.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke042.txt)
+- 준비 신호와 연계 예측의 우선순위, 만료와 취소, 보모리 프리셋 유지, 지정 탈것, 진입 지점 변경, 일반 몹 우회를 모의했습니다. 실제 게임의 돌발별 신호 시점과 이동 결과는 검증하지 못했습니다.
 
 ### 0.4.1 검증 범위
 

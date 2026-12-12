@@ -35,6 +35,19 @@ sealed class Services(IDalamudPluginInterface api) : INavigation
         if (m == Mode.Manual && HasOverrides) manual.InvokeAction((byte)m, 0, 1, 1, 0);
         else rotate.InvokeAction((byte)m);
     }
+    // Bozjan Southern Front map 606, X 25.1 Y 15.0, scale 100, offsets -127/-424.
+    public Vector3? Resolve1617()
+    {
+        try
+        {
+            var floor = api.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
+            if (!floor.HasFunction) return null;
+            Vector3 point = new((25.1f - 1) * 2048 / 41 - 1024 + 127, 1024, (15f - 1) * 2048 / 41 - 1024 + 424);
+            var found = floor.InvokeFunc(point, false, 6f);
+            return found is Vector3 hit && Arrival.Horizontal(point, hit) <= 8 ? hit : null;
+        }
+        catch { return null; }
+    }
     public bool Teleport(uint id) => api.GetIpcSubscriber<uint, bool>("Lifestream.AethernetTeleportByPlaceNameId").InvokeFunc(id);
     public bool Ready => api.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc();
     public bool Running => api.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc();
@@ -62,11 +75,13 @@ sealed class Presets(IDalamudPluginInterface api) : IPresets
         try
         {
             if (!zones.HasFunction || zones.InvokeFunc() == 0) return false;
-            if (!safe.HasFunction || !safe.InvokeFunc(pos)) return true;
+            if (!safe.HasFunction) return false;
+            if (!safe.InvokeFunc(pos)) return true;
             var delta = target - pos;
             float distance = delta.Length();
             if (distance < 0.1f) return false;
-            var approach = pos + delta * (Math.Max(0, distance - hitbox - 0.5f) / distance);
+            // A point outside BMR's local arena is also reported unsafe. Check the next few steps only.
+            var approach = pos + delta * (Math.Clamp(distance - hitbox - 0.5f, 0, 6) / distance);
             return !safe.InvokeFunc(approach) || !safe.InvokeFunc(Vector3.Lerp(pos, approach, 0.5f));
         }
         catch { return false; }

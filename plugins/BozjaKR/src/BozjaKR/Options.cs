@@ -7,9 +7,10 @@ public sealed class Options : IPluginConfiguration
     public int Version { get; set; } = 1;
     public float Radius = 16;
     public int Limit = 85, MinTime = 60;
-    public bool Mount = true, Ce = true;
+    public bool Mount = true, Ce = true, Advance = true;
     public HashSet<ushort> Blocked = new();
     public HashSet<ushort> BlockedCes = new();
+    public uint MountId;
     public uint SouthernCamp, ZadnorCamp;
     public bool Manual = true, Dodge = true, Defense = true;
     public int DefenseHp = 55;

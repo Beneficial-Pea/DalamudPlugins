@@ -19,6 +19,12 @@ sealed class Travel(INavigation nav)
     bool active, recovery, detour;
     int failures, retries, interruptions;
     long since = -1, loadingSince = -1, lastCheck, sentAt, progressAt;
+    public Vector3 Ahead(Vector3 position)
+    {
+        if (!active || !nav.Running) return position;
+        var path = nav.Path;
+        return path.Count == 0 ? position : path[0];
+    }
     public bool Loading { get; private set; }
     public int Moves { get; private set; }
     public int Recoveries { get; private set; }
@@ -39,7 +45,7 @@ sealed class Travel(INavigation nav)
         lastCheck = now + 900;
         return ++failures < 3 || Failed();
     }
-    public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now)
+    public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now, bool strict = false)
     {
         if (since < 0) { since = progressAt = now; checkpoint = from; }
         if (now - since > 300000) return Failed();
@@ -77,6 +83,12 @@ sealed class Travel(INavigation nav)
             while (route.Count > 1 && (Vector3.Distance(from, route[0]) < 1.5f ||
                 (Vector3.Distance(origin, route[0]) < 1 && Vector3.Distance(from, route[1]) < Vector3.Distance(origin, route[1]))))
                 route.RemoveAt(0);
+            // In a skirmish a detour around one mob can still cross a second one.
+            if (strict && FirstRisk(from, dest, route, mobs, radius) != null)
+            {
+                if (active) { nav.Stop(); active = false; }
+                return Retry(now);
+            }
             // A delayed reply must never turn the player back towards the old starting point.
             if (detour && active && nav.Running)
             {
@@ -113,6 +125,7 @@ sealed class Travel(INavigation nav)
         var path = same ? nav.Path : [dest];
         risk = FirstRisk(from, dest, path, mobs, radius);
         detour = same && !recovery;
+        if (strict && risk != null && active) { nav.Stop(); active = false; detour = false; }
         if (detour && risk == null) { lastCheck = now + 250; return true; }
         sentAt = now;
         requested = dest;

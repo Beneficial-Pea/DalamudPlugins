@@ -1,4 +1,5 @@
 using BozjaKR.UI;
+using FateState = Dalamud.Game.ClientState.Fates.FateState;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Components;
@@ -98,7 +99,13 @@ public unsafe partial class Plugin
         ImGui.SameLine(); ImGui.TextColored(OcelotTheme.GoldBright, $"RSR · {rotation.Active}");
         ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : state);
         if (ce.Info.Length > 0) ImGui.TextUnformatted(ce.Info);
+        if (settings.Advance && advance.Next.Id != 0)
+        {
+            using var color = ImRaii.PushColor(ImGuiCol.Text, OcelotTheme.GoldBright);
+            ImGui.TextUnformatted($"다음 돌발 · {(advance.Next.Preparing ? "준비 중" : "연계 예상")} · {upcomingName}");
+        }
         if (rotation.InField) CombatStatus();
+        else if (run && settings.Dodge && !settings.Compact) ImGui.TextUnformatted("보모리 · " + dodge.Status);
         if (settings.ShowCounters) ImGui.TextUnformatted($"경로 {travel.Moves}  ·  복구 {travel.Recoveries}  ·  RSR 전환 {rotation.Commands}");
         if (settings.Compact) return;
         ImGui.Separator();
@@ -143,7 +150,8 @@ public unsafe partial class Plugin
             int sector = Sector.Fate(zone, f.FateId);
             if (sector == 0) continue;
             Choice(new(f.FateId, sector, f.Name.TextValue), false);
-            ImGui.ProgressBar(f.Progress / 100f, new Vector2(-1, 0), $"{f.Progress}%   ·   {f.TimeRemaining:0}초");
+            if (f.State == FateState.Preparing) ImGui.TextColored(OcelotTheme.GoldBright, "준비 중");
+            else ImGui.ProgressBar(f.Progress / 100f, new Vector2(-1, 0), $"{f.Progress}%   ·   {Math.Max(0, f.TimeRemaining)}초");
         }
         ImGui.Separator(); ImGui.TextColored(OcelotTheme.GoldBright, "긴급 교전");
         var container = DynamicEventContainer.GetInstance();
@@ -167,18 +175,50 @@ public unsafe partial class Plugin
     void Quick()
     {
         dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
+        dirty |= ImGui.Checkbox("다음 돌발 미리 이동", ref settings.Advance);
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("진행할 돌발이 없을 때 선택 구역의 준비 중인 돌발이나 연계 예상 위치로 이동합니다.");
         dirty |= ImGui.Checkbox("모든 구역의 긴급 교전 자동 신청 및 입장", ref settings.Ce);
     }
     void CombatStatus() => ImGui.TextUnformatted($"보모리 · {(settings.Dodge ? dodge.Status : "꺼짐")}   |   생존기 · {defense.Status}");
+    string mountFilter = "";
+    string MountName(uint id) => data.GetExcelSheet<Lumina.Excel.Sheets.Mount>().GetRowOrDefault(id)?.Singular.ToString() ?? $"#{id}";
+    void MountPicker()
+    {
+        var selectedId = settings.MountId;
+        string preview = selectedId == 0 ? "무작위 호출" : MountName(selectedId);
+        ImGui.SetNextItemWidth(-CardPadding);
+        if (ImGui.BeginCombo("##mount", preview))
+        {
+            try
+            {
+                if (ImGui.IsWindowAppearing()) { mountFilter = ""; ImGui.SetKeyboardFocusHere(); }
+                ImGui.SetNextItemWidth(-1);
+                ImGui.InputTextWithHint("##mountFilter", "보유 탈것 검색", ref mountFilter, 80);
+                if (ImGui.Selectable("무작위 호출##roulette", selectedId == 0)) { settings.MountId = 0; dirty = true; }
+                if (client.IsLoggedIn)
+                {
+                    foreach (var mount in data.GetExcelSheet<Lumina.Excel.Sheets.Mount>()
+                        .Where(m => m.RowId != 0 && unlocks.IsMountUnlocked(m))
+                        .Select(m => (Id: m.RowId, Name: m.Singular.ToString()))
+                        .Where(m => !string.IsNullOrWhiteSpace(m.Name) && m.Name.Contains(mountFilter.Trim(), StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(m => m.Name))
+                        if (ImGui.Selectable($"{mount.Name}##mount{mount.Id}", selectedId == mount.Id)) { settings.MountId = mount.Id; dirty = true; }
+                }
+                else ImGui.TextDisabled("로그인 후 보유 탈것을 선택할 수 있습니다.");
+            }
+            finally { ImGui.EndCombo(); }
+        }
+        if (selectedId != 0) ImGui.TextDisabled("선택한 탈것을 부를 수 없으면 걸어서 이동합니다.");
+    }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "간략히 통계", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "간략히 통계", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.1");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.2");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -194,6 +234,7 @@ public unsafe partial class Plugin
                 using (Card("경로 설정"))
                 {
                     dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
+                    if (settings.Mount) MountPicker();
                     dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
                     ImGui.TextUnformatted("0으로 설정하면 일반 몬스터 우회를 끕니다. 전투 중 장판 회피는 전투 메뉴에서 설정하세요.");
                 }
@@ -204,7 +245,7 @@ public unsafe partial class Plugin
                     bool manual = Switch("rotation", settings.Manual ? 0 : 1, "Manual", "Henched") == 0;
                     if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
                     ImGui.TextUnformatted("현재 돌발의 공격 가능한 적만 선택합니다. 긴급 교전은 Auto로 전환합니다.");
-                    dirty |= ImGui.Checkbox("보모리 회피 및 전투 이동", ref settings.Dodge);
+                    dirty |= ImGui.Checkbox("보모리 상시 회피 및 전투 이동", ref settings.Dodge);
                     dirty |= ImGui.Checkbox("체력이 낮을 때 단일 방어 요청", ref settings.Defense);
                     if (settings.Defense) dirty |= ImGui.SliderInt("남은 HP", ref settings.DefenseHp, 10, 95, "%d%%");
                     ImGui.TextUnformatted("15초에 한 번, RSR에 3초간 단일 방어를 요청합니다. 실제 기술 사용은 직업과 RSR 설정에 따라 달라집니다.");
