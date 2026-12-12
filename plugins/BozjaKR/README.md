@@ -14,11 +14,13 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.2**을 공개합니다.
+**BozjaKR 0.4.3**을 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
 
-이번에는 다음 돌발을 기다리는 동안 미리 이동할 수 있게 했습니다. 돌발 앞에서 내린 뒤 멈추는 문제도 다시 손봤습니다.
+메인 창과 설정창을 더 작게 줄일 수 있도록 바꿨습니다. **오른쪽 아래 금색 모서리를 드래그**해 보세요. ‘간략히’를 켠 상태에서도 크기를 조절할 수 있습니다.
+
+창을 줄여도 금색 테두리와 시작·중지 버튼은 그대로 남습니다. 내용이 길면 테두리 안에서 스크롤해 주세요. 실행 중에는 일반 모드와 간략히 모드에서 마지막으로 맞춘 크기를 각각 기억합니다. 모서리가 움직이지 않으면 달라무드 창 메뉴에서 고정이 켜져 있는지 확인해 주세요.
 
 > [!IMPORTANT]
 > 한국용 Dalamud API 15로 빌드한 **시험판**입니다. 실제 게임에서 이동 경로, 긴급 교전 신청·입장, 데존 후 복귀까지는 아직 확인하지 못했습니다. 처음에는 모집창과 캐릭터의 움직임을 함께 확인해 주세요.
@@ -107,7 +109,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.2** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.3** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.3
+
+Drag the gold grip at the bottom right to resize the main and settings windows. Both regular and compact modes remember their own size during the session. The controls stay at the top, and content scrolls inside the gold frame. Unpin the window in Dalamud if resizing is locked.
 
 ### Changes in 0.4.2
 
@@ -199,6 +205,11 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.3 검증 범위
+
+- [독립 로직 테스트 148개](verification/test043.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke043.txt) · [창 크기 조절 모의 검사](verification/layout043.txt)
+- Dear ImGui 1.88에서 일반·간략히 모드의 배치를 재현해 UI 배율 6가지에서 모서리를 드래그하고 금색 테두리와 좌우 여백을 검사했습니다. 실제 게임 화면에서는 확인하지 못했습니다.
 
 ### 0.4.2 검증 범위
 

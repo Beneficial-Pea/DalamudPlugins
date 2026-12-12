@@ -41,14 +41,14 @@ public unsafe partial class Plugin
     {
         readonly Plugin p;
         readonly bool config;
-        bool compact;
-        Vector2 full = new(540, 680);
-        float height = 165;
+        readonly PanelLayout layout;
         public PanelWindow(Plugin owner, bool settings) : base(settings ? "BozjaKR 설정###bz.config" : "BozjaKR###bz.main")
         {
             p = owner; config = settings;
-            Size = config ? new Vector2(760, 620) : full; SizeCondition = ImGuiCond.FirstUseEver;
-            SizeConstraints = new WindowSizeConstraints { MinimumSize = config ? new(600, 360) : new(510, 320), MaximumSize = new(float.MaxValue) };
+            layout = new(owner.settings.Compact);
+            Size = config ? new Vector2(760, 620) : layout.Size;
+            SizeCondition = ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = config ? PanelLayout.SettingsMinimum : layout.Minimum };
             if (!config) TitleBarButtons.Add(new TitleBarButton
             {
                 Icon = FontAwesomeIcon.Cog,
@@ -61,20 +61,18 @@ public unsafe partial class Plugin
         {
             OcelotTheme.Push();
             if (config) return;
-            bool restore = compact && !p.settings.Compact;
-            compact = p.settings.Compact;
-            Flags = compact ? ImGuiWindowFlags.NoResize : ImGuiWindowFlags.None;
-            SizeConstraints = compact ? null : new WindowSizeConstraints { MinimumSize = new(510, 320), MaximumSize = new(float.MaxValue) };
-            SizeCondition = compact || restore ? ImGuiCond.Always : ImGuiCond.FirstUseEver;
-            Size = compact ? new Vector2(full.X, height) : full;
+            // Apply a remembered size only once per switch. Reapplying every frame
+            // prevents the native bottom-right resize grip from tracking the mouse.
+            SizeCondition = layout.ChangeMode(p.settings.Compact) ? ImGuiCond.Always : ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints { MinimumSize = layout.Minimum };
+            Size = layout.Size;
         }
         public override void PostDraw() => OcelotTheme.Pop();
         public override void Draw()
         {
             if (config) { p.DrawConfig(); return; }
-            if (!compact) full = ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale;
+            layout.Remember(ImGui.GetWindowSize() / ImGuiHelpers.GlobalScale);
             p.DrawMain();
-            if (compact) height = (ImGui.GetCursorPosY() + ImGui.GetStyle().WindowPadding.Y) / ImGuiHelpers.GlobalScale;
         }
     }
     void Start(uint zone, Rules.Pad camp)
@@ -96,7 +94,22 @@ public unsafe partial class Plugin
             { if (run) Stop(); else if (camp != null) Start(zone, camp); }
         }
         ImGui.SameLine(); dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
-        ImGui.SameLine(); ImGui.TextColored(OcelotTheme.GoldBright, $"RSR · {rotation.Active}");
+        string mode = $"RSR · {rotation.Active}";
+        if (ImGui.GetItemRectMax().X + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(mode).X
+            <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X) ImGui.SameLine();
+        ImGui.TextColored(OcelotTheme.GoldBright, mode);
+
+        // Keep the controls and the gold frame outside the scrolling content.
+        float scale = ImGuiHelpers.GlobalScale;
+        using var outline = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Gold with { W = 0.82f })
+            .Push(ImGuiCol.ChildBg, OcelotTheme.NavyDark with { W = 0.38f });
+        using var style = ImRaii.PushStyle(ImGuiStyleVar.ChildRounding, 8f * scale)
+            .Push(ImGuiStyleVar.ChildBorderSize, MathF.Max(1f, scale))
+            .Push(ImGuiStyleVar.WindowPadding, new Vector2(MathF.Round(8f * scale)));
+        using var body = ImRaii.Child(settings.Compact ? "bz.summary" : "bz.details", Vector2.Zero, true);
+        if (!body) return;
+        using var controlBorder = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Border);
+        using var wrap = ImRaii.TextWrapPos(0);
         ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : state);
         if (ce.Info.Length > 0) ImGui.TextUnformatted(ce.Info);
         if (settings.Advance && advance.Next.Id != 0)
@@ -124,7 +137,8 @@ public unsafe partial class Plugin
                         foreach (var c in Rules.Pads(zone).Where(p => p.Area > 0))
                         {
                             bool active = run && zone == map && pad == c;
-                            if (ImGui.RadioButton($"{c.Area}구역   {CampName(c)}" + (active ? "   · 진행 중" : "") + $"##{c.Name}", camp == c) && !active) Start(zone, c);
+                            string label = $"{c.Area}구역   {CampName(c)}" + (active ? "   · 진행 중" : "");
+                            if (ImGui.RadioButton(ControlLabel(label, $"camp{c.Name}"), camp == c) && !active) Start(zone, c);
                         }
                         ImGui.TextDisabled("거점을 선택하면 바로 이동합니다.");
                     }
@@ -164,6 +178,16 @@ public unsafe partial class Plugin
             ImGui.TextUnformatted($"{ev.State} · {ev.SecondsLeft}초");
         }
     }
+    static string ControlLabel(string label, string id)
+    {
+        float width = ImGui.GetContentRegionAvail().X - CardPadding - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemInnerSpacing.X;
+        return PanelLayout.Wrap(label, width, static value => ImGui.CalcTextSize(value).X) + "###" + id;
+    }
+    static void SliderWidth(string label)
+    {
+        float width = ImGui.GetContentRegionAvail().X - CardPadding - ImGui.CalcTextSize(label).X - ImGui.GetStyle().ItemInnerSpacing.X;
+        ImGui.SetNextItemWidth(Math.Max(1, Math.Min(ImGui.CalcItemWidth(), width)));
+    }
     static void ContinueRow(string label)
     {
         var style = ImGui.GetStyle();
@@ -174,10 +198,10 @@ public unsafe partial class Plugin
     }
     void Quick()
     {
-        dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
-        dirty |= ImGui.Checkbox("다음 돌발 미리 이동", ref settings.Advance);
+        dirty |= ImGui.Checkbox(ControlLabel("장거리 자동 탑승", "Mount"), ref settings.Mount);
+        dirty |= ImGui.Checkbox(ControlLabel("다음 돌발 미리 이동", "Advance"), ref settings.Advance);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("진행할 돌발이 없을 때 선택 구역의 준비 중인 돌발이나 연계 예상 위치로 이동합니다.");
-        dirty |= ImGui.Checkbox("모든 구역의 긴급 교전 자동 신청 및 입장", ref settings.Ce);
+        dirty |= ImGui.Checkbox(ControlLabel("모든 구역의 긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
     }
     void CombatStatus() => ImGui.TextUnformatted($"보모리 · {(settings.Dodge ? dodge.Status : "꺼짐")}   |   생존기 · {defense.Status}");
     string mountFilter = "";
@@ -218,7 +242,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.2");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.3");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -226,15 +250,18 @@ public unsafe partial class Plugin
                 using (Card("빠른 설정")) Quick();
                 using (Card("새 돌발 참여 조건"))
                 {
+                    SliderWidth("최대 진행률");
                     dirty |= ImGui.SliderInt("최대 진행률", ref settings.Limit, 0, 100, "%d%%");
+                    SliderWidth("최소 남은 시간");
                     dirty |= ImGui.SliderInt("최소 남은 시간", ref settings.MinTime, 0, 600, "%d초");
                 }
                 break;
             case "movement":
                 using (Card("경로 설정"))
                 {
-                    dirty |= ImGui.Checkbox("장거리 자동 탑승", ref settings.Mount);
+                    dirty |= ImGui.Checkbox(ControlLabel("장거리 자동 탑승", "Mount"), ref settings.Mount);
                     if (settings.Mount) MountPicker();
+                    SliderWidth("우회 반경");
                     dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
                     ImGui.TextUnformatted("0으로 설정하면 일반 몬스터 우회를 끕니다. 전투 중 장판 회피는 전투 메뉴에서 설정하세요.");
                 }
@@ -245,9 +272,13 @@ public unsafe partial class Plugin
                     bool manual = Switch("rotation", settings.Manual ? 0 : 1, "Manual", "Henched") == 0;
                     if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
                     ImGui.TextUnformatted("현재 돌발의 공격 가능한 적만 선택합니다. 긴급 교전은 Auto로 전환합니다.");
-                    dirty |= ImGui.Checkbox("보모리 상시 회피 및 전투 이동", ref settings.Dodge);
-                    dirty |= ImGui.Checkbox("체력이 낮을 때 단일 방어 요청", ref settings.Defense);
-                    if (settings.Defense) dirty |= ImGui.SliderInt("남은 HP", ref settings.DefenseHp, 10, 95, "%d%%");
+                    dirty |= ImGui.Checkbox(ControlLabel("보모리 상시 회피 및 전투 이동", "Dodge"), ref settings.Dodge);
+                    dirty |= ImGui.Checkbox(ControlLabel("체력이 낮을 때 단일 방어 요청", "Defense"), ref settings.Defense);
+                    if (settings.Defense)
+                    {
+                        SliderWidth("남은 HP");
+                        dirty |= ImGui.SliderInt("남은 HP", ref settings.DefenseHp, 10, 95, "%d%%");
+                    }
                     ImGui.TextUnformatted("15초에 한 번, RSR에 3초간 단일 방어를 요청합니다. 실제 기술 사용은 직업과 RSR 설정에 따라 달라집니다.");
                 }
                 using (Card("현재 상태")) { CombatStatus(); ImGui.TextUnformatted($"RSR 요청 · {rotation.Active}"); }
@@ -256,7 +287,7 @@ public unsafe partial class Plugin
                 using (Card("메인 창"))
                 {
                     dirty |= ImGui.Checkbox("간략히", ref settings.Compact);
-                    dirty |= ImGui.Checkbox("경로 및 모드 전환 횟수 표시", ref settings.ShowCounters);
+                    dirty |= ImGui.Checkbox(ControlLabel("경로 및 모드 전환 횟수 표시", "ShowCounters"), ref settings.ShowCounters);
                 }
                 break;
             case "deps":
@@ -283,7 +314,7 @@ public unsafe partial class Plugin
     {
         var blocked = isCe ? settings.BlockedCes : settings.Blocked;
         bool enabled = !blocked.Contains(row.Id);
-        if (ImGui.Checkbox($"{row.Area}구역   {row.Name}  (#{row.Id})###act{row.Id}", ref enabled))
+        if (ImGui.Checkbox(ControlLabel($"{row.Area}구역   {row.Name}  (#{row.Id})", $"act{row.Id}"), ref enabled))
             dirty |= Activities.Toggle(blocked, row.Id, enabled);
     }
     void DrawChoices(bool isCe)
@@ -293,7 +324,7 @@ public unsafe partial class Plugin
         {
             if (isCe)
             {
-                dirty |= ImGui.Checkbox("긴급 교전 자동 신청 및 입장", ref settings.Ce);
+                dirty |= ImGui.Checkbox(ControlLabel("긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
                 ImGui.TextUnformatted("모집 즉시 신청하고 시작 10초 전부터 입장을 시도합니다.");
             }
             editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;
@@ -303,8 +334,9 @@ public unsafe partial class Plugin
                 catalog[(editZone, isCe)] = list = Activities.Ids(editZone, isCe).Select(id => new Activity(id, isCe ? Sector.Ce(editZone, id) : Sector.Fate(editZone, id), ActivityName(id, isCe))).ToArray();
             var rows = list.Where(i => i.Matches(area, filter.Trim())).ToArray();
             if (ImGui.Button("목록 전체 선택")) dirty |= Activities.SetAll(blocked, rows, true);
-            ImGui.SameLine(); if (ImGui.Button("목록 선택 해제")) dirty |= Activities.SetAll(blocked, rows, false);
-            ImGui.SameLine(); ImGui.TextUnformatted($"{rows.Count(i => !blocked.Contains(i.Id))} / {rows.Length}");
+            ContinueRow("목록 선택 해제"); if (ImGui.Button("목록 선택 해제")) dirty |= Activities.SetAll(blocked, rows, false);
+            string count = $"{rows.Count(i => !blocked.Contains(i.Id))} / {rows.Length}";
+            ContinueRow(count); ImGui.TextUnformatted(count);
             ImGui.Separator();
             foreach (var row in rows) Choice(row, isCe);
             if (rows.Length == 0) ImGui.TextDisabled("검색 결과 없음");

@@ -1,0 +1,1 @@
+PASS Dear ImGui 1.88 simulation / 24 corner drags, 2 modes, 6 scales, 312 four-sided gold border checks, 312 card margin checks.

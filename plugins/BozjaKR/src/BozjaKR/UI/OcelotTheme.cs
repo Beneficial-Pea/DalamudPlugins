@@ -70,8 +70,8 @@ public static class OcelotTheme
         (ImGuiCol.SeparatorHovered, Gold),
         (ImGuiCol.SeparatorActive, GoldBright),
 
-        (ImGuiCol.ResizeGrip, WithAlpha(GoldDark, 0.30f)),
-        (ImGuiCol.ResizeGripHovered, WithAlpha(Gold, 0.65f)),
+        (ImGuiCol.ResizeGrip, WithAlpha(Gold, 0.66f)),
+        (ImGuiCol.ResizeGripHovered, WithAlpha(GoldBright, 0.90f)),
         (ImGuiCol.ResizeGripActive, GoldBright),
 
         (ImGuiCol.PlotLines, Gold),

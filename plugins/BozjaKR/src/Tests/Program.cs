@@ -389,6 +389,25 @@ unsafeNav.Pending.SetResult([new(12, 0, 10), new(20, 0, 10), targetPos]);
 safeTravel.Go(zero, targetPos, [idleMob], 6, 1200, true);
 Check(unsafeNav.Moves == 1, "safe detour accepted after rejected path");
 
+var mainLayout = new BozjaKR.UI.PanelLayout(false);
+Check(mainLayout.Minimum == new Vector2(248,152) && mainLayout.Size == new Vector2(540,680), "main window can shrink below old minimum");
+mainLayout.Remember(new(286,196));
+Check(!mainLayout.ChangeMode(false) && mainLayout.Size == new Vector2(286,196), "manual drag survives next frame");
+Check(mainLayout.ChangeMode(true) && mainLayout.Minimum == new Vector2(248,120), "compact mode is independently resizable");
+mainLayout.Remember(new(258,126));
+Check(mainLayout.ChangeMode(false) && mainLayout.Size == new Vector2(286,196), "restore previous full size after compact");
+Check(mainLayout.ChangeMode(true) && mainLayout.Size == new Vector2(258,126), "restore manually resized compact size");
+Check(!mainLayout.ChangeMode(true), "same mode never forces a size on the next frame");
+Check(BozjaKR.UI.PanelLayout.SettingsMinimum == new Vector2(480,260), "lower settings minimum");
+const string longCaption="모든 구역의 긴급 교전 자동 신청 및 입장";
+string Fit(string label, float width) => BozjaKR.UI.PanelLayout.Wrap(label,width,s=>s.Length*13);
+Check(Fit(longCaption,500)==longCaption, "wide controls preserve layout");
+var brokenCaption=Fit(longCaption,140);
+Check(brokenCaption.Contains('\n')&&brokenCaption.Replace('\n',' ')==longCaption&&brokenCaption.Split('\n').All(l=>l.Length<=10), "checkbox fits the narrowest main panel");
+var titleName="장문돌발이름테스트용제목";
+var splitTitle=Fit(titleName,65);
+Check(splitTitle.Replace("\n","")==titleName&&splitTitle.Split('\n').All(l=>l.Length<=5),"wrap an unbroken event label without losing characters");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

@@ -18,7 +18,7 @@ public static class OcelotWidgets
 
     private static float Scale => ImGuiHelpers.GlobalScale;
 
-    internal static float CardPadding => MathF.Round(12f * Scale);
+    internal static float CardPadding => MathF.Round((ImGui.GetWindowWidth() < 350f * Scale ? 8f : 12f) * Scale);
 
     public sealed record MenuPage(string Heading, string Id, string Label, FontAwesomeIcon Icon);
 
@@ -49,7 +49,8 @@ public static class OcelotWidgets
 
         float rowHeight = 30f * Scale;
         float labelWidth = pages.Select(p => ImGui.CalcTextSize(p.Label).X).DefaultIfEmpty(0f).Max();
-        float width = iconsOnly ? 60f * Scale : MathF.Max(200f * Scale, labelWidth + rowHeight + 44f * Scale);
+        float menuWidth = Math.Clamp(ImGui.GetContentRegionAvail().X - 370f * Scale, 128f * Scale, 200f * Scale);
+        float width = iconsOnly ? 60f * Scale : MathF.Max(menuWidth, labelWidth + rowHeight + 32f * Scale);
         DrawMenuPanel(width);
 
         using var menu = ImRaii.Child($"{id}Menu", new Vector2(width, 0), false);
@@ -153,10 +154,9 @@ public static class OcelotWidgets
         int result = selected;
         for (int i = 0; i < labels.Length; i++)
         {
-            if (i > 0)
-            {
+            if (i > 0 && ImGui.GetItemRectMax().X + Scale + ImGui.CalcTextSize(labels[i]).X + 2 * ImGui.GetStyle().FramePadding.X
+                <= ImGui.GetCursorScreenPos().X + ImGui.GetContentRegionAvail().X - CardPadding)
                 ImGui.SameLine();
-            }
 
             using var colors = ImRaii.PushColor(ImGuiCol.Button, i == selected ? OcelotTheme.Gold with { W = 0.2f } : OcelotTheme.NavyDark)
                 .Push(ImGuiCol.Text, i == selected ? OcelotTheme.GoldBright : OcelotTheme.Slate);

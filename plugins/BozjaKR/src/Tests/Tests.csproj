@@ -6,6 +6,6 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../BozjaKR/Rules.cs;../BozjaKR/Travel.cs;../BozjaKR/Planning.cs;../BozjaKR/Activities.cs;../BozjaKR/Combat.cs;../BozjaKR/AdvancePlan.cs" />
+    <Compile Include="../BozjaKR/Rules.cs;../BozjaKR/Travel.cs;../BozjaKR/Planning.cs;../BozjaKR/Activities.cs;../BozjaKR/Combat.cs;../BozjaKR/AdvancePlan.cs;../BozjaKR/UI/PanelLayout.cs" />
   </ItemGroup>
 </Project>
