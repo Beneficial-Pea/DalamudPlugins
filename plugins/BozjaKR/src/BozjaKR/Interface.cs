@@ -23,6 +23,7 @@ public unsafe partial class Plugin
         new("자동화","combat","전투",FontAwesomeIcon.ShieldAlt),
         new("활동 선택","fate","일반 교전",FontAwesomeIcon.Flag),
         new("활동 선택","ce","긴급 교전",FontAwesomeIcon.Bolt),
+        new("활동 선택","farm","소환 몹 사냥",FontAwesomeIcon.Crosshairs),
         new("일반","ui","화면",FontAwesomeIcon.Desktop),
         new("일반","deps","플러그인 연동",FontAwesomeIcon.Plug)];
     static readonly MenuTexts labels = new("설정 검색", "검색 결과 없음", "메뉴 접기", "메뉴 펼치기");
@@ -110,7 +111,7 @@ public unsafe partial class Plugin
         if (!body) return;
         using var controlBorder = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Border);
         using var wrap = ImRaii.TextWrapPos(0);
-        ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : state);
+        ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : travel.PlanningDetour ? "일반 몹 우회 경로 탐색 중" : state);
         if (ce.Info.Length > 0) ImGui.TextUnformatted(ce.Info);
         if (settings.Advance && advance.Next.Id != 0)
         {
@@ -148,6 +149,7 @@ public unsafe partial class Plugin
                     Quick();
                     if (ImGui.Button("일반 교전 선택")) OpenPage("fate");
                     ContinueRow("긴급 교전 선택"); if (ImGui.Button("긴급 교전 선택")) OpenPage("ce");
+                    ContinueRow("소환 몹 사냥"); if (ImGui.Button("소환 몹 사냥")) OpenPage("farm");
                     ContinueRow("전투 설정"); if (ImGui.Button("전투 설정")) OpenPage("combat");
                     if (selected != 0 && ImGui.Button("현재 돌발 제외")) dirty |= settings.Blocked.Add(selected);
                 }
@@ -236,13 +238,13 @@ public unsafe partial class Plugin
     }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "간략히 통계", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.3");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.4");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -283,6 +285,7 @@ public unsafe partial class Plugin
                 }
                 using (Card("현재 상태")) { CombatStatus(); ImGui.TextUnformatted($"RSR 요청 · {rotation.Active}"); }
                 break;
+            case "farm": DrawFarm(); break;
             case "ui":
                 using (Card("메인 창"))
                 {
@@ -302,6 +305,55 @@ public unsafe partial class Plugin
                 }
                 break;
             default: DrawChoices(pageId == "ce"); break;
+        }
+    }
+    void DrawFarm()
+    {
+        using (Card("소환할 교전 선택", true))
+        {
+            dirty |= ImGui.Checkbox(ControlLabel("돌발 대기 중 소환 몹 사냥", "farmEnabled"), ref settings.Farm);
+            dirty |= ImGui.Checkbox(ControlLabel("일반 교전은 선택한 연계만 참여", "focusChain"), ref settings.FocusChain);
+            ImGui.TextWrapped("활동 구역마다 하나씩 선택하세요. 긴급 교전 신청과 교전 제외 설정은 그대로 적용됩니다.");
+            editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;
+            area = Switch("area", area, "전체", "1구역", "2구역", "3구역");
+            ImGui.SetNextItemWidth(-CardPadding);
+            ImGui.InputTextWithHint("##farmSearch", "몹 또는 교전 이름 검색", ref filter, 100);
+            foreach (var row in SummonChain.All)
+            {
+                if (row.Zone != editZone || (area != 0 && area != row.Area)) continue;
+                var title = $"{row.Area}구역   {EnemyName(row)}";
+                var steps = row.Fates.Select(id => "돌발 · " + ActivityName(id, false))
+                    .Append("긴급 · " + ActivityName(row.Ce, true));
+                if (row.FollowCe != 0) steps = steps.Append("긴급 · " + ActivityName(row.FollowCe, true));
+                string path = string.Join(" → ", steps);
+                if (!(title + " " + path).Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+                ImGui.Separator();
+                bool chosen = settings.FarmChains.Contains(row.Ce);
+                if (ImGui.Checkbox(ControlLabel(title, $"farm{row.Ce}"), ref chosen))
+                {
+                    row.Select(settings.FarmChains, chosen);
+                    dirty = true;
+                }
+                ImGui.TextWrapped(path);
+                if (!chosen) continue;
+                if (row.Fates.Any(settings.Blocked.Contains) || !settings.Ce || settings.BlockedCes.Contains(row.Ce)
+                    || (row.FollowCe != 0 && settings.BlockedCes.Contains(row.FollowCe)))
+                    ImGui.TextWrapped("이 연계에 자동 참가가 꺼진 교전이 있습니다.");
+                if (settings.FarmSpots.TryGetValue(row.Ce, out var spot))
+                {
+                    float x = 21.5f + (spot.X - (row.Zone == 920 ? 127 : 0)) * 41 / 2048;
+                    float y = 21.5f + (spot.Z - (row.Zone == 920 ? 424 : 0)) * 41 / 2048;
+                    ImGui.TextWrapped($"저장한 사냥 지점 · X {x:F1}  Y {y:F1} · 반경 65m");
+                    if (ImGui.Button($"지점 해제##clear{row.Ce}")) { settings.FarmSpots.Remove(row.Ce); dirty = true; }
+                }
+                else ImGui.TextWrapped("지점이 없으면 이번 실행 중 처음 본 대상 몹을 기준으로 사냥합니다.");
+                if (client.TerritoryType == row.Zone && objects.LocalPlayer is { } me &&
+                    ImGui.Button($"현재 위치를 사냥 지점으로 저장##save{row.Ce}"))
+                {
+                    settings.FarmSpots[row.Ce] = FarmSpot.At(me.Position);
+                    dirty = true;
+                }
+            }
         }
     }
     string ActivityName(ushort id, bool isCe)

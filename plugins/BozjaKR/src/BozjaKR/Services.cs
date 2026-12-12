@@ -52,6 +52,11 @@ sealed class Services(IDalamudPluginInterface api) : INavigation
     public bool Ready => api.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady").InvokeFunc();
     public bool Running => api.GetIpcSubscriber<bool>("vnavmesh.Path.IsRunning").InvokeFunc();
     public List<Vector3> Path => api.GetIpcSubscriber<List<Vector3>>("vnavmesh.Path.ListWaypoints").InvokeFunc();
+    public Vector3? Snap(Vector3 p)
+    {
+        var query = api.GetIpcSubscriber<Vector3, float, float, Vector3?>("vnavmesh.Query.Mesh.NearestPointReachable");
+        return query.HasFunction ? query.InvokeFunc(p, 2f, 8f) : p;
+    }
     public void Stop() => api.GetIpcSubscriber<object>("vnavmesh.Path.Stop").InvokeAction();
     public void Move(List<Vector3> route) => api.GetIpcSubscriber<List<Vector3>, bool, object>("vnavmesh.Path.MoveTo").InvokeAction(route, false);
     public Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius) => avoid is Vector3 center

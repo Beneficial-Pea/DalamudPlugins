@@ -58,17 +58,17 @@ At(300);
 Check(nav.Running && nav.Path.Count == 2, "one continuous route");
 for (int i = 4; i < 101; i++) { start = new(i * 0.04f, 0, i * 0.025f); At(i * 100); }
 Check(nav.Moves == 1 && nav.Stops == 0 && nav.Queries == 1, "no restart during stable travel");
-At(10200, new Vector3(14, 0, 10));
-At(10400, new Vector3(14, 0, 10));
+At(10200, new Vector3(35, 0, 14));
+At(10400, new Vector3(35, 0, 14));
 Check(nav.Running && nav.Queries == 2 && nav.Stops == 0, "keep moving while recalculating");
 nav.Pending.SetResult([start, new(23, 0, 16), end]);
-At(10600, new Vector3(14, 0, 10));
+At(10600);
 Check(nav.Moves == 1, "do not send identical route");
-start = new(6, 0, 4); At(14500, new Vector3(14, 0, 10));
-nav.Pending.SetResult([start, new(22, 0, -11), end]);
-At(14600, new Vector3(14, 0, 10));
+start = new(6, 0, 4); At(14500, new Vector3(35, 0, 14));
+nav.Pending.SetResult([start, new(35, 0, -1), end]);
+At(14600, new Vector3(35, 0, 14));
 Check(nav.Moves == 2 && nav.Stops == 0, "replace route without stopping");
-At(18000, new Vector3(19, 0, -9));
+At(18000, new Vector3(40, 0, -9));
 mover.Stop();
 nav.Pending.SetResult([start, end]);
 At(18200);
@@ -384,9 +384,11 @@ safeTravel.Go(zero, targetPos, [idleMob], 6, 0, true);
 unsafeNav.Pending.SetResult([targetPos]);
 safeTravel.Go(zero, targetPos, [idleMob], 6, 100, true);
 Check(unsafeNav.Moves == 0, "reject returned combat path that still enters aggro");
-safeTravel.Go(zero, targetPos, [idleMob], 6, 1100, true);
-unsafeNav.Pending.SetResult([new(12, 0, 10), new(20, 0, 10), targetPos]);
-safeTravel.Go(zero, targetPos, [idleMob], 6, 1200, true);
+for (int i = 2; i < 15 && unsafeNav.Moves == 0; i++)
+{
+    unsafeNav.Pending.TrySetResult([unsafeNav.Goal]);
+    safeTravel.Go(zero, targetPos, [idleMob], 6, i * 100, true);
+}
 Check(unsafeNav.Moves == 1, "safe detour accepted after rejected path");
 
 var mainLayout = new BozjaKR.UI.PanelLayout(false);
@@ -408,6 +410,118 @@ var titleName="장문돌발이름테스트용제목";
 var splitTitle=Fit(titleName,65);
 Check(splitTitle.Replace("\n","")==titleName&&splitTitle.Split('\n').All(l=>l.Length<=5),"wrap an unbroken event label without losing characters");
 
+// Simulate a mesh that can walk straight between bends but cannot avoid a pack by itself.
+static FakeNav Walk(List<Threat> group, float radius, Func<Vector3, Vector3, bool>? blocked = null, Vector3? via = null)
+{
+    var n = new FakeNav { Ready = true };
+    var t = new Travel(n);
+    for (int i = 0; i < 80 && !n.Running; i++)
+    {
+        if (!t.Go(Vector3.Zero, new(100, 0, 0), group, radius, i * 100)) break;
+        if (n.Queries == 0 || n.Pending.Task.IsCompleted) continue;
+        n.Pending.SetResult(blocked?.Invoke(n.From, n.Goal) == true ? [] :
+            via.HasValue && n.Avoid.HasValue ? [n.From, via.Value, n.Goal] : [n.From, n.Goal]);
+    }
+    return n;
+}
+static float Total(List<Vector3> route)
+{
+    var p = Vector3.Zero;
+    float length = 0;
+    foreach (var q in route) { length += Vector3.Distance(p, q); p = q; }
+    return length;
+}
+List<Threat> single = [new(new(50, 0, 0))];
+var tight = Walk(single, 16);
+double ideal = 2 * Math.Sqrt(50 * 50 - 16 * 16) + 32 * Math.Asin(16.0 / 50);
+Console.WriteLine($"Flat 100m route, centered 16m sound radius, exact {ideal:F2}m, planned {Total(tight.Path):F2}m");
+Check(tight.Moves == 1 && tight.Stops == 0 && tight.Path[^1] == end && Total(tight.Path) >= ideal && Total(tight.Path) < ideal + 1, "near-tangent path within one metre of optimum");
+Check(Travel.FirstRisk(zero,end,tight.Path,single,16) == null, "all legs clear configured detection radius");
+var tooLong = Walk(single,16,via:new(50,0,43));
+Check(tooLong.Moves == 1 && Total(tooLong.Path) <= ideal + 1, "replace over-wide mesh detour");
+List<Threat> pack = [new(new(32,0,0)),new(new(48,0,7)),new(new(65,0,0))];
+var multi = Walk(pack,12,via:new(32,0,17));
+Check(multi.Moves == 1 && Travel.FirstRisk(zero,end,multi.Path,pack,12) == null && multi.Path.Min(p=>p.Z)<-11, "reject first mesh path crossing second mob, skirt cluster once");
+var narrow = Walk([new(new(50,0,16.5f)),new(new(50,0,-16.5f))],16);
+Check(narrow.Queries == 1 && narrow.Path.SequenceEqual([end]), "one metre open lane stays straight");
+var rear = Walk([new(new(50,0,0),Sense.Sight,0)],16);
+Check(rear.Moves == 1 && rear.Path.Min(p=>p.Z) is < -2 and > -4 && Total(rear.Path)<101,"slip behind sight mob");
+var sideSign = Math.Sign(tight.Path[0].Z);
+var alternateSide = Walk(single,16,(a,b)=>b.Z*sideSign>0);
+Check(alternateSide.Moves == 1 && alternateSide.Path[0].Z*sideSign<0 && Total(alternateSide.Path)<ideal+1,"blocked terrain switches side");
+var full = Walk(single,16,(a,b)=>true);
+Check(full.Moves == 0 && full.Queries<=9,"no unsafe fallback on total obstruction");
+Check(Walk(single,0).Path.SequenceEqual([end]), "disabled avoidance leaves mesh alone");
+Check(Walk([new(new(50,0,0),Sense.Magic)],16).Path.SequenceEqual([end]), "no ordinary movement detour for magic");
+Check(Travel.FirstRisk(zero,end,[new(-15,0,0),end],[new(new(3,0,0))],10)!=null,"outward escape cannot authorize later re-entry");
+var approachGoal = new EntryPlan();
+var displaced = approachGoal.SafeGoal(zero,end,32,[new(end)],16);
+Check(Arrival.Horizontal(end,displaced) is > 16 and < 32 && approachGoal.AtAlternate(displaced),"enter arena on safe side of occupied centre");
+var movingNav = new FakeNav { Ready = true };
+var guardTrip = new Travel(movingNav);
+guardTrip.Go(zero,end,[],16,0);
+movingNav.Pending.SetResult([end]);
+guardTrip.Go(zero,end,[],16,100);
+guardTrip.Go(new(10,0,0),end,single,16,600);
+Check(movingNav.Running,"safe prefix remains active");
+guardTrip.Go(new(31,0,0),end,single,16,900);
+Check(!movingNav.Running && movingNav.Stops == 1,"stop before entering range during delayed query");
+guardTrip.Stop();
+movingNav.Pending.SetResult([end]);
+guardTrip.Go(zero,new(0,0,66),[],16,1000);
+Check(movingNav.Moves == 1,"discard delayed detour after cancellation");
+
+var groups = SummonChain.All;
+Check(groups.Count(c => c.Zone == 920) == 10 && groups.Count(c => c.Zone == 975) == 12, "10 southern front and 12 Zadnor chains");
+Check(groups.SelectMany(c => new[] { c.Ce, c.FollowCe }).Where(id => id > 0).Order().SequenceEqual(
+    Activities.Ids(920, true).Concat(Activities.Ids(975, true))), "all 24 ordinary CEs exactly once, no duels or raids");
+Check(groups.All(c => c.Area > 0 && c.Fates.All(f => Sector.Fate(c.Zone,f) == c.Area) &&
+    (c.FollowCe == 0 || Sector.Ce(c.Zone,c.FollowCe) == c.Area)), "all linked skirmish and CE sectors consistent");
+var scorpion = groups.Single(c => c.Enemy == 9564);
+var rearGuard = groups.Single(c => c.Enemy == 10160);
+Check(scorpion.Fates.SequenceEqual(new ushort[] {1625,1626}) && scorpion.LinkedCe(13), "Scorpion > For Absent Friends > Of Steel and Flame > Metal Fox Chaos");
+Check(rearGuard.Fates.SequenceEqual(new ushort[] {1739,1740}) && rearGuard.LinkedCe(18), "Rearguard > Hypertuned Havoc > Attack of the Supersoldiers > Feeling the Burn");
+Check(groups.Single(c => c.Enemy == 9547).LinkedCe(10) && groups.Single(c => c.Enemy == 9430).LinkedCe(15),"second CE in linked pair pauses farming");
+Check(!rearGuard.Eligible(9564,0,false,false) && !rearGuard.Eligible(10160,1739,false,true), "reject wrong species and matching enemy inside FATE");
+Check(!rearGuard.Eligible(10160,0,true,false) && rearGuard.Eligible(10160,0,true,true) && rearGuard.Eligible(10160,0,false,false),"skip other players' battles and keep own");
+HashSet<ushort> farmChoices = [];
+scorpion.Select(farmChoices,true);
+rearGuard.Select(farmChoices,true);
+Check(SummonChain.Pick(920,3,farmChoices)==scorpion && SummonChain.Pick(975,3,farmChoices)==rearGuard &&
+    SummonChain.Pick(975,1,farmChoices)==null, "independent farm selection by zone and area");
+groups.Single(c=>c.Enemy==10155).Select(farmChoices,true);
+Check(farmChoices.SetEquals([13,28]), "replace only one sector's summon");
+var pause = new FarmWindow();
+Check(pause.Available(scorpion,false,false,0) && !pause.Available(scorpion,true,false,10) &&
+    !pause.Available(scorpion,false,false,50000), "pause through skirmish and follow-up gap");
+Check(!pause.Available(scorpion,false,true,60000) && !pause.Available(scorpion,false,false,149999)
+    && pause.Available(scorpion,false,false,150000), "CE restarts grace window, resume without permanent block");
+Check(!pause.Available(scorpion,true,false,150010) && pause.Available(rearGuard,false,false,150020),"changing chain clears stale hold");
+Check(FarmSpot.At(zero).Contains(new(65,12,0)) && !FarmSpot.At(zero).Contains(new(66,0,0)), "farm stays within saved 65m radius");
+
+List<Threat> turns = [new(new(30,0,8)),new(new(53,0,-8)),new(new(75,0,8))];
+var zig = Walk(turns,10);
+Check(zig.Moves==1 && zig.Stops==0 && zig.Path.Any(v=>v.Z < -1) && zig.Path.Any(v=>v.Z > 1)
+    && Total(zig.Path)<104 && Travel.FirstRisk(zero,end,zig.Path,turns,10)==null, "short alternating gaps in one continuous move");
+int completeDetours = 0;
+var layoutRandom = new Random(224);
+for(int i=0;i<120;i++)
+{
+    var obstacles = Enumerable.Range(0,4).Select(k => new Threat(new(22 + k*18,0,layoutRandom.Next(-14,15)))).ToList();
+    var simulated = Walk(obstacles,10);
+    if (simulated.Moves==0) continue;
+    var lastPos = Vector3.Zero;
+    foreach(var turn in simulated.Path)
+    {
+        if(obstacles.Any(m => Rules.Clearance(lastPos,turn,m.Position)<9.999f)) throw new Exception("unsafe pack crossing");
+        lastPos=turn;
+    }
+    if(lastPos!=end || simulated.Moves !=1) throw new Exception("partial path or repeated move");
+    completeDetours++;
+}
+Console.WriteLine($"Flat seeded packs passed {completeDetours}/120");
+Check(completeDetours==120,"120 four-mob layouts, one safe move each");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();
@@ -425,10 +539,11 @@ class FakeNav : INavigation
     public bool Running { get; private set; }
     public List<Vector3> Path { get; private set; } = [];
     public int Queries, Moves, Stops;
+    public Vector3 From, Goal;
     public Vector3? Avoid;
     public TaskCompletionSource<List<Vector3>> Pending = new();
     public void Move(List<Vector3> route) { Running = true; Path = route; Moves++; }
     public void Stop() { Running = false; Stops++; }
     public Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius)
-    { Queries++; Avoid = avoid; Pending = new(); return Pending.Task; }
+    { Queries++; From = from; Goal = dest; Avoid = avoid; Pending = new(); return Pending.Task; }
 }

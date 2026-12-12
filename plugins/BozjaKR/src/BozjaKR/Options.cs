@@ -10,6 +10,9 @@ public sealed class Options : IPluginConfiguration
     public bool Mount = true, Ce = true, Advance = true;
     public HashSet<ushort> Blocked = new();
     public HashSet<ushort> BlockedCes = new();
+    public bool Farm, FocusChain;
+    public HashSet<ushort> FarmChains = new();
+    public Dictionary<ushort, FarmSpot> FarmSpots = new();
     public uint MountId;
     public uint SouthernCamp, ZadnorCamp;
     public bool Manual = true, Dodge = true, Defense = true;

@@ -14,9 +14,23 @@
 
 [설치](#설치) · [사용 방법](#사용-방법) · [명령어](#명령어) · [문의](#문의)
 
-**BozjaKR 0.4.3**을 공개합니다.
+**BozjaKR 0.4.4**을 공개합니다.
 
 보즈야 남부전선이나 자트노르 고원에서 원하는 구역을 선택하면 그 안에서 가까운 돌발을 찾아 이동합니다. 다른 구역의 긴급 교전에 참가한 뒤에는 처음 선택한 거점으로 돌아갑니다.
+
+이번에는 돌발로 가는 길에 몹이 여럿 있을 때 이동 경로를 손봤습니다. 몹 사이로 지나갈 수 있으면 그 틈을 이용하고, 시각으로 감지하는 몹은 등 뒤로 가깝게 지나갑니다. 지형에 막히면 반대쪽도 확인합니다. 안전한 길이 이어지면 한 번에 이동하도록 했습니다.
+
+### 원하는 교전을 띄우려면
+
+**설정 → 소환 몹 사냥**에서 **돌발 대기 중 소환 몹 사냥**을 켜 주세요. 기본은 꺼짐입니다.
+
+1. 남부전선과 자트노르 중 한 곳을 선택하고 몹이나 교전 이름으로 검색하세요. 구역별로 한 줄씩 고를 수 있습니다. 몹 이름 아래에 그 몹을 잡으면 이어질 수 있는 돌발과 긴급 교전이 순서대로 표시됩니다.
+2. 사냥터에 있다면 **현재 위치를 사냥 지점으로 저장**을 눌러 두세요. 저장한 곳에서 반경 65m 안에 있는 지정 몹만 대상으로 삼습니다. 지점이 없으면 이번 실행 중 처음 본 대상 몹의 위치를 기억합니다. 한 번도 발견하지 못했다면 사냥터까지 직접 이동하거나 지점을 저장해 주세요.
+3. 메인 창에서 해당 구역을 선택하세요. 평소에는 돌발과 미리 이동이 우선입니다. 다른 돌발을 건너뛰려면 **일반 교전은 선택한 연계만 참여**를 켜세요. 긴급 교전은 기존 신청 설정을 따릅니다. 교전 목록에서 제외한 항목은 자동으로 다시 켜지지 않습니다.
+
+소환 몹 사냥에서는 RSR Manual을 사용합니다. 같은 이름이라도 돌발에 속한 몹은 잡지 않습니다. 연계 돌발이나 긴급 교전이 보이면 사냥을 멈추고, 목록에서 사라진 뒤에도 후속 교전을 90초간 기다립니다. 이 시간은 플러그인의 대기 설정입니다. 서버의 누적 처치 수와 재등장 시각은 알 수 없으며, 몹을 잡아도 교전이 바로 열리지 않을 수 있습니다.
+
+### 창 크기 조절
 
 메인 창과 설정창을 더 작게 줄일 수 있도록 바꿨습니다. **오른쪽 아래 금색 모서리를 드래그**해 보세요. ‘간략히’를 켠 상태에서도 크기를 조절할 수 있습니다.
 
@@ -50,7 +64,7 @@
 
 ### 이동과 참여 조건
 
-- 이동 중에는 기존 경로를 따라갑니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
+- 새 경로를 찾는 동안에는 기존 경로를 따라가되, 감지 범위에 들어가기 직전까지 길을 찾지 못하면 잠시 멈춥니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
 - 긴 거리는 탈것으로 이동하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **장거리 자동 탑승**을 꺼 주세요.
 - **설정 → 자동 모드**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
 - 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
@@ -109,7 +123,15 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.3** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.4** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.4
+
+Detours now check several nearby enemies, try gaps or a short pass behind sight-based enemies, and validate each leg on the ground mesh before issuing one movement command. The existing route can pause if a mob gets too close during planning.
+
+Under **소환 몹 사냥**, enable the first checkbox and choose one trigger chain per sector. Search by enemy, skirmish or CE. Save your current hunting spot to hunt within 65 m, or let the plugin remember the first matching field enemy it sees this run. Without a saved or observed location, it waits for a matching enemy nearby. Select the corresponding sector in the main window to start.
+
+Farming is off by default. It uses RSR Manual between activities. The second checkbox limits ordinary skirmishes to the selected chain. CE registration and exclusions still apply. Farming pauses while a linked event is visible and for another 90 seconds afterward. The instance kill count and spawn timers are unknown.
 
 ### Changes in 0.4.3
 
@@ -136,7 +158,7 @@ Drag the gold grip at the bottom right to resize the main and settings windows. 
 
 ### Travel and participation
 
-- The current route stays active during detour planning. Late routes that turn you back or avoid a mob that has moved away are discarded.
+- The current route stays active while the ground immediately ahead is safe. Late routes that turn you back or avoid a mob that has moved away are discarded.
 - Long trips can use Mount Roulette. Disable **장거리 자동 탑승** to mount manually.
 - New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **자동 모드**.
 - A persistent stall triggers up to two recovery attempts. A failed skirmish is skipped for 60 seconds.
@@ -205,6 +227,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.4 검증 범위
+
+- [독립 로직 테스트 179개](verification/test044.txt) · [한국용 라이브러리 및 모의 서비스 검사](verification/smoke044.txt)
+- 남부전선 10개와 자트노르 12개 연계의 몹 이름 및 교전 순서를 공개 공략과 대조했습니다. 일반 긴급 교전 24개가 포함되며 일기토와 공성전은 제외합니다.
+- 평지에서 직선 100m의 한가운데에 반경 16m 청각형 몹을 놓았을 때 이론상 최단 거리는 105.17m, 계산한 거리는 105.67m였습니다. 몹 네 마리를 배치한 모의 경로 120개도 검사했습니다. 실제 지형과 서버 판정에 따라 결과가 달라집니다.
 
 ### 0.4.3 검증 범위
 

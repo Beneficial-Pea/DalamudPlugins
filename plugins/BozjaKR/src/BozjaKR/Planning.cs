@@ -71,15 +71,27 @@ readonly record struct Threat(Vector3 Position, Sense Kind = Sense.Sound, float 
     {
         if (Kind == Sense.Magic || radius <= 0) return false;
         var d = b - a;
-        var t = Math.Clamp(Vector3.Dot(Position - a, d) / Math.Max(0.001f, d.LengthSquared()), 0, 1);
-        var closest = a + t * d - Position;
-        if (closest.LengthSquared() >= radius * radius) return false;
-        if (Kind == Sense.Sound || closest.LengthSquared() < 4) return true;
-        // Test the entry, nearest point and exit of the sight circle against a 120° sector.
-        var delta = MathF.Sqrt((radius * radius - closest.LengthSquared()) / Math.Max(.001f, d.LengthSquared()));
+        var offset = a - Position;
+        float lengthSq = d.LengthSquared();
+        float t = lengthSq > 0 ? -Vector3.Dot(offset, d) / lengthSq : 0;
+        float closestSq = (offset + Math.Clamp(t, 0, 1) * d).LengthSquared();
+        if (closestSq >= radius * radius) return false;
+        if (Kind == Sense.Sound || closestSq < 4) return true;
+        // Clip the segment to both edges of the 120-degree sight cone. Testing only
+        // the closest point misses short diagonal crossings near the apex.
         var face = new Vector3(MathF.Sin(Facing), 0, MathF.Cos(Facing));
-        bool Front(Vector3 v) => Vector3.Dot(face, v) >= 0.5f * v.Length();
-        return Front(closest) || Front(a + Math.Max(0, t - delta) * d - Position) || Front(a + Math.Min(1, t + delta) * d - Position);
+        var side = new Vector3(face.Z, 0, -face.X);
+        float lo = 0, hi = 1;
+        bool Clip(Vector3 normal)
+        {
+            float x = Vector3.Dot(normal, offset), slope = Vector3.Dot(normal, d);
+            if (slope > 0) lo = Math.Max(lo, -x / slope);
+            else if (slope < 0) hi = Math.Min(hi, -x / slope);
+            else return x >= 0;
+            return lo <= hi;
+        }
+        return Clip(face * 1.7320508f + side) && Clip(face * 1.7320508f - side) &&
+            (offset + Math.Clamp(t, lo, hi) * d).LengthSquared() < radius * radius;
     }
 }
 
@@ -181,8 +193,33 @@ internal sealed class EntryPlan
     int attempt;
     public static bool Dismount(float distance, float radius, bool close)
         => close || distance <= Math.Min(12f, Math.Max(5f, radius * 0.55f));
-    public void Reset() => attempt = 0;
-    public bool Retry() => ++attempt <= 2;
+    Vector3? alternate;
+    public void Reset() { attempt = 0; alternate = null; }
+    public bool Retry() { alternate = null; return ++attempt <= 2; }
+    public bool AtAlternate(Vector3 pos) => alternate is Vector3 p && Arrival.Horizontal(pos, p) <= 2.5f;
+    public Vector3 SafeGoal(Vector3 from, Vector3 center, float extent, List<Threat> mobs, float radius)
+    {
+        var goal = Goal(center, extent);
+        if (radius <= 0 || !Detours.Unsafe(goal, mobs, radius)) { alternate = null; return goal; }
+        if (alternate is Vector3 saved && Arrival.Horizontal(saved, center) < extent &&
+            !Detours.Unsafe(saved, mobs, radius)) return saved;
+        alternate = null;
+        // Stay inside the event instead of shrinking the detection radius at its centre.
+        float best = float.PositiveInfinity;
+        for (int ring = 1; ring <= 4; ring++)
+        {
+            float distance = Math.Max(0, extent - 3) * ring / 4;
+            for (int i = 0; i < 16; i++)
+            {
+                float angle = i * MathF.Tau / 16;
+                var point = center + distance * new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
+                float score = Arrival.Horizontal(from, point) + 1.15f * distance;
+                if (score >= best || Detours.Unsafe(point, mobs, radius + .5f)) continue;
+                alternate = point; best = score;
+            }
+        }
+        return alternate ?? goal;
+    }
     public Vector3 Goal(Vector3 center, float radius)
     {
         float offset = Math.Min(8, Math.Max(0, radius - 3) * 0.55f);

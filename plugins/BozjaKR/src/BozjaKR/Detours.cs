@@ -1,0 +1,101 @@
+using System.Numerics;
+namespace BozjaKR;
+
+// A small visibility graph on the horizontal plane. The graph only proposes bends.
+// Each leg still has to pass a ground path query and a fresh aggro check before MoveTo.
+static class Detours
+{
+    const int Samples = 16;
+    const float Margin = .55f;
+
+    public static bool Blocked(Vector3 a, Vector3 b, Threat mob, float radius)
+    {
+        // Escape from an existing overlap, but never use it to re-enter on the next leg.
+        if (Vector3.DistanceSquared(a, mob.Position) < radius * radius &&
+            Vector3.Dot(a - mob.Position, b - a) >= 0 && mob.Intersects(a, a, radius)) return false;
+        return mob.Intersects(a, b, radius);
+    }
+
+    public static bool Unsafe(Vector3 p, List<Threat> mobs, float radius)
+    {
+        foreach (var m in mobs) if (m.Intersects(p, p, radius)) return true;
+        return false;
+    }
+
+    public static List<Vector3>? Find(Vector3 start, Vector3 end, Vector3 obstacle,
+        List<Threat> mobs, float radius, Vector3? rejected = null)
+    {
+        if (radius <= 0 || Unsafe(end, mobs, radius)) return null;
+        var axis = end - start;
+        axis.Y = 0;
+        if (axis.LengthSquared() < 1) return null;
+        var side = Vector3.Normalize(new Vector3(-axis.Z, 0, axis.X));
+        float exclude = rejected is Vector3 bad ? Math.Sign(Vector3.Dot(bad - start, side)) : 0;
+        var nodes = new List<Vector3> { start, end };
+        var nearby = mobs.Where(m => m.Kind != Sense.Magic)
+            .OrderBy(m => m.Position == obstacle ? -1 : Rules.Clearance(start, end, m.Position))
+            .Take(8).ToList();
+        void Add(Vector3 p)
+        {
+            if (!Unsafe(p, mobs, radius) && Vector3.DistanceSquared(start, p) > .25f &&
+                Vector3.DistanceSquared(end, p) > .25f) nodes.Add(p);
+        }
+        // Adjacent chords stay outside the configured circle. A rear pass around a
+        // sight mob needs only the small collision ring, not the full hearing radius.
+        foreach (var m in nearby)
+        {
+            float outer = (radius + Margin) / MathF.Cos(MathF.PI / Samples);
+            for (int i = 0; i < Samples; i++)
+            {
+                float angle = m.Facing + i * MathF.Tau / Samples;
+                var unit = new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
+                if (m.Kind == Sense.Sight && i > 3 && i < Samples - 3)
+                    Add(m.Position + unit * Math.Min(outer, 2.85f));
+                else Add(m.Position + unit * outer);
+            }
+            // Include the middle of a narrow pass even if no sample faces it exactly.
+            foreach (var other in nearby)
+            {
+                if (other.Position.X < m.Position.X || (other.Position.X == m.Position.X && other.Position.Z <= m.Position.Z)) continue;
+                float gap = Arrival.Horizontal(m.Position, other.Position) - 2 * radius;
+                if (gap >= .6f && gap < 2 * radius) Add((m.Position + other.Position) * .5f);
+            }
+        }
+
+        // A* with a small cost per bend to skip unnecessary steering corrections.
+        var cost = new float[nodes.Count];
+        Array.Fill(cost, float.PositiveInfinity);
+        cost[0] = 0;
+        var parent = new int[nodes.Count];
+        var visited = new bool[nodes.Count];
+        var queue = new PriorityQueue<int, float>();
+        queue.Enqueue(0, 0);
+        while (queue.TryDequeue(out int i, out _))
+        {
+            if (visited[i]) continue;
+            visited[i] = true;
+            if (i == 1)
+            {
+                List<Vector3> result = [];
+                for (int n = 1; n != 0; n = parent[n]) result.Add(nodes[n]);
+                result.Reverse();
+                return result.Count <= 12 ? result : null;
+            }
+            for (int j = 1; j < nodes.Count; j++)
+            {
+                if (visited[j] || (i == 0 && j == 1)) continue;
+                var a = nodes[i]; var b = nodes[j];
+                if (i == 0 && exclude != 0 && Vector3.Dot(b - start, side) * exclude >= 0) continue;
+                float next = cost[i] + Vector3.Distance(a, b) + .08f;
+                if (next >= cost[j]) continue;
+                bool blocked = false;
+                foreach (var m in mobs)
+                    if (Blocked(a, b, m, radius)) { blocked = true; break; }
+                if (blocked) continue;
+                parent[j] = i; cost[j] = next;
+                queue.Enqueue(j, next + Vector3.Distance(b, end));
+            }
+        }
+        return null;
+    }
+}

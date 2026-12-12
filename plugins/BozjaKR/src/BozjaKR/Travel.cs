@@ -6,6 +6,7 @@ interface INavigation
     bool Ready { get; }
     bool Running { get; }
     List<Vector3> Path { get; }
+    Vector3? Snap(Vector3 point) => point;
     void Stop();
     void Move(List<Vector3> route);
     Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius);
@@ -16,6 +17,12 @@ sealed class Travel(INavigation nav)
     Task<List<Vector3>>? pending;
     Vector3 destination, requested, origin, checkpoint;
     Vector3? risk;
+    List<Vector3>? bends, fallback;
+    readonly List<Vector3> joined = [];
+    int leg;
+    Vector3 legEnd;
+    bool opposite;
+    public bool PlanningDetour => pending != null && risk.HasValue;
     bool active, recovery, detour;
     int failures, retries, interruptions;
     long since = -1, loadingSince = -1, lastCheck, sentAt, progressAt;
@@ -32,7 +39,7 @@ sealed class Travel(INavigation nav)
     // Only discard a pending query from this plugin. Never cancel other vnavmesh clients.
     public void Stop()
     {
-        pending = null;
+        ClearPlan();
         since = loadingSince = -1;
         lastCheck = failures = retries = interruptions = 0;
         Loading = false;
@@ -41,6 +48,7 @@ sealed class Travel(INavigation nav)
     bool Failed() { Stop(); return false; }
     bool Retry(long now)
     {
+        ClearPlan();
         if (active && !detour) { nav.Stop(); active = false; }
         lastCheck = now + 900;
         return ++failures < 3 || Failed();
@@ -52,7 +60,7 @@ sealed class Travel(INavigation nav)
         if (!nav.Ready)
         {
             if (loadingSince < 0) loadingSince = now;
-            Loading = true; pending = null;
+            Loading = true; ClearPlan();
             if (active) { nav.Stop(); active = false; }
             return now - loadingSince < 30000 || Failed();
         }
@@ -61,55 +69,14 @@ sealed class Travel(INavigation nav)
         {
             progressAt = now; checkpoint = from; retries = interruptions = 0;
         }
-        if (pending != null)
+        // Keep moving while there is safe ground ahead. Never run into a mob
+        // while IPC is busy or an earlier route is waiting for a retry.
+        if (active && radius > 0 && mobs.Count != 0 && nav.Running &&
+            Imminent(from, nav.Path, mobs, radius, strict ? 7 : 5))
         {
-            var job = pending;
-            if (!job.IsCompleted && Vector3.Distance(dest, requested) > 9)
-            {
-                pending = null;
-                lastCheck = 0;
-                return true;
-            }
-            if (!job.IsCompleted && now - sentAt < 5500) return true;
-            pending = null;
-            if (!job.IsCompleted || job.IsCanceled || job.IsFaulted)
-            {
-                if (job.IsFaulted) _ = job.Exception;
-                return Retry(now);
-            }
-            if (Vector3.Distance(requested, dest) > 6) { lastCheck = 0; return true; }
-            var route = new List<Vector3>(job.GetAwaiter().GetResult());
-            if (route.Count == 0 || route.Any(p => !float.IsFinite(p.LengthSquared()))) return Retry(now);
-            while (route.Count > 1 && (Vector3.Distance(from, route[0]) < 1.5f ||
-                (Vector3.Distance(origin, route[0]) < 1 && Vector3.Distance(from, route[1]) < Vector3.Distance(origin, route[1]))))
-                route.RemoveAt(0);
-            // In a skirmish a detour around one mob can still cross a second one.
-            if (strict && FirstRisk(from, dest, route, mobs, radius) != null)
-            {
-                if (active) { nav.Stop(); active = false; }
-                return Retry(now);
-            }
-            // A delayed reply must never turn the player back towards the old starting point.
-            if (detour && active && nav.Running)
-            {
-                var current = nav.Path;
-                lastCheck = now + 1800;
-                if (SamePath(current, route) || risk is not Vector3 center ||
-                    FirstRisk(from, dest, current, mobs, radius) is not Vector3 remaining ||
-                    Vector3.DistanceSquared(center, remaining) > 9 ||
-                    Clearance(from, route, center) <= Clearance(from, current, center) + 0.8f ||
-                    Length(from, route) > Length(from, current) + Math.Max(24, 3 * radius) ||
-                    (current.Count > 0 && Vector3.Dot(current[0] - from, route[0] - from) < 0)) return true;
-            }
-            nav.Move(route);
-            Moves++;
-            if (!active || recovery) { checkpoint = from; progressAt = now; }
-            active = true;
-            destination = requested;
-            failures = 0;
-            lastCheck = now + 700;
-            return true;
+            nav.Stop(); active = false; lastCheck = 0;
         }
+        if (pending != null) return Poll(from, dest, mobs, radius, now);
         if (now < lastCheck) return true;
         bool running = active && nav.Running;
         bool same = running && Vector3.Distance(dest, destination) < 4;
@@ -125,26 +92,135 @@ sealed class Travel(INavigation nav)
         var path = same ? nav.Path : [dest];
         risk = FirstRisk(from, dest, path, mobs, radius);
         detour = same && !recovery;
-        if (strict && risk != null && active) { nav.Stop(); active = false; detour = false; }
         if (detour && risk == null) { lastCheck = now + 250; return true; }
         sentAt = now;
         requested = dest;
         origin = from;
-        // Keep the destination reachable if its final few metres overlap a detection circle.
-        var clearance = risk is Vector3 m ? Math.Min(radius, Math.Max(0, Vector3.Distance(dest, m) - 1)) : radius;
-        pending = nav.Query(from, dest, clearance > 0 ? risk : null, clearance);
+        pending = nav.Query(from, dest, risk, radius);
         return true;
+    }
+    void ClearPlan()
+    {
+        pending = null; fallback = bends = null; joined.Clear(); opposite = false;
+    }
+    bool Poll(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now)
+    {
+        var job = pending!;
+        if (Vector3.Distance(requested, dest) > 6)
+        {
+            ClearPlan(); lastCheck = 0; return true;
+        }
+        if (!job.IsCompleted && now - sentAt < 5500) return true;
+        pending = null;
+        if (!job.IsCompletedSuccessfully)
+        {
+            if (job.IsFaulted) _ = job.Exception;
+            return Retry(now);
+        }
+        if (detour && active && nav.Running && FirstRisk(from, dest, nav.Path, mobs, radius) == null)
+        {
+            ClearPlan(); lastCheck = now + 250; return true;
+        }
+        var path = new List<Vector3>(job.Result);
+        var goal = bends == null ? requested : legEnd;
+        bool valid = path.Count > 0 && path.All(p => float.IsFinite(p.LengthSquared())) &&
+            Arrival.Horizontal(path[^1], goal) <= 1.5f;
+        if (bends == null)
+        {
+            Trim(path, from);
+            var crossing = valid ? FirstRisk(from, requested, path, mobs, radius) : null;
+            if (valid && crossing == null) fallback = path;
+            risk = crossing ?? FirstRisk(from, requested, [requested], mobs, radius);
+            if (risk == null || (fallback != null && Length(from, fallback) <= Vector3.Distance(from, requested) + .6f))
+                return Finish(from, fallback, mobs, radius, now);
+            return Plan(from, mobs, radius, now);
+        }
+        // Intermediate turns are terrain-checked independently. Link from the
+        // actual end of each answer, never from an assumed waypoint on the map.
+        var start = joined.Count == 0 ? origin : joined[^1];
+        if (!valid || FirstRisk(start, goal, path, mobs, radius) != null)
+            return OtherSide(from, mobs, radius, now);
+        foreach (var point in path)
+            if (joined.Count == 0 || Vector3.DistanceSquared(point, joined[^1]) > .0025f) joined.Add(point);
+        if (++leg < bends.Count) return NextLeg(from, mobs, radius, now);
+        var route = new List<Vector3>(joined);
+        Trim(route, from);
+        if (FirstRisk(from, requested, route, mobs, radius) != null)
+            return OtherSide(from, mobs, radius, now);
+        if (fallback != null && Length(from, fallback) <= Length(from, route) + .4f &&
+            FirstRisk(from, requested, fallback, mobs, radius) == null) route = fallback;
+        return Finish(from, route, mobs, radius, now);
+    }
+    void Trim(List<Vector3> path, Vector3 from)
+    {
+        while (path.Count > 1 && (Vector3.Distance(from, path[0]) < .35f ||
+            (Vector3.Distance(origin, path[0]) < .35f && Vector3.Distance(from, path[1]) < Vector3.Distance(origin, path[1]))))
+            path.RemoveAt(0);
+    }
+    bool Plan(Vector3 from, List<Threat> mobs, float radius, long now, Vector3? rejected = null)
+    {
+        leg = 0; joined.Clear(); origin = from;
+        bends = Detours.Find(from, requested, risk!.Value, mobs, radius, rejected);
+        if (bends == null || (fallback != null && Length(from, bends) + .6f >= Length(from, fallback)))
+            return Finish(from, fallback, mobs, radius, now);
+        return NextLeg(from, mobs, radius, now);
+    }
+    bool NextLeg(Vector3 from, List<Threat> mobs, float radius, long now)
+    {
+        var start = joined.Count == 0 ? origin : joined[^1];
+        var point = leg == bends!.Count - 1 ? requested : nav.Snap(bends[leg]);
+        if (point is not Vector3 next || !float.IsFinite(next.LengthSquared()) || Detours.Unsafe(next, mobs, radius))
+            return OtherSide(from, mobs, radius, now);
+        legEnd = next;
+        sentAt = now;
+        pending = nav.Query(start, next, null, 0);
+        return true;
+    }
+    bool OtherSide(Vector3 from, List<Threat> mobs, float radius, long now)
+    {
+        if (opposite) return Finish(from, fallback, mobs, radius, now);
+        opposite = true;
+        return Plan(from, mobs, radius, now, bends![0]);
+    }
+    bool Finish(Vector3 from, List<Vector3>? route, List<Threat> mobs, float radius, long now)
+    {
+        ClearPlan();
+        if (route == null || route.Count == 0 || FirstRisk(from, requested, route, mobs, radius) != null)
+            return Retry(now);
+        if (detour && active && nav.Running)
+        {
+            var current = nav.Path;
+            lastCheck = now + 250;
+            if (SamePath(current, route) ||
+                (current.Count > 0 && Vector3.Dot(current[0] - from, route[0] - from) < 0)) return true;
+        }
+        nav.Move(route);
+        Moves++;
+        if (!active || recovery) { checkpoint = from; progressAt = now; }
+        active = true;
+        destination = requested;
+        failures = 0;
+        lastCheck = now + 250;
+        return true;
+    }
+    static bool Imminent(Vector3 from, List<Vector3> path, List<Threat> mobs, float radius, float remaining)
+    {
+        foreach (var point in path)
+        {
+            float length = Vector3.Distance(from, point);
+            if (length < .01f) continue;
+            var end = length > remaining ? Vector3.Lerp(from, point, remaining / length) : point;
+            foreach (var mob in mobs) if (Detours.Blocked(from, end, mob, radius)) return true;
+            if (length >= remaining) break;
+            remaining -= length;
+            from = point;
+        }
+        return false;
     }
     static float Length(Vector3 from, List<Vector3> route)
     {
         float d = 0;
         foreach (var to in route) { d += Vector3.Distance(from, to); from = to; }
-        return d;
-    }
-    static float Clearance(Vector3 from, List<Vector3> route, Vector3 center)
-    {
-        float d = float.PositiveInfinity;
-        foreach (var to in route) { d = Math.Min(d, Rules.Clearance(from, to, center)); from = to; }
         return d;
     }
     static bool SamePath(List<Vector3> a, List<Vector3> b)
@@ -164,13 +240,10 @@ sealed class Travel(INavigation nav)
             foreach (var mob in mobs)
             {
                 var m = mob.Position;
-                float distance = Vector3.Distance(m, from);
-                if (distance > 65 || (distance < radius && Vector3.Dot(m - from, b - from) <= 0)) continue;
                 float along = Vector3.Dot(m - a, b - a);
-                if (along < nearest && mob.Intersects(a, b, radius)) { nearest = along; first = m; }
+                if (along < nearest && Detours.Blocked(a, b, mob, radius)) { nearest = along; first = m; }
             }
             if (first != null) return first;
-            if (Vector3.Distance(b, from) > 65) break;
             a = b;
         }
         return null;
