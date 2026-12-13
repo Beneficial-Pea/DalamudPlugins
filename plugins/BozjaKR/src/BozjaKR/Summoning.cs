@@ -63,5 +63,7 @@ public sealed class FarmSpot
     public float X, Y, Z;
     public Vector3 Point() => new(X, Y, Z);
     public static FarmSpot At(Vector3 p) => new() { X = p.X, Y = p.Y, Z = p.Z };
-    public bool Contains(Vector3 p) => Arrival.Horizontal(Point(), p) <= 65;
+    public const int DefaultSearch = 50;
+    public bool Contains(Vector3 p, int searchRadius) =>
+        Arrival.Horizontal(Point(), p) <= searchRadius;
 }

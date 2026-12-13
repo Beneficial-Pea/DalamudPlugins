@@ -105,7 +105,7 @@ public unsafe partial class Plugin
             if (!circuit.Observed.HasValue)
                 circuit.Observe(mobs.Where(m => chain.Eligible(m.NameId, MobId(m),
                     m.StatusFlags.HasFlag(StatusFlags.InCombat), Mine(m)))
-                    .Select(m => m.Position).ToList(), pos);
+                    .Select(m => m.Position).ToList(), pos, settings.FarmSearchRadius);
             if (circuit.Observed == null && circuit.Ground == null)
             {
                 if (!services.Ready) { travel.Stop(); state = "밀집지 이동 경로 준비 중"; return; }
@@ -130,14 +130,13 @@ public unsafe partial class Plugin
                 extra |= mine;
                 continue;
             }
-            if ((!mine && (!FarmPull.FreeTarget(m.TargetObjectId) || !spot!.Contains(m.Position) ||
+            if ((!mine && (!FarmPull.FreeTarget(m.TargetObjectId) || !spot!.Contains(m.Position, settings.FarmSearchRadius) ||
                 now < avoidUntil.GetValueOrDefault(m.GameObjectId))) ||
-                Arrival.Horizontal(pos, m.Position) > 85 ||
                 !ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address)) continue;
             choices.Add(new(m.GameObjectId, m.Position, mine, busy, FarmPull.Range(m.HitboxRadius, ranged)));
         }
         string risk = extra ? "다른 몹 어그로" : ce.Imminent ? "긴급 교전 대기" :
-            player.CurrentHp * 100L < player.MaxHp * (long)Math.Clamp(settings.FarmMinHp, 0, 95) ? "HP 부족" : "";
+            FarmPull.LowHp(player.CurrentHp, player.MaxHp, settings.FarmMinHp) ? "HP 부족" : "";
         ulong chosen = pull.Select(choices, pos, combat, risk.Length != 0, settings.FarmSize, settings.FarmRadius, settings.FarmSeconds, now, risk);
         var aim = chosen == 0 ? null : mobs.FirstOrDefault(m => m.GameObjectId == chosen);
         if (aim == null)

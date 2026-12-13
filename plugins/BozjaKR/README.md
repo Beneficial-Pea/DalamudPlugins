@@ -52,23 +52,22 @@
 
 ### 몹팜 사용법
 
-탱커로 몰이를 켰는데도 첫 몹만 잡는 경우가 있었습니다. 첫 몹에서 30m 떨어진 몹은 조금만 다가가도 원거리 공격이 닿는데, 이전에는 22m 밖이라는 이유로 건너뛰었습니다.
+0.4.16부터 **탐색 반경**과 **이동 제한**을 따로 조절할 수 있습니다. 기본 설정에서는 사냥 지점 주변 50m까지 살펴보고, 첫 몹이 붙은 뒤에는 30m 안에서 다음 몹을 당길 자리를 찾습니다. 탱커라면 멀리 있는 몹도 원거리 공격이 닿는 곳까지만 다가갑니다.
 
-0.4.14부터는 **공격이 닿는 자리까지 얼마나 움직여야 하는지** 확인합니다. 첫 몹이 붙으면 탈것에서 내리고, 다음 몹이 이미 사거리 안에 있으면 그 자리에서 원거리 기술을 기다립니다. 한쪽 길이 막히면 다른 후보를 찾습니다. 적의 타깃 정보가 잠깐 사라질 때는 적개심 목록도 확인합니다.
-
-한 마리를 잡는 동안 옆에 있는 몹은 그냥 지나치던 부분을 바꿨습니다. 0.4.12부터는 첫 몹이 나를 따라오기 시작하면 다음 몹을 노립니다. **몹팜 탭 → 몹팜 설정**에서 시작 전에 조절해 주세요.
+이전 버전의 몰이 기본값을 그대로 쓰셨다면 업데이트할 때 새 기본값이 적용됩니다. 직접 바꾼 몰이 설정은 유지됩니다. 새 값으로 맞추려면 몹팜을 멈추고 **몹팜 탭 → 몹팜 설정 → 몰이 기본값 적용**을 눌러 주세요. 사냥 지점, 선택한 몹, 연계 교전 설정은 그대로 남습니다.
 
 | 설정 | 기본값 | 동작 |
 | --- | --- | --- |
-| 목표 마릿수 | 4마리 | 1마리로 두면 한 마리씩 잡습니다. 모은 뒤에는 몹이 죽어도 새로 끌러 가지 않습니다. |
-| 몰이 반경 | 22m | 첫 몹의 시작 위치와 현재 위치를 기준으로 내 이동 경로를 제한합니다. 반경 밖의 몹도 공격이 닿으면 당깁니다. |
-| 몰이 시간 | 12초 | 첫 몹이 붙은 뒤부터 계산합니다. 근처에 더 끌어올 대상이 없으면 바로 전투에 집중합니다. |
-| 최소 HP | 65% | 이보다 낮으면 추가 몰이를 멈춥니다. |
+| 탐색 반경 | 50m | 저장한 지점이나 현재 밀집지를 중심으로 새 대상을 찾습니다. 10~100m까지 조절할 수 있습니다. |
+| 목표 마릿수 | 5마리 | 1~20마리 중 선택합니다. 1마리로 두면 한 마리씩 잡습니다. |
+| 이동 제한 | 30m | 첫 몹의 시작 위치와 현재 위치를 기준으로 이동 경로를 제한합니다. 8~30m까지 조절할 수 있습니다. |
+| 몰이 시간 | 15초 | 첫 몹이 붙은 뒤부터 계산합니다. 5~60초까지 조절할 수 있습니다. |
+| 최소 HP | 80% | 이보다 낮으면 추가 몰이를 멈춥니다. 0~100%까지 조절할 수 있습니다. |
 | 탱커 원거리 풀 | 켜짐 | 사거리와 사용 가능 여부를 확인해 탱커의 원거리 공격으로 끌어옵니다. |
 
 **몹은 모이는데 한 마리씩만 때린다면** RSR에서 광역기 설정(AoEType)이 Full인지 확인해 주세요. 몹팜은 Manual을 유지하며 RSR의 광역기 설정을 변경하지 않습니다. 광역기는 주변의 다른 몹도 맞힐 수 있습니다.
 
-첫 몹이 돌아간다면 몰이 반경을 조금씩 줄여 보세요. 서버의 실제 추적 한계는 알 수 없어 첫 몹을 처음 확인한 위치를 기준으로 거리를 추정합니다. 마릿수는 목표치이며 다른 몹이 함께 따라붙을 수도 있습니다.
+첫 몹이 돌아간다면 이동 제한을 조금씩 줄여 보세요. 서버의 실제 추적 한계는 알 수 없어 첫 몹을 처음 확인한 위치를 기준으로 거리를 추정합니다. 마릿수는 목표치이며 다른 몹이 함께 따라붙을 수도 있습니다.
 
 #### 사냥 시작하기
 
@@ -77,7 +76,7 @@
 3. **몹팜 시작**을 누르면 선택한 구역의 밀집지로 이동합니다. 이미 그 구역에 있다면 현재 위치에서 출발합니다. 자동 모드에 저장해 둔 거점은 그대로 남습니다.
 4. 교전까지 이어서 하려면 시작 전에 **선택한 연계 돌발·긴급 교전 참가**를 켜 주세요. 제외해 둔 교전은 계속 제외됩니다. 연계 교전이 사라지면 후속 교전을 90초간 기다립니다. 옵션을 끄면 선택한 몹만 사냥합니다.
 
-**한 곳에 계속 머무른다면** 설정 → 소환 몹 사냥에서 저장한 지점이 있는지 확인해 주세요. 저장한 지점이 있으면 그곳에서 반경 65m 안의 대상을 기다립니다. **지점 해제**를 누르고 다시 시작하면 밀집지를 순환합니다.
+**한 곳에 계속 머무른다면** 설정 → 소환 몹 사냥에서 저장한 지점이 있는지 확인해 주세요. 저장한 지점이 있으면 그곳에서 탐색 반경 안의 대상을 기다립니다. **지점 해제**를 누르고 다시 시작하면 밀집지를 순환합니다.
 
 밀집지에 도착해서 6초 동안 대상이 보이지 않으면 다음 지점으로 이동합니다. 몹팜은 RSR Manual을 사용하며, 선택한 몹과 이름이 같아도 돌발에 속한 몹은 대상으로 잡지 않습니다. 서버의 누적 처치 수와 재등장 시각은 확인할 수 없어 교전이 바로 열리지 않을 수 있습니다.
 
@@ -166,7 +165,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.15** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.16** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.16
+
+Mob farming now searches within 50 m of the saved spot or current pack by default. After the first pull, movement is limited to 30 m from both the first enemy’s original and current positions. The default goal is five enemies within 15 seconds. Additional pulls stop below 80% HP. Custom pull settings are preserved. Stop farming and press **몰이 기본값 적용** to apply the new defaults without changing saved locations or linked events.
 
 ### Changes in 0.4.15
 
@@ -220,7 +223,7 @@ Detours now check several nearby enemies, try gaps or a short pass behind sight-
 
 ### Mob farming
 
-Open **몹팜**, select the sector and enemy, then press **몹팜 시작**. A saved spot takes priority and restricts hunting to 65 m. Clear it with **지점 해제** in **설정 → 소환 몹 사냥** to resume patrols. The plugin checks the terrain and live enemy IDs at estimated pack locations, moving on after six seconds without a match.
+Open **몹팜**, select the sector and enemy, then press **몹팜 시작**. A saved spot takes priority and uses the configured search radius. Clear it with **지점 해제** in **설정 → 소환 몹 사냥** to resume patrols. The plugin checks the terrain and live enemy IDs at estimated pack locations, moving on after six seconds without a match.
 
 By default this mode hunts the selected field enemy using RSR Manual. Enable **선택한 연계 돌발·긴급 교전 참가** to join linked skirmishes and CEs, respecting exclusions. The plugin waits 90 seconds for follow-ups. Instance kill counts and spawn timers are unknown.
 
@@ -318,6 +321,10 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.16 검증 범위
+
+[로직 테스트 418개](verification/test0416.txt)와 [한국판 Dalamud 15.0.4.2 모의 점검 51개](verification/smoke0416.txt)를 통과했습니다. 탐색 반경과 이동 제한, 다섯 마리 몰이, 체력과 시간에 따른 중단, 기존 설정 보존을 검사했습니다. 실제 게임에서 몹별 추적 거리는 확인하지 못했습니다.
 
 ### 0.4.15 검증 범위
 

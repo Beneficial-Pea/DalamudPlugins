@@ -72,6 +72,8 @@ public unsafe partial class Plugin : IDalamudPlugin
         this.api = api; this.framework = framework; this.cmds = cmds; this.objects = objects; this.targets = targets;
         this.client = client; this.cond = cond; this.fates = fates; this.gui = gui; this.data = data; this.unlocks = unlocks;
         settings = api.GetPluginConfig() as Options ?? new();
+        dirty = settings.UpgradeFarm();
+        settings.ClampFarm();
         services = new(api); travel = new(services); ce = new(gui);
         rotation = new(mode =>
         {

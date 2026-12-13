@@ -11,8 +11,36 @@ public sealed class Options : IPluginConfiguration
     public HashSet<ushort> Blocked = new();
     public HashSet<ushort> BlockedCes = new();
     public bool JoinFarmChain;
-    public int FarmSize = 4, FarmRadius = 22, FarmSeconds = 12, FarmMinHp = 65;
+    public int FarmSearchRadius = FarmSpot.DefaultSearch;
+    public int FarmSize = 5, FarmRadius = 30, FarmSeconds = 15, FarmMinHp = 80;
     public bool FarmRanged = true;
+    internal void ResetFarmPull()
+    {
+        var defaults = new Options();
+        FarmSearchRadius = defaults.FarmSearchRadius;
+        FarmSize = defaults.FarmSize;
+        FarmRadius = defaults.FarmRadius;
+        FarmSeconds = defaults.FarmSeconds;
+        FarmMinHp = defaults.FarmMinHp;
+        FarmRanged = defaults.FarmRanged;
+    }
+    internal bool UpgradeFarm()
+    {
+        if (Version >= 2) return false;
+        // Only migrate an untouched set. A smaller group or radius may be intentional.
+        if ((FarmSize, FarmRadius, FarmSeconds, FarmMinHp, FarmRanged) == (4, 22, 12, 65, true))
+            ResetFarmPull();
+        Version = 2;
+        return true;
+    }
+    internal void ClampFarm()
+    {
+        FarmSearchRadius = Math.Clamp(FarmSearchRadius, 10, 100);
+        FarmSize = Math.Clamp(FarmSize, 1, 20);
+        FarmRadius = Math.Clamp(FarmRadius, 8, 30);
+        FarmSeconds = Math.Clamp(FarmSeconds, 5, 60);
+        FarmMinHp = Math.Clamp(FarmMinHp, 0, 100);
+    }
     public ushort SouthernFarm, ZadnorFarm;
     public ushort FarmChoice(uint zone) => zone == 920 ? SouthernFarm : ZadnorFarm;
     internal void SelectFarm(SummonChain chain, bool enabled)

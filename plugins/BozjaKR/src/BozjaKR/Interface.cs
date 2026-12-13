@@ -195,7 +195,7 @@ public unsafe partial class Plugin
         {
             ImGui.TextUnformatted($"{farm.Area}구역 · {EnemyName(farm)}");
             if (settings.FarmSize > 1 && pull.Count > 0)
-                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{settings.FarmSize}마리 · 반경 {settings.FarmRadius}m");
+                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{settings.FarmSize}마리 · 이동 {settings.FarmRadius}m");
             if (circuit.Current is Pack pack && !settings.FarmSpots.ContainsKey(farm.Ce))
                 ImGui.TextColored(OcelotTheme.GoldBright, $"{pack.Lane} 순환 · X {pack.X:F1}  Y {pack.Y:F1}");
         }
@@ -424,24 +424,29 @@ public unsafe partial class Plugin
     void FarmJoinOption()
     {
         using var disabled = ImRaii.Disabled(activeFarm != null);
+        if (ImGui.Button("몰이 기본값 적용"))
+        {
+            settings.ResetFarmPull();
+            dirty = true;
+        }
+        SliderWidth("탐색 반경");
+        dirty |= ImGui.SliderInt("탐색 반경", ref settings.FarmSearchRadius, 10, 100, "%dm");
+        ImGui.TextWrapped("저장한 지점이나 현재 밀집지를 중심으로 새 대상을 찾습니다.");
         SliderWidth("목표 마릿수");
-        dirty |= ImGui.SliderInt("목표 마릿수", ref settings.FarmSize, 1, 8, "%d마리");
-        settings.FarmSize = Math.Clamp(settings.FarmSize, 1, 8);
+        dirty |= ImGui.SliderInt("목표 마릿수", ref settings.FarmSize, 1, 20, "%d마리");
         if (settings.FarmSize > 1)
         {
-            SliderWidth("몰이 반경");
-            dirty |= ImGui.SliderInt("몰이 반경", ref settings.FarmRadius, 8, 30, "%dm");
+            SliderWidth("이동 제한");
+            dirty |= ImGui.SliderInt("이동 제한", ref settings.FarmRadius, 8, 30, "%dm");
             SliderWidth("몰이 시간");
-            dirty |= ImGui.SliderInt("몰이 시간", ref settings.FarmSeconds, 5, 20, "%d초");
+            dirty |= ImGui.SliderInt("몰이 시간", ref settings.FarmSeconds, 5, 60, "%d초");
             SliderWidth("최소 HP");
-            dirty |= ImGui.SliderInt("최소 HP", ref settings.FarmMinHp, 0, 95, "%d%%");
-            settings.FarmRadius = Math.Clamp(settings.FarmRadius, 8, 30);
-            settings.FarmSeconds = Math.Clamp(settings.FarmSeconds, 5, 20);
-            settings.FarmMinHp = Math.Clamp(settings.FarmMinHp, 0, 95);
+            dirty |= ImGui.SliderInt("최소 HP", ref settings.FarmMinHp, 0, 100, "%d%%");
             dirty |= ImGui.Checkbox(ControlLabel("탱커 원거리 풀", "farmTag"), ref settings.FarmRanged);
-            ImGui.TextWrapped("몰이 반경은 내가 이동할 수 있는 거리입니다. 반경 밖의 몹도 사거리가 닿으면 당깁니다. 광역기는 RSR 설정을 따릅니다.");
+            ImGui.TextWrapped("첫 몹의 시작 위치와 현재 위치에서 이 거리까지만 이동합니다. HP가 기준보다 낮으면 추가 몰이를 멈춥니다.");
         }
         else ImGui.TextWrapped("한 마리씩 사냥합니다.");
+        settings.ClampFarm();
         ImGui.Separator();
         dirty |= ImGui.Checkbox(ControlLabel("선택한 연계 돌발·긴급 교전 참가", "joinFarm"), ref settings.JoinFarmChain);
         ImGui.TextWrapped(settings.JoinFarmChain ? "선택한 몹의 연계 교전만 참가합니다. 제외 목록은 유지됩니다." :
@@ -514,7 +519,7 @@ public unsafe partial class Plugin
                 {
                     float x = 21.5f + (spot.X - (row.Zone == 920 ? 127 : 0)) * 41 / 2048;
                     float y = 21.5f + (spot.Z - (row.Zone == 920 ? 424 : 0)) * 41 / 2048;
-                    ImGui.TextWrapped($"저장한 사냥 지점 · X {x:F1}  Y {y:F1} · 반경 65m");
+                    ImGui.TextWrapped($"저장한 사냥 지점 · X {x:F1}  Y {y:F1} · 탐색 {settings.FarmSearchRadius}m");
                     if (ImGui.Button($"지점 해제##clear{row.Ce}")) { settings.FarmSpots.Remove(row.Ce); dirty = true; }
                 }
                 else ImGui.TextWrapped("지점을 저장하지 않으면 이 구역의 IV군단 밀집지를 자동으로 순환합니다.");

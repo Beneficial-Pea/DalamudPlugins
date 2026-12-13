@@ -497,7 +497,7 @@ Check(pause.Available(scorpion,false,false,0) && !pause.Available(scorpion,true,
 Check(!pause.Available(scorpion,false,true,60000) && !pause.Available(scorpion,false,false,149999)
     && pause.Available(scorpion,false,false,150000), "CE restarts grace window, resume without permanent block");
 Check(!pause.Available(scorpion,true,false,150010) && pause.Available(rearGuard,false,false,150020),"changing chain clears stale hold");
-Check(FarmSpot.At(zero).Contains(new(65,12,0)) && !FarmSpot.At(zero).Contains(new(66,0,0)), "farm stays within saved 65m radius");
+Check(FarmSpot.At(zero).Contains(new(65,12,0),65) && !FarmSpot.At(zero).Contains(new(66,0,0),65), "custom search radius keeps 65m boundary");
 
 List<Threat> turns = [new(new(30,0,8)),new(new(53,0,-8)),new(new(75,0,8))];
 var zig = Walk(turns,10);
@@ -1121,6 +1121,35 @@ Check(Detours.Step(slope415,dest415,harpies415,16,0,p=>null)==null &&
 Check(Detours.Step(zero,end,[new(new(5,0,0))],16,0,p=>p)==null,
     "no short approach through a blocked forward arc");
 
+var saved416 = FarmSpot.At(new Vector3(25,0,0));
+Check(saved416.Contains(new(75,8,0),FarmSpot.DefaultSearch) && !saved416.Contains(new(75.1f,0,0),FarmSpot.DefaultSearch),
+    "50m horizontal scan around fixed spot, including edge");
+Check(!saved416.Contains(new(36,0,0),10) && saved416.Contains(new(125,0,0),100) &&
+    !saved416.Contains(new(125.1f,0,0),100), "custom scan boundaries 10m and 100m");
+Check(!FarmPull.LowHp(80,100,80) && FarmPull.LowHp(79,100,80) &&
+    FarmPull.LowHp(99,100,100) && !FarmPull.LowHp(1,100,0), "HP stops extra pulls below threshold, including 0 and 100 settings");
+var gather416 = new FarmPull();
+ulong Next416(int n, float x, long ms, int goal = 5, int seconds = 15)
+{
+    var units = Enumerable.Range(1,n).Select(i=>Ranged414((ulong)i,x,true)).ToList();
+    units.Add(Ranged414((ulong)n+1,48));
+    return gather416.Select(units,new(x,0,0),true,false,goal,30,seconds,ms);
+}
+Check(Next416(1,0,0)==2 && gather416.Approach is Vector3 walk416 &&
+    Math.Abs(walk416.X-29)<.001 && gather416.Limit!.Value.Allows(walk416) &&
+    !gather416.Limit!.Value.Allows(new(31,0,0)), "48m tank target with 29m movement and 30m leash");
+Check(Next416(2,29,3400)==3 && Next416(3,29,6200)==4 && Next416(4,29,9000)==5 &&
+    Next416(5,29,11800)<=5 && gather416.Count==5 && gather416.Settled && gather416.Reason=="목표 달성",
+    "five tagged enemies stop gathering even with a sixth nearby");
+gather416.Reset();
+Next416(1,0,0);
+Check(Next416(2,29,14999)==3 && Next416(3,29,15000)<=3 && gather416.Reason=="시간 제한",
+    "15s gather limit from first confirmed aggro");
+gather416.Reset();
+Check(Next416(8,0,0,20,60)==9 && Next416(9,29,21000,20,60)==10 &&
+    Next416(10,29,60000,20,60)<=10 && gather416.Reason=="시간 제한", "20-enemy and 60s sliders work beyond previous runtime limits");
+gather416.Reset();
+Check(Next416(1,0,0,1)==1 && gather416.Settled,"one target still disables group pulls");
 class FakePresets : IPresets
 {
     public List<string> History = new();

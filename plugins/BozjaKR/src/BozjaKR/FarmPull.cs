@@ -41,6 +41,8 @@ internal sealed class FarmPull
     readonly HashSet<ulong> skipped = [];
     public Vector3? Approach { get; private set; }
     public bool PendingAggro => missingAt >= 0 && !settled && first != 0;
+    public static bool LowHp(uint hp, uint maximum, int threshold) =>
+        hp * 100L < maximum * (long)Math.Clamp(threshold, 0, 100);
     public static bool Dismount(float gap, bool engaged) => engaged || gap < 14;
     public bool Looking => emptyAt >= 0 && !settled;
     public int Available { get; private set; }
@@ -85,9 +87,9 @@ internal sealed class FarmPull
     public ulong Select(List<Quarry> nearby, Vector3 pos, bool combat, bool danger,
         int wanted, int radius, int seconds, long now, string risk = "추가 몰이 중지")
     {
-        wanted = Math.Clamp(wanted, 1, 8);
+        wanted = Math.Clamp(wanted, 1, 20);
         radius = Math.Clamp(radius, 8, 30);
-        seconds = Math.Clamp(seconds, 5, 20);
+        seconds = Math.Clamp(seconds, 5, 60);
         Planned.Clear();
         Approach = null;
         Available = 0;

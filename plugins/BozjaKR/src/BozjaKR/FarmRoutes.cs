@@ -106,14 +106,14 @@ internal sealed class FarmCircuit
         Ground = point;
         return true;
     }
-    public void Observe(List<Vector3> points, Vector3 pos)
+    public void Observe(List<Vector3> points, Vector3 pos, int searchRadius = FarmSpot.DefaultSearch)
     {
         if (points.Count == 0 || Current is not Pack pack || Observed.HasValue) return;
         // Keep a real spawn position in the densest group rather than a midpoint
         // that might lie on an obstruction. Ignore strays on the way from camp.
         var near = points.Where(p => Arrival.Horizontal(p, pack.World(p.Y)) <= 85).ToList();
         if (near.Count == 0) return;
-        Observed = near.OrderByDescending(p => near.Count(q => Arrival.Horizontal(p,q) <= 65))
+        Observed = near.OrderByDescending(p => near.Count(q => Arrival.Horizontal(p,q) <= searchRadius))
             .ThenBy(p => Arrival.Horizontal(p,pos)).First();
     }
     public void Found() => emptySince = -1;

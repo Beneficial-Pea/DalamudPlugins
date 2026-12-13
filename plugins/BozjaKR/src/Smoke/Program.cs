@@ -240,12 +240,43 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     var beginFarm = entry.GetMethod("StartFarmInSector", flags)!;
     var session = entry.GetField("activeFarm", flags)!;
     var farmSettings = options.GetType();
-    if ((int)farmSettings.GetField("FarmSize")!.GetValue(options)! != 4 ||
-        (int)farmSettings.GetField("FarmRadius")!.GetValue(options)! != 22 ||
-        (int)farmSettings.GetField("FarmSeconds")!.GetValue(options)! != 12 ||
-        (int)farmSettings.GetField("FarmMinHp")!.GetValue(options)! != 65 ||
-        !(bool)farmSettings.GetField("FarmRanged")!.GetValue(options)!) throw new Exception("pack defaults");
-    Console.WriteLine("PASS shipped group farm defaults: 4 mobs, 22 m, 12 s, 65% HP, tank ranged tags");
+    int Get416(object target,string name) => (int)farmSettings.GetField(name)!.GetValue(target)!;
+    void Put416(object target,string name,object value) => farmSettings.GetField(name)!.SetValue(target,value);
+    bool Defaults416(object target) => Get416(target,"FarmSearchRadius")==50 && Get416(target,"FarmRadius")==30 &&
+        Get416(target,"FarmSize")==5 && Get416(target,"FarmSeconds")==15 && Get416(target,"FarmMinHp")==80 &&
+        (bool)farmSettings.GetField("FarmRanged")!.GetValue(target)!;
+    if (!Defaults416(options)) throw new Exception("pack defaults");
+    Console.WriteLine("PASS shipped farm defaults: 50 m scan, 30 m movement, 5 mobs, 15 s, 80% HP, tank ranged tags");
+    var upgrade416=farmSettings.GetMethod("UpgradeFarm",flags)!;
+    object Legacy416(int count)
+    {
+        var old = Activator.CreateInstance(farmSettings)!;
+        farmSettings.GetProperty("Version")!.SetValue(old,1);
+        Put416(old,"FarmSize",count); Put416(old,"FarmRadius",22);
+        Put416(old,"FarmSeconds",12); Put416(old,"FarmMinHp",65);
+        return old;
+    }
+    var legacy416=Legacy416(4);
+    if (!(bool)upgrade416.Invoke(legacy416,null)! || !Defaults416(legacy416)) throw new Exception("upgrade defaults");
+    Put416(legacy416,"FarmRadius",22);
+    if ((bool)upgrade416.Invoke(legacy416,null)! || Get416(legacy416,"FarmRadius")!=22) throw new Exception("repeated migration");
+    Console.WriteLine("PASS untouched old pull settings upgraded only once");
+    var custom416=Legacy416(1);
+    Put416(custom416,"ZadnorCamp",3665u); Put416(custom416,"JoinFarmChain",true);
+    upgrade416.Invoke(custom416,null);
+    if (Get416(custom416,"FarmSize")!=1 || Get416(custom416,"FarmRadius")!=22 ||
+        Get416(custom416,"FarmSeconds")!=12 || Get416(custom416,"FarmMinHp")!=65) throw new Exception("custom pull overwritten");
+    Put416(custom416,"FarmSearchRadius",100); Put416(custom416,"FarmRanged",false);
+    farmSettings.GetMethod("ResetFarmPull",flags)!.Invoke(custom416,null);
+    if (!Defaults416(custom416) || !(bool)farmSettings.GetField("JoinFarmChain")!.GetValue(custom416)! ||
+        (uint)farmSettings.GetField("ZadnorCamp")!.GetValue(custom416)! != 3665u) throw new Exception("unrelated settings changed");
+    Console.WriteLine("PASS custom settings retained, reset limited to gathering options");
+    Put416(custom416,"FarmSize",99); Put416(custom416,"FarmSeconds",100);
+    Put416(custom416,"FarmMinHp",120); Put416(custom416,"FarmSearchRadius",1001); Put416(custom416,"FarmRadius",56);
+    farmSettings.GetMethod("ClampFarm",flags)!.Invoke(custom416,null);
+    if (Get416(custom416,"FarmSize")!=20 || Get416(custom416,"FarmSeconds")!=60 || Get416(custom416,"FarmMinHp")!=100 ||
+        Get416(custom416,"FarmSearchRadius")!=100 || Get416(custom416,"FarmRadius")!=30) throw new Exception("bounds");
+    Console.WriteLine("PASS settings limits including 100m search and independent 30m movement cap");
     var where = farmSettings.GetField("ZadnorCamp")!;
     var chosenFarm = farmSettings.GetMethod("SelectFarm", flags)!;
     var farmField = entry.GetMethod("Field",flags)!;
