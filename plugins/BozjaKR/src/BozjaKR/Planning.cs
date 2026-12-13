@@ -150,7 +150,7 @@ sealed class ReturnBudget
 }
 
 record struct Offer(ushort Id, string Name, bool Register, bool Enter, uint Seconds);
-record struct Widget(string Text, nint Node, nint Group);
+record struct Widget(string Text, nint Node, nint Group, bool Enabled = true);
 static class RecruitmentPlan
 {
     public static string Clean(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
@@ -164,26 +164,104 @@ static class RecruitmentPlan
     }
     public static nint Pick(Request action, Offer desired, List<Offer> offers, List<Widget> labels, List<Widget> buttons)
     {
-        var possible = buttons.Where(b => action switch
+        var possible = buttons.Where(b => b.Enabled).Where(b => action switch
         {
             Request.Enter => Clean(b.Text) is "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "commence" or "enter",
             Request.Register => Clean(b.Text) is "참가신청" or "신청" or "등록" or "참전신청" or "register" or "requestdeployment",
             _ => false
         }).ToList();
-        if (offers.Count > 1)
-        {
-            // Never infer the row from array order or a lone enabled button.
-            if (string.IsNullOrWhiteSpace(desired.Name)) return 0;
-            var groups = labels.Where(l => l.Group != 0 && Clean(l.Text) == Clean(desired.Name)).Select(l => l.Group).Distinct().ToArray();
-            if (groups.Length != 1 || labels.Any(l => l.Group == groups[0] &&
-                offers.Any(o => o.Id != desired.Id && Clean(o.Name) == Clean(l.Text)))) return 0;
-            possible.RemoveAll(b => b.Group != groups[0]);
-        }
-        return possible.Count == 1 ? possible[0].Node : 0;
+        var matches = InRow(desired, offers, labels, possible);
+        return matches.Count == 1 ? matches[0].Node : 0;
+    }
+
+    // Read the status independently from the clickable allowlist. The game still
+    // reports Register for the event after the local player has signed up.
+    public static bool SignedUp(Offer desired, List<Offer> offers, List<Widget> labels, List<Widget> buttons)
+    {
+        if (!desired.Register || desired.Enter) return false;
+        var status = buttons.Concat(labels).Where(b => Clean(b.Text) is
+            "참가취소" or "참가신청취소" or "신청취소" or "등록취소" or "참전취소" or "withdraw" or "cancelregistration").ToList();
+        return InRow(desired, offers, labels, status).Count > 0;
+    }
+    static List<Widget> InRow(Offer desired, List<Offer> offers, List<Widget> labels, List<Widget> possible)
+    {
+        if (offers.Count == 0 || !offers.Any(o => o.Id == desired.Id)) return [];
+        if (offers.Count == 1) return possible;
+        // Never infer the row from array order or a lone enabled button.
+        if (string.IsNullOrWhiteSpace(desired.Name)) return [];
+        var groups = labels.Where(l => l.Group != 0 && Clean(l.Text) == Clean(desired.Name)).Select(l => l.Group).Distinct().ToArray();
+        if (groups.Length != 1 || labels.Any(l => l.Group == groups[0] &&
+            offers.Any(o => o.Id != desired.Id && Clean(o.Name) == Clean(l.Text)))) return [];
+        return possible.Where(b => b.Group == groups[0]).ToList();
     }
 }
 
-// Leave a dead band between stopping and resuming pursuit to avoid tiny steps at melee range.
+// Registration, selection and an entry request are not proof of arrival.
+// Require the player's live battle slot and arena position together.
+static class CeAdmission
+{
+    public static bool Inside(uint map, ushort id, int slot, ushort localId, bool battle, bool mounted,
+        Vector3 position, Vector3 center, float radius)
+    {
+        if (!battle || mounted || !Rules.Regular(map, id) || slot is < 0 or >= 16 || localId != id ||
+            !float.IsFinite(center.LengthSquared()) || (center.X == 0 && center.Z == 0)) return false;
+        // The radius may be zero. Account for corners of square arenas, but
+        // never interpret a map-wide marker as proof of being inside.
+        float extent = radius is >= 15 and <= 45 ? radius : 30f;
+        return Math.Abs(position.X - center.X) <= extent && Math.Abs(position.Z - center.Z) <= extent;
+    }
+}
+
+sealed class RecruitmentWatch
+{
+    Offer row;
+    long inspectAt, reopenAt;
+    bool sent, missing;
+    public bool Confirmed { get; private set; }
+    public bool Waiting => row.Register && (Confirmed || sent);
+    public ushort Id => row.Id;
+    public string Status => $"{row.Name} · {Phase} · {row.Seconds}초";
+    string Phase => Confirmed ? "신청 완료" : missing ? "버튼 확인 필요" :
+        row.Enter ? "입장 대기" : sent ? "신청 확인 중" : "모집";
+    public void Reset()
+    {
+        row = default; inspectAt = reopenAt = 0;
+        Confirmed = sent = missing = false;
+    }
+    public void Observe(Offer current)
+    {
+        if (current.Id != row.Id || current.Enter != row.Enter || current.Register != row.Register ||
+            (current.Register && row.Seconds is > 0 and <= 180 && current.Seconds > row.Seconds + 5 && current.Seconds <= 180))
+            Reset();
+        row = current;
+    }
+    public bool Due(long now) => !Confirmed && now >= inspectAt &&
+        (row.Register || (row.Enter && Rules.Enter(row.Seconds)));
+    public bool OpenIfHidden(long now)
+    {
+        if (Waiting || (row.Enter && sent) || now < reopenAt || !Due(now)) return false;
+        reopenAt = now + (row.Enter ? 1200 : 2000);
+        return true;
+    }
+    public void Delay(long until) => inspectAt = until;
+    public void Sent(long now)
+    {
+        sent = true; missing = false; inspectAt = now + 250;
+    }
+    public void Unavailable(long now)
+    {
+        missing = true;
+        inspectAt = now + (row.Enter ? 350 : 1000);
+    }
+    public bool Read(List<Offer> offers, List<Widget> labels, List<Widget> buttons)
+    {
+        if (!RecruitmentPlan.SignedUp(row, offers, labels, buttons)) return false;
+        Confirmed = true; missing = false;
+        return true;
+    }
+}
+
+// Leave a dead band// Leave a dead band between stopping and resuming pursuit to avoid tiny steps at melee range.
 sealed class Chase
 {
     ulong target;

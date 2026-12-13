@@ -342,7 +342,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.12");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.13");
         if (!page.Visible) return;
         switch (pageId)
         {

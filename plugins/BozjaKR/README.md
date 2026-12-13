@@ -23,6 +23,14 @@
 - **Manual**은 참가 확인과 하차가 끝나면 첫 몹이 나타나기 전에도 켜집니다. 첫 대상과 다음 대상을 더 자주 확인하고, 같은 모드로 반복 전환하지 않습니다.
 
 
+### 긴급 교전 신청과 입장
+
+게임에서는 이미 신청이 끝났는데 메인 창에 ‘버튼 확인 필요’가 나타났다 사라지던 문제를 고쳤습니다. 0.4.13부터는 해당 교전의 **참가 취소** 버튼이 보이면 **신청 완료**로 표시합니다. 취소 버튼은 누르지 않습니다. 신청을 확인한 뒤에는 같은 모집에서 신청 버튼을 다시 찾지 않습니다.
+
+**입장은 시작 10초 전부터 시도합니다.** 신청을 마쳐도 입장이 확정된 건 아닙니다. 입장할 수 있는 상태에서 남은 시간이 10초 이하일 때 입장을 요청하며, 실제 도착 시각은 로딩에 따라 달라집니다.
+
+긴급 교전 입장을 기다릴 때는 RSR을 Off로 둡니다. 전장 안에 도착한 뒤에도 준비 중에는 기다립니다. 전투가 시작되고 내 교전 ID와 전장 안 위치가 확인돼야 Auto로 전환합니다. 위치 정보가 없으면 필드몹을 공격하지 않도록 Auto를 켜지 않습니다.
+
 ### 입장하면 메인 창이 열립니다
 
 남부전선이나 자트노르 고원에 들어가면 로딩과 컷신이 끝난 뒤 **메인 창의 자동 모드 탭**이 한 번 열립니다. 시작 버튼과 활동 구역, 빠른 설정을 바로 볼 수 있습니다. ‘간략히’를 쓰던 분도 입장할 때는 구역 목록이 펼쳐지고, 창을 닫으면 기존 표시 방식으로 돌아갑니다.
@@ -100,7 +108,7 @@
 | 기능 | 동작 |
 | --- | --- |
 | **일반 돌발** | 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. 선택한 RSR 모드를 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다. |
-| **긴급 교전** | 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 입장하면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
+| **긴급 교전** | 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 전장 안에서 교전이 시작되면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
 | **구역 복귀** | 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다. |
 | **일반 몹 우회** | 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다. |
 
@@ -149,7 +157,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.12** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.13** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.13
+
+The Korean withdrawal button confirms registration for the matching CE. The plugin stops scanning for signup once confirmed. It still attempts entry with 10 seconds left. RSR stays Off during CE warmup and switches to Auto only after battle starts and the local event ID and arena position match. If the arena marker is missing, Auto remains off.
 
 ### Changes in 0.4.12
 
@@ -230,7 +242,7 @@ Drag the gold grip at the bottom right to resize the main and settings windows. 
 | Feature | How it works |
 | --- | --- |
 | **Skirmishes** | The plugin checks skirmish ID and attack eligibility, then keeps the selected RSR mode active between targets. |
-| **Critical Engagements** | The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto on entry. Duels and raids are excluded. |
+| **Critical Engagements** | The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto once the battle is active and the player is inside the arena. Duels and raids are excluded. |
 | **Return to camp** | After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends. |
 | **Detours** | The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary. |
 
@@ -289,6 +301,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.13 검증 범위
+
+- 한국용 Dalamud 15.0.4.2 기준으로 [로직 테스트 387개](verification/test0413.txt)와 [모의 점검 41개](verification/smoke0413.txt)를 통과했습니다.
+- 참가 취소 버튼을 확인한 뒤 43초간 표시가 유지되는지, 여러 모집 행이 섞이지 않는지, 남은 시간이 11초에서 10초로 바뀔 때 입장을 요청할 수 있는지 검사했습니다.
+- 모의 RSR 명령은 일반 교전 Manual → 입장 대기 Off → 전장 안에서 전투 시작 Auto → 이탈 Off 순서였습니다. 실제 한국 서버의 버튼 구조와 전장 좌표는 확인하지 못했습니다.
 
 ### 0.4.12 검증 범위
 

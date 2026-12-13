@@ -164,6 +164,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             var me = objects.LocalPlayer;
             if (me == null || loading)
             {
+                if (rotation.Active == Mode.Auto || ce.Entering(now)) rotation.Set(Mode.Off);
                 patrols.Reset(); campRoute.Reset();
                 if (home) state = $"{pad!.Area}구역 이동 · 로딩 중";
                 travel.Stop(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now);
@@ -187,16 +188,29 @@ public unsafe partial class Plugin : IDalamudPlugin
             var pos = me.Position;
             if (!cond[ConditionFlag.Mounted]) dismountStarted = 0;
             var container = DynamicEventContainer.GetInstance();
-            var current = container == null ? null : container->GetCurrentEvent();
-            if (current != null && Rules.Regular(map, current->DynamicEventId) &&
-                current->State is DynamicEventState.Warmup or DynamicEventState.Battle)
+            var current = container == null || container->CurrentEventIndex is < 0 or >= 16 ? null : container->GetCurrentEvent();
+            bool localCe = current != null && Rules.Regular(map, current->DynamicEventId) &&
+                current->DynamicEventId == container->CurrentEventId;
+            bool insideCe = localCe && CeAdmission.Inside(map, current->DynamicEventId, container->CurrentEventIndex,
+                container->CurrentEventId, current->State == DynamicEventState.Battle, cond[ConditionFlag.Mounted],
+                pos, current->MapMarker.Position, current->MapMarker.Radius);
+            if (!insideCe && rotation.Active == Mode.Auto) rotation.Set(Mode.Off);
+            if (insideCe)
             {
-                if (ceLast == 0) { ResetProofs(); EndFarm(); ResetAdvance(); emptySince = 0; ce.Reset(); transfers.Reset(); campRoute.Reset(); chase.Reset(); travelWait = confirmUntil = 0; returning = false; mount.Reset(); }
+                if (ceLast == 0)
+                {
+                    if (targets.Target is IBattleNpc) targets.Target = null;
+                    if (targets.SoftTarget is IBattleNpc) targets.SoftTarget = null;
+                    ResetProofs(); EndFarm(); ResetAdvance(); emptySince = 0; ce.Reset();
+                    transfers.Reset(); campRoute.Reset(); chase.Reset(); travelWait = confirmUntil = 0;
+                    returning = false; mount.Reset();
+                }
                 travel.Stop(); ClearSelection(); ceLast = now;
                 away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
                 home = false;
                 state = "긴급 교전 · " + current->Name.ToString();
-                bool participate = FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
+                bool participate = !settings.BlockedCes.Contains(current->DynamicEventId) &&
+                    FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
                 Guard(pos, now); rotation.Set(participate ? Mode.Auto : Mode.Off); return;
             }
             if (ceLast != 0)
@@ -212,11 +226,22 @@ public unsafe partial class Plugin : IDalamudPlugin
             }
             bool register = activeFarm == null ? settings.Ce : settings.JoinFarmChain;
             if (!register && (ce.Info.Length > 0 || ce.Pending)) ce.Reset();
-            if (register && ce.Poll(map, now, settings.BlockedCes, activeFarm))
+            // Keep polling during Warmup so a selected player can actually click
+            // Enter at ten seconds. Only the verified battle branch enables Auto.
+            bool entering = register && (ce.Poll(map, now, settings.BlockedCes, activeFarm) || ce.Entering(now));
+            bool waiting = localCe && current->State is (DynamicEventState.Warmup or DynamicEventState.Battle) &&
+                !settings.BlockedCes.Contains(current->DynamicEventId) &&
+                FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
+            if (entering || waiting)
             {
+                bool field = rotation.InField;
                 EndFarm(); ResetAdvance(); travel.Stop();
-                Guard(pos, now); if (rotation.InField) targets.Target = null;
-                state = "긴급 교전 입장 대기"; return;
+                rotation.Set(Mode.Off);
+                if (field && targets.Target is IBattleNpc) targets.Target = null;
+                Guard(pos, now);
+                state = waiting && current->State == DynamicEventState.Battle
+                    ? "긴급 교전 위치 확인 중 · 전투 정지" : "긴급 교전 입장 대기";
+                return;
             }
             if ((!rotation.InField || farming != 0) && Guard(pos, now))
             {

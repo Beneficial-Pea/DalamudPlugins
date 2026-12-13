@@ -939,6 +939,82 @@ Check(move412.Go(zero,step412,[],16,300,true,tether412) && mesh412.Moves==1,"all
 Check(!move412.Go(zero,step412,[],16,400,true,new(zero,new(-12,0,0),22)) && !mesh412.Running,
     "stop active navigation as leader falls behind");
 
+// KR register state persists after the button changes to 참가 취소.
+Offer row413 = new(27, "모조 밀고자 'IV군단 세미하자'", true, false, 43);
+Widget cancel413 = new("참가 취소", 91, 7);
+var watch413 = new RecruitmentWatch();
+watch413.Observe(row413);
+Check(watch413.Due(0) && watch413.OpenIfHidden(0) && !watch413.OpenIfHidden(500) && watch413.Due(100),
+    "open recruitment once and inspect immediately when visible");
+Check(RecruitmentPlan.Pick(Request.Register,row413,[row413],[],[new("참가 신청",90,7)]) == 90,
+    "KR signup button remains actionable");
+watch413.Sent(100);
+Check(!watch413.OpenIfHidden(5000) && watch413.Due(400) && watch413.Read([row413],[],[cancel413]),
+    "KR cancel button confirms signup during click cooldown without reopening");
+int scans413 = 0;
+for (int ms = 500; ms <= 43500; ms += 100)
+{
+    watch413.Observe(row413 with { Seconds = (uint)(43-(ms-500)/1000) });
+    if (watch413.Due(ms) || watch413.OpenIfHidden(ms)) scans413++;
+    if (!watch413.Status.Contains("신청 완료") || watch413.Status.Contains("버튼 확인 필요")) throw new Exception("flickering signup status");
+}
+Check(scans413 == 0,"43s at 100ms polls: no scan, reopening or error flicker after confirmation");
+Check(RecruitmentPlan.Pick(Request.Register,row413,[row413],[],[cancel413])==0 &&
+    RecruitmentPlan.Pick(Request.Enter,row413,[row413],[],[cancel413])==0 &&
+    RecruitmentPlan.Pick(Request.Register,row413,[row413],[],[new("참가 신청",90,7,false)])==0,
+    "never click withdrawal or disabled buttons");
+Check(RecruitmentPlan.SignedUp(row413,[row413],[],[new(" 참가\n취소 ",91,7,false)]) &&
+    !RecruitmentPlan.SignedUp(row413,[row413],[],[new("취소",91,7)]),
+    "read disabled signup status but ignore unrelated cancel text");
+Offer other413 = new(28,"다른 교전",true,false,25);
+List<Offer> two413 = [row413,other413];
+List<Widget> titles413 = [new(row413.Name,11,7),new(other413.Name,21,8)];
+Check(RecruitmentPlan.SignedUp(row413,two413,titles413,[cancel413]) &&
+    !RecruitmentPlan.SignedUp(other413,two413,titles413,[cancel413]) &&
+    !RecruitmentPlan.SignedUp(row413,two413,[],[cancel413]) &&
+    !RecruitmentPlan.SignedUp(row413,two413,[new(row413.Name,11,7),new(other413.Name,21,7)],[cancel413]),
+    "multiple offers require an unambiguous matching row for signup status");
+var open413 = row413 with {Register=false, Enter=true, Seconds=11};
+watch413.Observe(open413);
+Check(!watch413.Confirmed && !watch413.Due(44000) && !watch413.OpenIfHidden(44000) &&
+    !watch413.Read([open413],[],[cancel413]),"warmup discards old status and waits at eleven seconds");
+open413 = open413 with { Seconds=10 };
+watch413.Observe(open413);
+Check(watch413.Due(45000) && watch413.OpenIfHidden(45000) &&
+    RecruitmentPlan.Pick(Request.Enter,open413,[open413],[],[new("입장",92,7)])==92,
+    "entry at ten seconds works after registration was confirmed");
+watch413.Sent(45100);
+Check(!watch413.OpenIfHidden(48500),"entry request does not reopen a closed window");
+watch413.Observe(other413);
+watch413.Unavailable(49000);
+var msg413 = watch413.Status;
+Check(watch413.Status.Contains("버튼 확인 필요") && !watch413.Due(49400) && watch413.Due(50000) && watch413.Status==msg413,
+    "unrecognized button message stable across polling frames");
+watch413.Read([other413],[],[cancel413]);
+watch413.Observe(other413 with { Seconds=55 });
+Check(!watch413.Confirmed && watch413.Due(55000), "new registration period for same event can sign up again");
+watch413.Reset();
+Check(!watch413.Waiting && !watch413.Due(60000),"stop clears signup state");
+
+Vector3 center413 = new(-200,0,-580);
+bool In413(bool battle, Vector3 at, int slot=2, ushort current=27, bool mounted=false) =>
+    CeAdmission.Inside(975,27,slot,current,battle,mounted,at,center413,25);
+Check(!In413(false,zero) && !In413(false,center413),"warmup cannot enable Auto on field or after teleport");
+Check(!In413(true,zero) && !In413(true,center413,-1) && !In413(true,center413,16) &&
+    !In413(true,center413,2,28) && !In413(true,center413,2,27,true),
+    "battle outside arena, invalid slot, mismatched event or mount cannot enable Auto");
+Check(!CeAdmission.Inside(975,27,2,27,true,false,zero,zero,25) &&
+    !CeAdmission.Inside(975,27,2,27,true,false,center413,new(float.NaN,0,1),25) &&
+    !CeAdmission.Inside(975,27,2,27,true,false,zero,center413,9999),
+    "missing or invalid markers and oversized ranges do not authorize field combat");
+Check(In413(true,center413) && CeAdmission.Inside(920,1,0,1,true,false,center413,center413,0),
+    "battle inside matching CE enables combat in both zones");
+List<Mode> commands413 = [];
+var modes413 = new Rotation(commands413.Add);
+foreach (var (battle,at) in new[]{ (false,zero),(false,center413),(true,center413),(true,center413),(true,zero) })
+    modes413.Set(In413(battle,at) ? Mode.Auto : Mode.Off);
+Check(commands413.SequenceEqual([Mode.Auto, Mode.Off]),"one Auto after verified battle and immediate Off on exit");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

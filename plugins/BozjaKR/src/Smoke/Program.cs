@@ -312,12 +312,26 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (!Equals(ipc.GetType().GetMethod("RequestDefense")!.Invoke(ipc, null), true) || !Stub.Defense) throw new Exception("missing defense");
     Console.WriteLine("PASS Manual override flags and separate 3-second DefenseSingle request");
     var set = rotation.GetType().GetMethod("Set")!;
-    for (int i = 0; i < 300; i++) set.Invoke(rotation, [Enum.Parse(set.GetParameters()[0].ParameterType, "Auto")]);
+    var gate413 = assembly.GetType("BozjaKR.CeAdmission")!.GetMethod("Inside")!;
+    var arena413 = new Vector3(-200,0,-580);
+    void Visit413(bool battle, Vector3 player)
+    {
+        bool arrived = (bool)gate413.Invoke(null,[975u,(ushort)27,0,(ushort)27,battle,false,player,arena413,25f])!;
+        set.Invoke(rotation, [Enum.Parse(set.GetParameters()[0].ParameterType, arrived ? "Auto" : "Off")]);
+    }
+    for (int i = 0; i < 100; i++) Visit413(false, i < 50 ? Vector3.Zero : arena413);
+    Visit413(true,Vector3.Zero);
+    if (!Stub.Sent.SequenceEqual(new byte[] { 3, 0 })) throw new Exception("Auto before verified entry");
+    Console.WriteLine("PASS field Manual to Off during CE wait, no Auto while outside or warming up");
+    for (int i = 0; i < 300; i++) Visit413(true,arena413);
+    Visit413(true,Vector3.Zero);
+    if (!Stub.Sent.SequenceEqual(new byte[] { 3, 0, 1, 0 })) throw new Exception("Auto did not stop after leaving CE");
+    Console.WriteLine("PASS one Auto inside battle, Off outside before plugin disposal");
     Console.WriteLine("PASS 600 mock field ticks and 300 mock CE ticks");
 }
 if (!Stub.History.Contains("remove_OpenMainUi") || !Stub.History.Contains("remove_OpenConfigUi") || !Stub.History.Contains("RemoveHandler") || !Stub.History.Contains("remove_Update") || !Stub.History.Contains("remove_Draw")) throw new Exception("disposal");
 Console.WriteLine("PASS handler removal");
-if (!Stub.Sent.SequenceEqual(new byte[] { 3, 1, 0 })) throw new Exception("bad RSR mode sequence");
+if (!Stub.Sent.SequenceEqual(new byte[] { 3, 0, 1, 0 })) throw new Exception("bad RSR mode sequence");
 Console.WriteLine("PASS mock RSR IPC bytes: " + string.Join(", ", Stub.Sent));
 
 public class Stub : DispatchProxy
