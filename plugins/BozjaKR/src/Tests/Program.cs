@@ -1001,22 +1001,22 @@ Check(!watch413.Waiting && !watch413.Due(60000),"stop clears signup state");
 
 Vector3 center413 = new(-200,0,-580);
 bool In413(bool battle, Vector3 at, int slot=2, ushort current=27, bool mounted=false) =>
-    CeAdmission.Inside(975,27,slot,current,battle,mounted,at,center413,25);
-Check(!In413(false,zero) && !In413(false,center413),"warmup cannot enable Auto on field or after teleport");
+    CeAdmission.Inside(975,27,slot,current,!battle,battle,mounted,at,center413,25);
+Check(!In413(false,zero) && In413(false,center413),"warmup enables Auto only at verified arena");
 Check(!In413(true,zero) && !In413(true,center413,-1) && !In413(true,center413,16) &&
     !In413(true,center413,2,28) && !In413(true,center413,2,27,true),
     "battle outside arena, invalid slot, mismatched event or mount cannot enable Auto");
-Check(!CeAdmission.Inside(975,27,2,27,true,false,zero,zero,25) &&
-    !CeAdmission.Inside(975,27,2,27,true,false,center413,new(float.NaN,0,1),25) &&
-    !CeAdmission.Inside(975,27,2,27,true,false,zero,center413,9999),
+Check(!CeAdmission.Inside(975,27,2,27,false,true,false,zero,zero,25) &&
+    !CeAdmission.Inside(975,27,2,27,false,true,false,center413,new(float.NaN,0,1),25) &&
+    !CeAdmission.Inside(975,27,2,27,false,true,false,zero,center413,9999),
     "missing or invalid markers and oversized ranges do not authorize field combat");
-Check(In413(true,center413) && CeAdmission.Inside(920,1,0,1,true,false,center413,center413,0),
+Check(In413(true,center413) && CeAdmission.Inside(920,1,0,1,false,true,false,center413,center413,0),
     "battle inside matching CE enables combat in both zones");
 List<Mode> commands413 = [];
 var modes413 = new Rotation(commands413.Add);
 foreach (var (battle,at) in new[]{ (false,zero),(false,center413),(true,center413),(true,center413),(true,zero) })
     modes413.Set(In413(battle,at) ? Mode.Auto : Mode.Off);
-Check(commands413.SequenceEqual([Mode.Auto, Mode.Off]),"one Auto after verified battle and immediate Off on exit");
+Check(commands413.SequenceEqual([Mode.Auto, Mode.Off]),"one Auto after verified entry and immediate Off on exit");
 
 // Realistic spacing: the second enemy can be outside the leash while the player is inside.
 static Quarry Ranged414(ulong id, float x, bool ours=false) =>
@@ -1243,8 +1243,8 @@ Check(Act417(idle417,3999)==Request.None && Act417(idle417,4000)==Request.Enter,
     "no duplicate entry while waiting for transfer, failed entry can retry");
 Check(CeAdmission.AtArena(975,27,2,27,false,center413,center413,25) &&
     !CeAdmission.AtArena(975,27,2,27,false,zero,center413,25) &&
-    !CeAdmission.AtArena(975,27,2,28,false,center413,center413,25) && !In413(false,center413),
-    "warmup arrival stops entry clicks but never enables RSR Auto");
+    !CeAdmission.AtArena(975,27,2,28,false,center413,center413,25) && In413(false,center413),
+    "warmup arrival stops entry clicks and enables Auto");
 var watch500 = new RouteWatch();
 bool cycles500=false;
 for(int i=0;i<7;i++) cycles500 |= watch500.Loop(new(0,0,i%2==0?0:3),end,i*220);
@@ -1369,6 +1369,66 @@ Check(crowd500.Choose(helldiver411,busy500,[busy500,dense500,dense500+Vector3.Un
 crowd500.Next(2000);
 Check(crowd500.Choose(helldiver411,busy500,[dense500,dense500+Vector3.UnitZ],3000,30)!=other500,
     "patrol avoids immediate return to depleted group");
+// Korean finder with the Dalriada already underway and a CE below it.
+Offer belias502 = new(26,"모조 마인 'IV군단 벨리아스'",false,true,84,false);
+Offer raid502 = new(32,"기함 달리아다 공략전",false,false,1458,false);
+List<Offer> offers502 = [raid502,belias502];
+List<Widget> rows502 = [new(raid502.Name,1,7,Y:121),new("모조 마인 ‘Ⅳ군단 벨리아스’",2,7,Y:244)];
+List<Widget> click502 = [new("전투 중",3,7,false,202),new("전투 입장",4,7,true,325)];
+nint Button502() => RecruitmentPlan.Pick(Request.Enter,belias502,offers502,rows502,click502);
+Check(RecruitmentPlan.Choose(975,offers502,0)==belias502 && belias502.Ready && Button502()==4,
+    "KR Belias at 84s, below a raid in progress, shared UI parent");
+offers502.Reverse();
+Check(Button502()==4 && RecruitmentPlan.Pick(Request.Enter,belias502,[belias502],[],[new("전투\n 입장",4,1)])==4,
+    "layout independent of data order, wrapped Korean button");
+click502.Add(new("전투 입장",5,7,true,201));
+Check(Button502()==4,"ignore unrelated entry button above Belias");
+click502[1]=click502[1] with {Enabled=false};
+Check(Button502()==0,"disabled own button cannot redirect to another engagement");
+click502[1]=click502[1] with {Enabled=true};
+click502.Add(new("전투 입장",6,7,true,324));
+Check(Button502()==0,"ambiguous buttons in same entry refused");
+click502.RemoveAt(3);
+rows502.RemoveAt(0);
+Check(Button502()==0,"no guessing from a missing title");
+string prompt502="'모조 마인 'IV군단 벨리아스'' 전투에 입장하시겠습니\n까?";
+Check(Requests.Matches(prompt502,belias502.Name,Request.Enter) &&
+    Requests.EntryPrompt(prompt502,"모조 마인 ‘Ⅳ군단 벨리아스’"), "confirm KR entry, including wrapped or already-open exact prompt");
+Check(!Requests.EntryPrompt(prompt502,raid502.Name) && !Requests.EntryPrompt(prompt502,"벨리아스") &&
+    !Requests.Matches(prompt502,"벨리아스",Request.Enter) && !Requests.EntryPrompt(prompt502.Replace("입장","참가 취소"),belias502.Name),
+    "reject wrong event, partial names and cancellations");
+Check(!CeAdmission.Inside(975,26,2,26,false,false,false,center413,center413,25) &&
+    !In413(false,center413,2,28) && !In413(false,center413,2,27,true),
+    "registration, wrong slot and mounted warmup never start Auto");
+Check(EngagementTarget.Eligible(26,0x31C8,0,12,25,false,false) &&
+    !EngagementTarget.Eligible(26,0x31C7,0,2,25,true,true) && !EngagementTarget.Eligible(26,0x31C8,0,40,25,true,true) &&
+    !EngagementTarget.Eligible(26,0x31C8,1738,12,25,true,true),"select Belias in arena, reject field enemies and other bosses");
+Check(!EngagementTarget.Eligible(27,17,0,10,25,false,true) && !EngagementTarget.Eligible(27,17,0,10,25,true,false) &&
+    EngagementTarget.Eligible(27,17,0,10,25,true,true),"wave target requires combat and enmity");
+List<string> ai502 = [];
+var manager502 = new EngagementAi(c=>{ai502.Add(c);return true;});
+for(int i=0;i<200;i++) manager502.Update(In413(i>99, i<25 || i>175 ? zero : center413),i*100);
+Check(ai502.SequenceEqual(["/bmrai on","/bmrai off"]),"one AI start after arrival, no toggle at pull, one stop after exit");
+int fails502=0;
+var retry502 = new EngagementAi(_=>++fails502>1);
+Check(!retry502.Update(true,100) && !retry502.Update(true,3099) && retry502.Update(true,3100) && fails502==2,
+    "failed AI request backs off before retry");
+Check(CampRoute.StartPointPrompt(975,"자트노르 고원\n시작 지점으로 돌아가시겠습니까?") &&
+    CampRoute.StartPointPrompt(920,"보즈야 남부전선 시작 지점으로 돌아가시겠습니까?") &&
+    !CampRoute.StartPointPrompt(975,"보즈야 남부전선 시작 지점으로 돌아가시겠습니까?") &&
+    !CampRoute.StartPointPrompt(975,"임무를 포기하고 시작 지점으로 돌아가시겠습니까?"),"only exact current zone return prompts");
+Check(CampRoute.AwayAfterCe(975,26,3) && !CampRoute.AwayAfterCe(975,27,3) &&
+    !CampRoute.AwayAfterCe(975,18,3) && !CampRoute.AwayAfterCe(975,32,3) &&
+    !CampRoute.AwayAfterCe(975,26,2) && CampRoute.AwayAfterCe(920,1,2),"return only from a different sector");
+
+var route502 = new CampRoute();
+var base502 = Rules.Pads(975)[0];
+var camp502 = Rules.Pads(975)[3];
+Check(route502.Next(975,camp502,Rules.Pads(975)[2].Position,CampRoute.AwayAfterCe(975,26,3),10).Step==CampStep.Return &&
+    route502.Next(975,camp502,base502.Position+Vector3.UnitX*3,false,2000).Step==CampStep.Settle &&
+    route502.Next(975,camp502,base502.Position+Vector3.UnitX*3,false,2500).Step==CampStep.Transfer &&
+    route502.Next(975,camp502,camp502.Position,false,5000).Step==CampStep.Arrived,
+    "Belias in sector 2 returns via the starting point to selected sector 3");
 class FakePresets : IPresets
 {
     public List<string> History = new();

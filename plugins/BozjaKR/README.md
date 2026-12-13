@@ -16,11 +16,13 @@
 
 [설치](#설치) · [자동 모드](#자동-모드) · [사냥 모드](#사냥-모드) · [명령어](#명령어) · [문의](#문의)
 
-### 최신 변경 사항 · 0.5.1
+### 최신 변경 사항 · 0.5.2
 
-메인 창에서 활동 구역과 자주 쓰는 설정을 한눈에 볼 수 있도록 **빠른 설정** 아래의 바로가기 버튼 네 개를 없앴습니다. 일반 돌발, 비상 교전, 사냥 모드, 전투 설정은 창 오른쪽 위 **톱니바퀴**를 누르거나 `/bzkr config`를 입력해 열 수 있습니다.
+비상 교전을 신청한 뒤 보즈야 임무 찾기 창만 열어 둔 채 입장하지 않던 문제를 수정했습니다. 공략전과 비상 교전이 함께 표시돼도 선택한 교전의 **전투 입장** 버튼을 찾고, 확인창에 같은 교전 이름이 나오면 **예**를 누릅니다.
 
-메뉴와 상태 안내에서 **사냥 모드**, **비상 교전**, **BossMod Reborn** 등의 명칭을 통일했습니다. 설정 창에는 설치된 버전이 표시됩니다. 기존 설정과 이동·전투 방식은 그대로 유지됩니다.
+전장에 도착하면 준비 시간부터 RSR **Auto**로 전환하고 BossMod Reborn AI를 켜도록 요청합니다. 보스가 아직 선택되지 않는 상태라면 선택할 수 있을 때까지 기다립니다.
+
+다른 구역의 교전을 마치면 시작 지점 복귀를 확인한 뒤 선택한 거점으로 돌아옵니다. 선택한 구역에서 끝났다면 그 자리에서 다음 활동을 찾습니다.
 
 ### 설치
 
@@ -59,7 +61,10 @@
 
 - 일반 돌발에 참여하고 있지 않으면 입장이 가능해지는 대로 들어갑니다.
 - 일반 돌발에 참여 중이면 비상 교전 시작 약 10초 전에 입장합니다. 돌발이 먼저 끝나면 바로 입장합니다.
-- 입장 대기 중에는 필드에서 RSR **Auto**를 켜지 않습니다. 교전 구역에 도착하고 전투가 시작된 것을 확인한 뒤에 켭니다.
+- 입장 대기 중에는 필드에서 RSR **Auto**를 켜지 않습니다. 캐릭터의 교전 참가 정보와 전장 내 위치를 함께 확인하면 준비 시간에도 바로 켭니다.
+- **설정 → 전투 → 비상 교전 입장 시 BossMod Reborn AI 켜기**는 기본으로 켜져 있습니다. 자동 회피 및 전투 이동을 사용하면 입장 시 `/bmrai on`을 보내고 요청이 접수되면 교전 종료나 중지 시 `/bmrai off`를 보냅니다. 기존 AI 사용 여부는 확인할 수 없으므로 직접 관리하는 분은 이 옵션을 꺼 주세요.
+- 보스를 지정할 수 있는 교전은 대상이 나타나면 선택합니다. 여러 무리가 등장하는 일부 교전은 전투 시작 후 적개심 목록에서 전장 안의 적을 찾습니다.
+- 예를 들어 3구역을 선택하고 2구역의 벨리아스를 마치면 **시작 지점으로 돌아가시겠습니까?**에 **예**를 누른 뒤 3구역 에테라이트로 이동합니다. 3구역 교전을 마치면 복귀하지 않습니다.
 
 모집창이나 확인창에서 교전 이름과 버튼을 구분할 수 없으면 직접 신청하거나 입장해야 할 수 있습니다. 자동 회피는 BossMod Reborn이 인식하는 공격에 한해 작동합니다. 돌발의 NPC 대화와 물자 납품은 지원하지 않습니다.
 
@@ -112,7 +117,7 @@
 
 BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the Southern Bozjan Front and Zadnor on the Korean client.
 
-**Latest update · 0.5.1** removes the four shortcuts from Quick Settings and standardizes Korean labels. The settings window now shows the installed version. The gear icon and `/bzkr config` still open all settings. Your preferences and combat behavior are unchanged.
+**Latest update · 0.5.2** fixes the Korean **전투 입장** button and confirmation dialog when multiple events are listed. RSR Auto starts on verified arrival. The plugin selects the boss once targetable and returns to the preferred camp only after an engagement in another sector.
 
 ### Setup
 
@@ -123,7 +128,7 @@ BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the So
 ### Using the plugin
 
 - **Auto mode (자동 모드)** searches your selected sector for skirmishes. Selecting an unlocked camp travels there immediately. The optional proof exchange spends 20 million mettle for three proofs in Zadnor.
-- **Critical Engagements** are joined as soon as entry opens unless a skirmish is in progress. In that case the plugin waits until the skirmish ends or about 10 seconds remain before the engagement begins, whichever comes first. RSR Auto requires confirmed arrival and battle start.
+- **Critical Engagements** are joined as soon as entry opens unless a skirmish is in progress. In that case the plugin waits until the skirmish ends or about 10 seconds remain before the engagement begins, whichever comes first. RSR Auto starts once the local event slot and arena position match, including during warmup. BossMod Reborn AI control sends `/bmrai on` on arrival and `/bmrai off` on exit. Disable **비상 교전 입장 시 BossMod Reborn AI 켜기** under **전투** if you manage AI yourself.
 - **Hunting mode (사냥 모드)** runs separately. Stop Auto mode, select a sector and target, then press **사냥 시작**. The default pull target is five enemies. Set **목표 마릿수** to one for single targets.
 - **`/bzkr`** toggles the main window. Use **`/bzkr stop`** to stop automation. Closing the window leaves it running. Submitted applications and travel requests may still complete.
 
@@ -149,7 +154,7 @@ This experimental build has not been tested in a live game session. Third-party 
 BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 라이선스](NOTICE.md)에서 출처를 확인할 수 있습니다. 게임과 외부 플러그인의 라이브러리는 배포 파일에 포함하지 않습니다.
 
 - [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c) · UI 테마와 위젯을 수정해 사용했습니다. [MIT 라이선스](Ocelot-LICENSE.txt)
-- [BossMod Reborn 30dea8f](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/30dea8fa2589a7c1a0fcc6ee1a3a640ac5d9959f) · 이동 프리셋 및 위험 위치 IPC
+- [BossMod Reborn 30dea8f](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/30dea8fa2589a7c1a0fcc6ee1a3a640ac5d9959f) · 이동 프리셋, 위험 위치 IPC, AI 명령 및 비상 교전 보스 ID
 - https://github.com/FFXIV-CombatReborn/RotationSolverReborn
 - https://github.com/awgil/ffxiv_navmesh
 - https://github.com/NightmareXIV/Lifestream (CustomAethernet 거점 좌표, IPC)
@@ -161,6 +166,6 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 
 ### 검증 결과
 
-[로직 테스트 478개](verification/test0501.txt)와 [한국판 Dalamud 모의 점검 58개](verification/smoke0501.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
+[로직 테스트 494개](verification/test0502.txt)와 [한국판 Dalamud 모의 점검 59개](verification/smoke0502.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
 
 </details>

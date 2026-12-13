@@ -36,6 +36,9 @@ public unsafe partial class Plugin : IDalamudPlugin
     readonly Rotation rotation;
     readonly Presets presets;
     readonly Dodge dodge;
+    readonly EngagementAi ceAi;
+    bool bossAcquired;
+    long nextBossCheck, ceReturnUntil;
     readonly Defense defense = new();
     bool run, home, away, returning;
     uint map;
@@ -86,7 +89,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             else reserve.Release();
             services.SetRotation(mode);
         }) { Manual = settings.Manual };
-        presets = new(api); dodge = new(presets);
+        presets = new(api); dodge = new(presets); ceAi = new(command => cmds.ProcessCommand(command));
         mainWindow = new(this, false);
         configWindow = new(this, true);
         windows.AddWindow(mainWindow);
@@ -123,13 +126,14 @@ public unsafe partial class Plugin : IDalamudPlugin
         try { EndFarm(); } catch (Exception e) { state = e.Message; farming = 0; }
         ResetProofs();
         patrols.Reset(); farmWindow.Reset(); circuit.Reset(); farmEntry.Reset(); activeFarm = null;
+        ceAi.Update(false, Environment.TickCount64);
         dodge.Release();
         ResetAdvance();
         reserve.Release();
         if (run) journal.Add("실행","중지",Environment.TickCount64);
         preview.Reset(); pace.Reset(); sites.Reset(); travel.ResetHistory();
         selection.Reset(); filtered = overrideOnce = 0;
-        run = false; next = fastCheck = 0; ClearSelection(); ceLast = travelWait = confirmUntil = 0; returning = away = home = false; ce.Reset();
+        run = false; next = fastCheck = ceReturnUntil = 0; ClearSelection(); ceLast = travelWait = confirmUntil = 0; returning = away = home = false; ce.Reset();
         chase.Reset(); approach.Reset(); transfers.Reset(); campRoute.Reset(); dismountStarted = emptySince = 0; mount.Reset();
         state = "중지";
         try { travel.Stop(); } catch (Exception e) { state = e.Message; }
@@ -185,7 +189,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 travel.Stop(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now);
                 return;
             }
-            if (me.IsDead) { ResetProofs(); EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
+            if (me.IsDead) { ceAi.Update(false, now); ResetProofs(); EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
             bool detourDue = travel.DetourDue(now);
             if (now < fastCheck && !detourDue) return;
             // Wait at most one short poll when entering or replacing a dead target.
@@ -209,13 +213,14 @@ public unsafe partial class Plugin : IDalamudPlugin
             bool localCe = current != null && Rules.Regular(map, current->DynamicEventId) &&
                 current->DynamicEventId == container->CurrentEventId;
             bool insideCe = localCe && CeAdmission.Inside(map, current->DynamicEventId, container->CurrentEventIndex,
-                container->CurrentEventId, current->State == DynamicEventState.Battle, cond[ConditionFlag.Mounted],
+                container->CurrentEventId, current->State == DynamicEventState.Warmup, current->State == DynamicEventState.Battle, cond[ConditionFlag.Mounted],
                 pos, current->MapMarker.Position, current->MapMarker.Radius);
             if (!insideCe && rotation.Active == Mode.Auto) rotation.Set(Mode.Off);
             if (insideCe)
             {
                 if (ceLast == 0)
                 {
+                    bossAcquired = false; nextBossCheck = 0;
                     if (targets.Target is IBattleNpc) targets.Target = null;
                     if (targets.SoftTarget is IBattleNpc) targets.SoftTarget = null;
                     ResetProofs(); EndFarm(); ResetAdvance(); emptySince = 0; ce.Reset();
@@ -223,18 +228,39 @@ public unsafe partial class Plugin : IDalamudPlugin
                     returning = false; mount.Reset();
                 }
                 travel.Stop(); ClearSelection(); ceLast = now;
-                away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
+                away = CampRoute.AwayAfterCe(map, current->DynamicEventId, pad!.Area);
+                ceReturnUntil = 0;
                 home = false;
                 state = "비상 교전 · " + current->Name.ToString();
                 bool participate = !settings.BlockedCes.Contains(current->DynamicEventId) &&
                     FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
-                Guard(pos, now); rotation.Set(participate ? Mode.Auto : Mode.Off); return;
+                if (participate)
+                    AcquireBoss(current->DynamicEventId, current->MapMarker.Position, current->MapMarker.Radius,
+                        current->State == DynamicEventState.Battle, now);
+                rotation.Set(participate ? Mode.Auto : Mode.Off);
+                bool useAi = participate && settings.Dodge && settings.CeAi;
+                if (useAi && ceAi.Starting(now)) dodge.Release();
+                if (!ceAi.Update(useAi, now)) Guard(pos, now);
+                ce.Info = participate ? (bossAcquired ? "교전 대상 선택 완료" : "교전 대상 확인 중") : "자동 전투 제외";
+                return;
             }
+            if (ceAi.Started) ceAi.Update(false, now);
             if (ceLast != 0)
             {
                 Guard(pos, now); rotation.Set(Mode.Off);
                 if (now - ceLast < 2500) return;
-                ceLast = 0; home = away; travelWait = 0;
+                ceLast = 0; home = away; travelWait = 0; ce.Info = "";
+                ceReturnUntil = away ? now + 20000 : 0;
+            }
+            // The game can already have opened the return prompt before
+            // our own Return action. Only accept the exact current zone.
+            if (home && away && now < ceReturnUntil && !Rules.AtBase(map, pos) &&
+                Recruitment.Confirm(gui, s => CampRoute.StartPointPrompt(map, s)))
+            {
+                ceReturnUntil = confirmUntil = 0;
+                returning = true; travelWait = now + 12000;
+                state = "비상 교전 종료 · 시작 지점 복귀 중";
+                return;
             }
             if (proofs.Talking)
             {
@@ -245,20 +271,16 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (!register && (ce.Info.Length > 0 || ce.Pending)) ce.Reset();
             // A local warmup slot may be assigned before teleport. Keep polling
             // until the local slot AND the player's position confirm arrival.
-            bool arrived = localCe && current->State == DynamicEventState.Warmup &&
-                CeAdmission.AtArena(map, current->DynamicEventId, container->CurrentEventIndex, container->CurrentEventId,
-                    cond[ConditionFlag.Mounted], pos, current->MapMarker.Position, current->MapMarker.Radius);
-            bool fighting = register && !arrived && InSkirmish();
-            bool entering = register && !arrived &&
+            bool fighting = register && InSkirmish();
+            bool entering = register &&
                 (ce.Poll(map, now, settings.BlockedCes, activeFarm, fighting) || ce.Entering(now));
             bool waiting = localCe && (current->State == DynamicEventState.Battle ||
-                (current->State == DynamicEventState.Warmup && (arrived || !fighting || ce.Imminent))) &&
+                (current->State == DynamicEventState.Warmup && (!fighting || ce.Imminent))) &&
                 !settings.BlockedCes.Contains(current->DynamicEventId) &&
                 FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
             if (entering || waiting)
             {
                 overrideOnce = 0;
-                if (arrived) ce.Info = "전장 도착 · 전투 시작 대기";
                 bool field = rotation.InField;
                 EndFarm(); ResetAdvance(); travel.Stop();
                 rotation.Set(Mode.Off);
@@ -314,6 +336,26 @@ public unsafe partial class Plugin : IDalamudPlugin
         blockedStep = hazard.HasValue && hazard.Value != pos ? hazard : null;
         return hazard.HasValue;
     }
+    void AcquireBoss(ushort id, Vector3 center, float radius, bool battle, long now)
+    {
+        // Wait for a selectable enemy. Once acquired, leave mechanic swaps to
+        // RSR/the player, but retry if the target disappears between waves.
+        if (now < nextBossCheck) return;
+        nextBossCheck = now + 150;
+        if (bossAcquired && targets.Target is IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 } target &&
+            target.StatusFlags.HasFlag(StatusFlags.Hostile)) return;
+        var mobs = Hostiles();
+        bossAcquired = false;
+        if (id is 17 or 27) ReadAggro(battle);
+        float extent = CeAdmission.Extent(radius);
+        var boss = mobs.Where(m => m.CurrentHp > 0 && EngagementTarget.Eligible(id, m.BaseId, MobId(m),
+                Arrival.Horizontal(center, m.Position), extent, battle, aggro.Contains(m.EntityId)))
+            .OrderByDescending(m => m.MaxHp).ThenBy(m => Arrival.Horizontal(center, m.Position)).FirstOrDefault();
+        if (boss == null) return;
+        if (targets.SoftTarget != null) targets.SoftTarget = null;
+        if (targets.Target?.GameObjectId != boss.GameObjectId) targets.Target = boss;
+        bossAcquired = true;
+    }
     bool Guard(Vector3 pos, long now)
         => dodge.Update(settings.Dodge, float.PositiveInfinity, Danger(pos), now);
     void ReturnHome(Vector3 pos, long now)
@@ -323,7 +365,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (Rules.Arrived(target, pos))
         {
             mount.Reset();
-            returning = home = away = false;
+            returning = home = away = false; ceReturnUntil = 0;
             travel.Stop(); campRoute.Reset(); transfers.Reset();
             travelWait = confirmUntil = 0;
             state = $"{destination} 에테라이트 도착";
@@ -331,11 +373,17 @@ public unsafe partial class Plugin : IDalamudPlugin
         }
         if (cond[ConditionFlag.InCombat]) { travel.Stop(); state = "전투 종료 대기"; return; }
         if (!transfers.Allow(now) && now >= travelWait) { Stop(); state = "거점 이동 실패 · 에테라이트 해금, Lifestream 및 데존 확인"; Show(); return; }
-        if (now < confirmUntil && Recruitment.Confirm(gui, s => !s.Contains("취소") && (s.Contains("데존") || s.Contains("귀환하시겠") || s.Contains("귀환하겠")))) confirmUntil = 0;
+        if (returning && now < confirmUntil && Recruitment.Confirm(gui, s => CampRoute.StartPointPrompt(map, s) ||
+            (!s.Contains("취소") && (s.Contains("데존") || s.Contains("귀환하시겠") || s.Contains("귀환하겠")))))
+        {
+            ceReturnUntil = confirmUntil = 0;
+            state = "시작 지점 복귀 중";
+            return;
+        }
         bool atBase = Rules.AtBase(map, pos);
         if (atBase)
         {
-            away = false;
+            away = false; ceReturnUntil = 0;
             if (returning) { travelWait = confirmUntil = 0; returning = false; }
         }
         if (now < travelWait) return;
@@ -380,7 +428,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         var existing = gui.GetAddonByName<FFXIVClientStructs.FFXIV.Client.UI.AddonSelectYesno>("SelectYesno");
         if (existing != null && existing->IsVisible) return;
         if (am != null && am->GetActionStatus(ActionType.GeneralAction, 8) == 0 && am->UseAction(ActionType.GeneralAction, 8))
-        { transfers.Sent(); returning = true; confirmUntil = now + 5000; travelWait = now + 12000; state = "데존 시전"; }
+        { transfers.Sent(); returning = true; confirmUntil = now + 12000; travelWait = now + 12000; state = "데존 시전"; }
     }
     static ushort MobId(IBattleNpc m) => ((Obj*)m.Address)->FateId;
     bool Dismount(long now, bool rolling = false)

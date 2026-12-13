@@ -12,6 +12,20 @@ internal sealed class CampRoute
     uint near;
     long since;
 
+    public static bool AwayAfterCe(uint zone, ushort id, int preferred)
+    {
+        int area = Sector.Ce(zone, id);
+        return preferred is >= 1 and <= 3 && area > 0 && area != preferred;
+    }
+
+    public static bool StartPointPrompt(uint zone, string prompt)
+    {
+        string text = RecruitmentPlan.Clean(prompt);
+        if (text.EndsWith('?')) text = text[..^1];
+        return (zone, text) is (975, "자트노르고원시작지점으로돌아가시겠습니까")
+            or (920, "보즈야남부전선시작지점으로돌아가시겠습니까");
+    }
+
     public static bool CanSelect(bool active, long ceLast, long waitUntil, long now)
         => !active || (ceLast == 0 && now >= waitUntil);
 

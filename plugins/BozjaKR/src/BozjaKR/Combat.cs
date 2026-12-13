@@ -152,3 +152,59 @@ internal sealed class InterruptPlan
         next = now + 800;
     }
 }
+
+// The AI command controls movement separately from the field presets.
+// BossMod Reborn exposes no reliable "AI enabled" query. Use explicit
+// commands, never Toggle, and pair OFF only with an accepted ON.
+internal sealed class EngagementAi(Func<string, bool> send)
+{
+    public bool Started { get; private set; }
+    public string Status { get; private set; } = "";
+    long retry;
+    bool requested;
+    public bool Starting(long now) => !Started && (!requested || now >= retry);
+    public bool Update(bool enable, long now)
+    {
+        if (requested != enable) { requested = enable; retry = 0; Status = ""; }
+        if (Started == enable || now < retry) return Started;
+        try
+        {
+            if (send(enable ? "/bmrai on" : "/bmrai off"))
+            {
+                Started = enable;
+                Status = enable ? "AI 켜기 요청 전송" : "";
+                retry = 0;
+                return Started;
+            }
+        }
+        catch { }
+        Status = enable ? "AI 켜기 요청 실패" : "AI 끄기 요청 실패";
+        retry = now + 3000;
+        return Started;
+    }
+}
+
+internal static class EngagementTarget
+{
+    // DynamicEvent ID -> primary BNpcBase ID, checked against the
+    // BossMod Reborn CriticalEngagement modules (30dea8f).
+    public static uint Boss(ushort id) => id switch
+    {
+        1 => 0x2E2F, 2 => 0x2E66, 3 => 0x2DBD, 5 => 0x2DA7,
+        6 => 0x2DBB, 7 => 0x2E68, 9 => 0x2E75, 10 => 0x2E14,
+        11 => 0x2ECF, 13 => 0x2DB5, 14 => 0x2E8C, 15 => 0x2DCB,
+        18 => 0x31A0, 20 => 0x2E35, 21 => 0x31CC, 22 => 0x31C7,
+        24 => 0x319A, 25 => 0x319C, 26 => 0x31C8, 28 => 0x31D0,
+        29 => 0x2DD2, 30 => 0x31C9,
+        _ => 0
+    };
+    // For wave encounters without a known primary actor, wait for combat
+    // and consider only active enemies from the player's enmity list.
+    public static bool Eligible(ushort id, uint npc, ushort fate, float distance, float extent,
+        bool battle, bool engaged)
+    {
+        if (fate != 0 || !float.IsFinite(distance) || distance > extent) return false;
+        uint boss = Boss(id);
+        return boss != 0 ? npc == boss : id is 17 or 27 && battle && engaged;
+    }
+}

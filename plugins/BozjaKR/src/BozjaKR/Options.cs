@@ -70,6 +70,7 @@ public sealed class Options : IPluginConfiguration
     public Dictionary<ushort, FarmSpot> FarmSpots = new();
     public uint MountId;
     public uint SouthernCamp, ZadnorCamp;
+    public bool CeAi = true;
     public bool Manual = true, Dodge = true, Defense = true;
     public bool ReserveInterrupts = true;
     public int DefenseHp = 55;

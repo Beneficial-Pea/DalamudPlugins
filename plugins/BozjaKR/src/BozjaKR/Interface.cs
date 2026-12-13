@@ -211,7 +211,7 @@ public unsafe partial class Plugin
             ImGui.TextUnformatted($"다음 돌발 · {(advance.Next.Preparing ? "준비 중" : "연계 예상")} · {upcomingName}");
         }
         if (rotation.InField) CombatStatus();
-        else if (run && settings.Dodge && !Compact) ImGui.TextWrapped("BossMod Reborn · " + dodge.Status);
+        else if (run && settings.Dodge && !Compact) ImGui.TextWrapped("BossMod Reborn · " + (ceLast != 0 && ceAi.Status.Length > 0 ? ceAi.Status : dodge.Status));
         if (settings.ShowCounters) ImGui.TextUnformatted($"경로 {travel.Moves}  ·  복구 {travel.Recoveries}  ·  RSR 전환 {rotation.Commands}");
         if (Compact) return;
         ImGui.Separator();
@@ -395,8 +395,13 @@ public unsafe partial class Plugin
                 {
                     bool manual = Switch("rotation", settings.Manual ? 0 : 1, "Manual", "Henched") == 0;
                     if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
-                    ImGui.TextWrapped("참여 중인 돌발의 적만 선택합니다. 비상 교전은 전장에 입장하고 전투가 시작되면 Auto로 전환합니다.");
+                    ImGui.TextWrapped("참여 중인 돌발의 적만 선택합니다. 비상 교전은 전장에 도착하면 바로 Auto로 전환합니다.");
                     dirty |= ImGui.Checkbox(ControlLabel("BossMod Reborn 자동 회피 및 전투 이동", "Dodge"), ref settings.Dodge);
+                    if (settings.Dodge)
+                    {
+                        dirty |= ImGui.Checkbox(ControlLabel("비상 교전 입장 시 BossMod Reborn AI 켜기", "CeAi"), ref settings.CeAi);
+                        if (ImGui.IsItemHovered()) ImGui.SetTooltip("전장 도착 시 /bmrai on, 교전 종료 또는 중지 시 /bmrai off를 보냅니다. 직접 관리하려면 꺼 주세요.");
+                    }
                     dirty |= ImGui.Checkbox(ControlLabel("바위사역마 시전 차단을 위해 말참견과 비열한 기습 사용 제한", "ReserveInterrupts"), ref settings.ReserveInterrupts);
                     if (settings.ReserveInterrupts)
                     {

@@ -163,10 +163,12 @@ record struct Offer(ushort Id, string Name, bool Register, bool Enter, uint Seco
 {
     public bool Ready => Enter && Rules.Enter(Seconds, InSkirmish);
 }
-record struct Widget(string Text, nint Node, nint Group, bool Enabled = true);
+record struct Widget(string Text, nint Node, nint Group, bool Enabled = true, float Y = float.NaN);
 static class RecruitmentPlan
 {
-    public static string Clean(string s) => string.Concat(s.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
+    public static string Clean(string s) => string.Concat(s.Normalize(System.Text.NormalizationForm.FormKC)
+        .Where(c => !char.IsWhiteSpace(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format))
+        .Replace('‘', (char)39).Replace('’', (char)39).ToLowerInvariant();
     public static Offer Choose(uint map, List<Offer> offers, ushort selected, IReadOnlySet<ushort>? blocked = null, SummonChain? farm = null)
     {
         var eligible = offers.Where(o => FarmMode.Allows(farm, true, o.Id, true) && Rules.Regular(map, o.Id) && blocked?.Contains(o.Id) != true && (o.Register || o.Enter));
@@ -179,7 +181,7 @@ static class RecruitmentPlan
     {
         var possible = buttons.Where(b => b.Enabled).Where(b => action switch
         {
-            Request.Enter => Clean(b.Text) is "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "전장이동" or "전장입장" or "전투참가" or "commence" or "enter",
+            Request.Enter => Clean(b.Text) is "전투입장" or "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "전장이동" or "전장입장" or "전투참가" or "commence" or "enter",
             Request.Register => Clean(b.Text) is "참가신청" or "신청" or "등록" or "참전신청" or "register" or "requestdeployment",
             _ => false
         }).ToList();
@@ -202,10 +204,28 @@ static class RecruitmentPlan
         if (offers.Count == 1) return possible;
         // Never infer the row from array order or a lone enabled button.
         if (string.IsNullOrWhiteSpace(desired.Name)) return [];
-        var groups = labels.Where(l => l.Group != 0 && Clean(l.Text) == Clean(desired.Name)).Select(l => l.Group).Distinct().ToArray();
-        if (groups.Length != 1 || labels.Any(l => l.Group == groups[0] &&
-            offers.Any(o => o.Id != desired.Id && Clean(o.Name) == Clean(l.Text)))) return [];
-        return possible.Where(b => b.Group == groups[0]).ToList();
+        var titles = labels.Where(l => Clean(l.Text) == Clean(desired.Name)).ToList();
+        if (titles.Count != 1) return [];
+        var title = titles[0];
+        if (title.Group != 0 && !labels.Any(l => l.Group == title.Group &&
+            offers.Any(o => o.Id != desired.Id && Clean(o.Name) == Clean(l.Text))))
+        {
+            var grouped = possible.Where(b => b.Group == title.Group).ToList();
+            if (grouped.Count != 0) return grouped;
+        }
+        // Some layouts put all entries under a shared parent. Bound each row
+        // by live title positions, never by list order or a fixed screen point.
+        if (possible.Count == 0 || !float.IsFinite(title.Y)) return [];
+        var ys = new HashSet<float>();
+        float end = float.PositiveInfinity;
+        foreach (var row in offers)
+        {
+            if (string.IsNullOrWhiteSpace(row.Name)) return [];
+            var found = labels.Where(l => Clean(l.Text) == Clean(row.Name)).ToArray();
+            if (found.Length != 1 || !float.IsFinite(found[0].Y) || !ys.Add(found[0].Y)) return [];
+            if (found[0].Y > title.Y) end = Math.Min(end,found[0].Y);
+        }
+        return possible.Where(b => b.Y > title.Y && b.Y < end).ToList();
     }
 }
 
@@ -220,9 +240,10 @@ static class CeAdmission
         if (warmup is 0 or > 180) return shown;
         return shown is 0 or > 180 ? warmup : Math.Min(shown, warmup);
     }
-    public static bool Inside(uint map, ushort id, int slot, ushort localId, bool battle, bool mounted,
+    public static bool Inside(uint map, ushort id, int slot, ushort localId, bool warmup, bool battle, bool mounted,
         Vector3 position, Vector3 center, float radius)
-        => battle && AtArena(map, id, slot, localId, mounted, position, center, radius);
+        => (warmup || battle) && AtArena(map, id, slot, localId, mounted, position, center, radius);
+    public static float Extent(float radius) => radius is >= 15 and <= 45 ? radius : 30f;
     public static bool AtArena(uint map, ushort id, int slot, ushort localId, bool mounted,
         Vector3 position, Vector3 center, float radius)
     {
@@ -230,7 +251,7 @@ static class CeAdmission
             !float.IsFinite(center.LengthSquared()) || (center.X == 0 && center.Z == 0)) return false;
         // The radius may be zero. Account for corners of square arenas, but
         // never interpret a map-wide marker as proof of being inside.
-        float extent = radius is >= 15 and <= 45 ? radius : 30f;
+        float extent = Extent(radius);
         return Math.Abs(position.X - center.X) <= extent && Math.Abs(position.Z - center.Z) <= extent;
     }
 }

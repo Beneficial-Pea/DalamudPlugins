@@ -79,10 +79,22 @@ public sealed class Requests
     {
         previousId = id; previous = action; sent = now;
     }
+    // Recover a delayed or manually opened Korean dialog only for the
+    // currently eligible event. A partial title is never sufficient.
+    public static bool EntryPrompt(string prompt, string name)
+    {
+        var clean = RecruitmentPlan.Clean(prompt);
+        var title = RecruitmentPlan.Clean(name);
+        return title.Length >= 3 && (clean == $"'{title}'전투에입장하시겠습니까?" ||
+            clean == $"「{title}」전투에입장하시겠습니까?" || clean == $"{title}전투에입장하시겠습니까?");
+    }
     public static bool Matches(string prompt, string name, Request action)
     {
+        prompt = RecruitmentPlan.Clean(prompt);
+        name = RecruitmentPlan.Clean(name);
         if (name.Length < 3 || !prompt.Contains(name, StringComparison.Ordinal) ||
             new[] { "취소", "포기", "철회", "탈퇴", "이탈", "퇴장", "불참", "기권", "소모", "사용", "cancel", "withdraw", "leave" }.Any(w => prompt.Contains(w, StringComparison.OrdinalIgnoreCase))) return false;
+        if (action == Request.Enter && prompt.Contains("전투에입장")) return EntryPrompt(prompt, name);
         return action switch
         {
             Request.Register => prompt.Contains("신청") || prompt.Contains("등록") || prompt.Contains("register", StringComparison.OrdinalIgnoreCase),
