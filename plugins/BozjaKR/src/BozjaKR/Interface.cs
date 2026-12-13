@@ -14,6 +14,7 @@ namespace BozjaKR;
 
 public unsafe partial class Plugin
 {
+    static readonly string displayVersion = "v" + typeof(Plugin).Assembly.GetName().Version!.ToString(3);
     readonly WindowSystem windows = new("BozjaKR");
     readonly PanelWindow mainWindow, configWindow;
     readonly MenuState menu = new();
@@ -22,9 +23,9 @@ public unsafe partial class Plugin
         new("자동화","automation","자동 모드",FontAwesomeIcon.Play),
         new("자동화","movement","이동",FontAwesomeIcon.Running),
         new("자동화","combat","전투",FontAwesomeIcon.ShieldAlt),
-        new("활동 선택","fate","일반 교전",FontAwesomeIcon.Flag),
-        new("활동 선택","ce","긴급 교전",FontAwesomeIcon.Bolt),
-        new("활동 선택","farm","소환 몹 사냥",FontAwesomeIcon.Crosshairs),
+        new("활동 선택","fate","일반 돌발",FontAwesomeIcon.Flag),
+        new("활동 선택","ce","비상 교전",FontAwesomeIcon.Bolt),
+        new("활동 선택","farm","사냥 모드",FontAwesomeIcon.Crosshairs),
         new("일반","ui","화면",FontAwesomeIcon.Desktop),
         new("일반","deps","플러그인 연동",FontAwesomeIcon.Plug)];
     static readonly MenuTexts labels = new("설정 검색", "검색 결과 없음", "메뉴 접기", "메뉴 펼치기");
@@ -130,7 +131,7 @@ public unsafe partial class Plugin
         if (farm == null) settings.Remember(zone, camp.Name);
         else settings.SelectFarm(farm, true);
         dirty = true;
-        journal.Add("실행", $"{camp.Area}구역 · " + (farm == null ? "자동 모드 시작" : "몹팜 시작"),Environment.TickCount64);
+        journal.Add("실행", $"{camp.Area}구역 · " + (farm == null ? "자동 모드 시작" : "사냥 시작"),Environment.TickCount64);
         activeFarm = farm;
         pad = camp; map = zone; run = true; home = transfer;
         state = home ? "이동 준비" : farm == null ? "돌발 대기" : "밀집지 탐색";
@@ -145,12 +146,12 @@ public unsafe partial class Plugin
     {
         bool stop = activeFarm != null;
         using var disabled = ImRaii.Disabled((run && !stop) || (!stop && (zone is not (920 or 975) || client.TerritoryType != zone)));
-        if (!ImGuiComponents.IconButtonWithText(stop ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, stop ? "몹팜 중지" : "몹팜 시작")) return;
+        if (!ImGuiComponents.IconButtonWithText(stop ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, stop ? "사냥 중지" : "사냥 시작")) return;
         if (stop) { Stop(); return; }
         if (row == null)
         {
             selectFarmTab = true; selectAutoTab = false; expandOnEntry = true; Show();
-            state = "몹팜 탭에서 사냥할 몹을 선택해 주세요.";
+            state = "사냥 모드 탭에서 사냥 대상을 선택해 주세요.";
             return;
         }
         StartFromField(zone, FarmMode.Destination(row, settings.Camp(zone)), row);
@@ -158,7 +159,7 @@ public unsafe partial class Plugin
     string CampName(Rules.Pad camp) => data.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().GetRowOrDefault(camp.Name)?.Name.ToString() ?? $"#{camp.Name}";
     void DrawMain()
     {
-        TitleBarPill("BozjaKR", run ? activeFarm != null ? "몹팜 실행 중" : "자동 실행 중" : "대기", run ? OcelotTheme.GoldBright : OcelotTheme.Slate);
+        TitleBarPill("BozjaKR", run ? activeFarm != null ? "사냥 중" : "자동 실행 중" : "대기", run ? OcelotTheme.GoldBright : OcelotTheme.Slate);
         uint zone = client.TerritoryType;
         var camp = Activities.Preferred(zone, settings.Camp(zone));
         bool auto = run && activeFarm == null;
@@ -167,7 +168,7 @@ public unsafe partial class Plugin
             if (ImGuiComponents.IconButtonWithText(auto ? FontAwesomeIcon.Stop : FontAwesomeIcon.Play, auto ? "자동 모드 중지" : "자동 모드 시작"))
             { if (auto) Stop(); else if (camp != null) StartFromField(zone, camp); }
         }
-        ContinueRow("▶  몹팜 시작");
+        ContinueRow("▶  사냥 시작");
         FarmButton(zone, FarmSelection(zone));
         ContinueRow("□  간략히"); CompactToggle();
         string mode = $"RSR · {rotation.Active}";
@@ -198,7 +199,7 @@ public unsafe partial class Plugin
             if (sites.Index >= 0 && settings.FarmSpots.ContainsKey(farm.Ce))
                 ImGui.TextUnformatted($"저장 지점 {sites.Index+1} / {settings.Locations(farm.Ce).Count}");
             if (farmGoal > 1 && pull.Count > 0)
-                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{farmGoal}마리 · 이동 {settings.FarmRadius}m");
+                ImGui.TextColored(OcelotTheme.GoldBright, $"유인 {pull.Count}/{farmGoal}마리 · 이동 {settings.FarmRadius}m");
             if (circuit.Current is Pack pack && !settings.FarmSpots.ContainsKey(farm.Ce))
                 ImGui.TextColored(OcelotTheme.GoldBright, $"{pack.Lane} 순환 · X {pack.X:F1}  Y {pack.Y:F1}");
         }
@@ -210,7 +211,7 @@ public unsafe partial class Plugin
             ImGui.TextUnformatted($"다음 돌발 · {(advance.Next.Preparing ? "준비 중" : "연계 예상")} · {upcomingName}");
         }
         if (rotation.InField) CombatStatus();
-        else if (run && settings.Dodge && !Compact) ImGui.TextUnformatted("보모리 · " + dodge.Status);
+        else if (run && settings.Dodge && !Compact) ImGui.TextWrapped("BossMod Reborn · " + dodge.Status);
         if (settings.ShowCounters) ImGui.TextUnformatted($"경로 {travel.Moves}  ·  복구 {travel.Recoveries}  ·  RSR 전환 {rotation.Commands}");
         if (Compact) return;
         ImGui.Separator();
@@ -224,8 +225,8 @@ public unsafe partial class Plugin
                 TabUnderline();
                 using (Card("활동 구역", true))
                 {
-                    if (activeFarm != null) ImGui.TextWrapped("몹팜을 중지하면 자동 모드의 거점을 선택할 수 있습니다.");
-                    else if (camp == null) ImGui.TextUnformatted("보즈야 남부전선 또는 자트노르 고원에서 시작하세요.");
+                    if (activeFarm != null) ImGui.TextWrapped("사냥을 중지한 뒤 자동 모드의 거점을 선택해 주세요.");
+                    else if (camp == null) ImGui.TextUnformatted("보즈야 남부전선 또는 자트노르 고원에서 사용할 수 있습니다.");
                     else
                     {
                         ImGui.TextUnformatted(zone == 920 ? "보즈야 남부전선" : "자트노르 고원");
@@ -243,18 +244,14 @@ public unsafe partial class Plugin
                 using (Card("빠른 설정"))
                 {
                     Quick();
-                    if (ImGui.Button("일반 교전 선택")) OpenPage("fate");
-                    ContinueRow("긴급 교전 선택"); if (ImGui.Button("긴급 교전 선택")) OpenPage("ce");
-                    ContinueRow("소환 몹 사냥"); if (ImGui.Button("소환 몹 사냥")) OpenPage("farm");
-                    ContinueRow("전투 설정"); if (ImGui.Button("전투 설정")) OpenPage("combat");
                     if (activeFarm == null && selected != 0 && ImGui.Button("현재 돌발 제외")) dirty |= settings.Blocked.Add(selected);
                 }
             }
         var farmFlags = selectFarmTab ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
         selectFarmTab = false;
-        using (var tab = ImRaii.TabItem("몹팜", farmFlags))
+        using (var tab = ImRaii.TabItem("사냥 모드", farmFlags))
             if (tab) { TabUnderline(); DrawMainFarm(zone); }
-        using (var tab = ImRaii.TabItem("월드"))
+        using (var tab = ImRaii.TabItem("현황"))
             if (tab) { TabUnderline(); World(zone); }
         using (var tab = ImRaii.TabItem("기록"))
             if (tab)
@@ -275,7 +272,7 @@ public unsafe partial class Plugin
     void World(uint zone)
     {
         if (!client.IsLoggedIn || objects.LocalPlayer == null || zone is not (920 or 975)) { ImGui.TextDisabled("대상 지역 밖입니다."); return; }
-        ImGui.TextColored(OcelotTheme.GoldBright, "일반 교전");
+        ImGui.TextColored(OcelotTheme.GoldBright, "일반 돌발");
         foreach (var f in fates)
         {
             int sector = Sector.Fate(zone, f.FateId);
@@ -284,7 +281,7 @@ public unsafe partial class Plugin
             if (f.State == FateState.Preparing) ImGui.TextColored(OcelotTheme.GoldBright, "준비 중");
             else ImGui.ProgressBar(f.Progress / 100f, new Vector2(-1, 0), $"{f.Progress}%   ·   {Math.Max(0, f.TimeRemaining)}초");
         }
-        ImGui.Separator(); ImGui.TextColored(OcelotTheme.GoldBright, "긴급 교전");
+        ImGui.Separator(); ImGui.TextColored(OcelotTheme.GoldBright, "비상 교전");
         var container = DynamicEventContainer.GetInstance();
         if (container == null) return;
         foreach (ref var ev in container->Events)
@@ -315,18 +312,18 @@ public unsafe partial class Plugin
     }
     void Quick()
     {
-        dirty |= ImGui.Checkbox(ControlLabel("이동 시 자동 탑승", "Mount"), ref settings.Mount);
+        dirty |= ImGui.Checkbox(ControlLabel("이동 시 탈것 자동 탑승", "Mount"), ref settings.Mount);
         if (ImGui.Checkbox(ControlLabel("전과 2천만 달성 시 인증서 3장 교환", "ExchangeProofs"), ref settings.ExchangeProofs))
         {
             dirty = true;
             if (!settings.ExchangeProofs && proofs.Active) Stop();
         }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("자트노르 고원에서만 작동합니다. 의정관에게 전과 2천만을 사용한 뒤 선택 구역으로 복귀합니다.");
-        dirty |= ImGui.Checkbox(ControlLabel("다음 돌발 미리 이동", "Advance"), ref settings.Advance);
+        dirty |= ImGui.Checkbox(ControlLabel("다음 돌발 위치로 미리 이동", "Advance"), ref settings.Advance);
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("진행할 돌발이 없을 때 선택 구역의 준비 중인 돌발이나 연계 예상 위치로 이동합니다.");
-        dirty |= ImGui.Checkbox(ControlLabel("모든 구역의 긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
+        dirty |= ImGui.Checkbox(ControlLabel("모든 구역의 비상 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
     }
-    void CombatStatus() => ImGui.TextUnformatted($"보모리 · {(settings.Dodge ? dodge.Status : "꺼짐")}   |   생존기 · {defense.Status}");
+    void CombatStatus() => ImGui.TextWrapped($"BossMod Reborn · {(settings.Dodge ? dodge.Status : "꺼짐")}   |   방어 기술 · {defense.Status}");
     string mountFilter = "";
     string MountName(uint id) => data.GetExcelSheet<Lumina.Excel.Sheets.Mount>().GetRowOrDefault(id)?.Singular.ToString() ?? $"#{id}";
     void MountPicker()
@@ -359,13 +356,13 @@ public unsafe partial class Plugin
     }
     void DrawConfig()
     {
-        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 미리 이동 연계 전과 의정관 인증서 교환", "탈것 우회 반경", "RSR 보모리 생존기 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "파밍 소환 몹 사냥 연계 Mob Farm", "간략히 통계 입장 메인 창 자동 열기", "의존성 점검"];
+        string[] keywords = ["시작 진행률 시간 탑승 다음 돌발 위치로 미리 이동 연계 전과 의정관 인증서 교환", "탈것 우회 반경", "RSR BossMod Reborn 방어 기술 Manual Henched 회피 HP", "돌발 제외", "신청 입장", "몬스터 사냥 지점 유인 집결 연계", "간략히 통계 입장 메인 창 자동 열기", "의존성 점검"];
         var hits = string.IsNullOrWhiteSpace(menu.Search) ? null : pages.Where((p, i) => (p.Label + " " + keywords[i]).Contains(menu.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToDictionary(p => p.Id, p => 1);
         string previous = pageId;
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.15");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, displayVersion);
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -382,7 +379,7 @@ public unsafe partial class Plugin
             case "movement":
                 using (Card("경로 설정"))
                 {
-                    dirty |= ImGui.Checkbox(ControlLabel("이동 시 자동 탑승", "Mount"), ref settings.Mount);
+                    dirty |= ImGui.Checkbox(ControlLabel("이동 시 탈것 자동 탑승", "Mount"), ref settings.Mount);
                     if (settings.Mount)
                     {
                         MountPicker();
@@ -390,20 +387,20 @@ public unsafe partial class Plugin
                     }
                     SliderWidth("우회 반경");
                     dirty |= ImGui.SliderFloat("우회 반경", ref settings.Radius, 0, 35, "%.1f m");
-                    ImGui.TextWrapped("돌발 진입과 하차 중에도 일반 몹의 이동 방향과 감지 범위를 확인합니다. 0으로 설정하면 우회를 끕니다.");
+                    ImGui.TextWrapped("돌발 진입과 하차 중에도 일반 몬스터의 이동 방향과 감지 범위를 확인합니다. 0으로 설정하면 우회를 끕니다.");
                 }
                 break;
             case "combat":
-                using (Card("일반 교전 · RSR", true))
+                using (Card("일반 돌발 · RSR", true))
                 {
                     bool manual = Switch("rotation", settings.Manual ? 0 : 1, "Manual", "Henched") == 0;
                     if (manual != settings.Manual) { settings.Manual = manual; dirty = true; }
-                    ImGui.TextUnformatted("현재 돌발의 공격 가능한 적만 선택합니다. 긴급 교전은 Auto로 전환합니다.");
-                    dirty |= ImGui.Checkbox(ControlLabel("보모리 상시 회피 및 전투 이동", "Dodge"), ref settings.Dodge);
-                    dirty |= ImGui.Checkbox(ControlLabel("바위사역마 차단용으로 말참견과 비열한 기습 아끼기", "ReserveInterrupts"), ref settings.ReserveInterrupts);
+                    ImGui.TextWrapped("참여 중인 돌발의 적만 선택합니다. 비상 교전은 전장에 입장하고 전투가 시작되면 Auto로 전환합니다.");
+                    dirty |= ImGui.Checkbox(ControlLabel("BossMod Reborn 자동 회피 및 전투 이동", "Dodge"), ref settings.Dodge);
+                    dirty |= ImGui.Checkbox(ControlLabel("바위사역마 시전 차단을 위해 말참견과 비열한 기습 사용 제한", "ReserveInterrupts"), ref settings.ReserveInterrupts);
                     if (settings.ReserveInterrupts)
                     {
-                        ImGui.TextUnformatted("술사대대의 반격에서 말참견을 먼저 쓰고, 재사용 중이면 비열한 기습을 시도합니다.");
+                        ImGui.TextWrapped("‘술사대대의 반격’에서 말참견을 우선 사용합니다. 재사용 대기 중이면 비열한 기습을 시도합니다.");
                         ImGui.TextDisabled(reserve.Status);
                     }
                     dirty |= ImGui.Checkbox(ControlLabel("체력이 낮을 때 단일 방어 요청", "Defense"), ref settings.Defense);
@@ -412,7 +409,7 @@ public unsafe partial class Plugin
                         SliderWidth("남은 HP");
                         dirty |= ImGui.SliderInt("남은 HP", ref settings.DefenseHp, 10, 95, "%d%%");
                     }
-                    ImGui.TextUnformatted("15초에 한 번, RSR에 3초간 단일 방어를 요청합니다. 실제 기술 사용은 직업과 RSR 설정에 따라 달라집니다.");
+                    ImGui.TextWrapped("15초에 한 번, RSR에 3초간 단일 방어를 요청합니다. 실제 기술 사용은 직업과 RSR 설정에 따라 달라집니다.");
                 }
                 using (Card("현재 상태")) { CombatStatus(); ImGui.TextUnformatted($"RSR 요청 · {rotation.Active}"); }
                 break;
@@ -430,8 +427,8 @@ public unsafe partial class Plugin
                 {
                     if (ImGui.Button("연동 점검")) checkResult = services.Check(radius > 0) is { Length: > 0 } result ? "누락 · " + result : "필수 연동 확인 완료";
                     ImGui.TextUnformatted(checkResult);
-                    ImGui.TextUnformatted("보모리 · " + (presets.Available ? "연결" : "미연결"));
-                    ImGui.TextUnformatted("보모리 위험 위치 조회 · " + (presets.HasHints ? "지원" : "미지원"));
+                    ImGui.TextUnformatted("BossMod Reborn · " + (presets.Available ? "연결" : "미연결"));
+                    ImGui.TextUnformatted("BossMod Reborn 위험 지역 확인 · " + (presets.HasHints ? "지원" : "미지원"));
                     ImGui.TextUnformatted("RSR 단일 방어 요청 · " + (services.HasDefense ? "지원" : "미지원"));
                     ImGui.TextUnformatted("RSR 전투 종료 자동 해제 방지 · " + (services.HasOverrides ? "지원" : "미지원"));
                 }
@@ -442,7 +439,7 @@ public unsafe partial class Plugin
     void FarmJoinOption()
     {
         using var disabled = ImRaii.Disabled(activeFarm != null);
-        if (ImGui.Button("몰이 기본값 적용"))
+        if (ImGui.Button("유인 설정 초기화"))
         {
             settings.ResetFarmPull();
             dirty = true;
@@ -457,29 +454,29 @@ public unsafe partial class Plugin
         {
             SliderWidth("이동 제한");
             dirty |= ImGui.SliderInt("이동 제한", ref settings.FarmRadius, 8, 30, "%dm");
-            SliderWidth("몰이 시간");
-            dirty |= ImGui.SliderInt("몰이 시간", ref settings.FarmSeconds, 5, 60, "%d초");
+            SliderWidth("유인 시간");
+            dirty |= ImGui.SliderInt("유인 시간", ref settings.FarmSeconds, 5, 60, "%d초");
             SliderWidth("최소 HP");
             dirty |= ImGui.SliderInt("최소 HP", ref settings.FarmMinHp, 0, 100, "%d%%");
-            dirty |= ImGui.Checkbox(ControlLabel("탱커 원거리 풀", "farmTag"), ref settings.FarmRanged);
-            dirty |= ImGui.Checkbox(ControlLabel("몰이 후 자동 집결", "farmRally"), ref settings.FarmRally);
-            ImGui.TextWrapped("첫 몹의 이동 제한 안에서만 집결합니다. 이미 모였거나 HP가 낮으면 이동을 생략합니다.");
+            dirty |= ImGui.Checkbox(ControlLabel("방어 역할의 원거리 공격으로 유인", "farmTag"), ref settings.FarmRanged);
+            dirty |= ImGui.Checkbox(ControlLabel("유인 후 자동 집결", "farmRally"), ref settings.FarmRally);
+            ImGui.TextWrapped("처음 유인한 몬스터를 기준으로 이동 거리를 제한합니다. 몬스터가 이미 모였거나 HP가 낮으면 집결을 생략합니다.");
         }
         else ImGui.TextWrapped("한 마리씩 사냥합니다.");
         settings.ClampFarm();
         ImGui.Separator();
-        dirty |= ImGui.Checkbox(ControlLabel("선택한 연계 돌발·긴급 교전 참가", "joinFarm"), ref settings.JoinFarmChain);
-        ImGui.TextWrapped(settings.JoinFarmChain ? "선택한 몹의 연계 교전만 참가합니다. 제외 목록은 유지됩니다." :
-            "선택한 몹만 사냥합니다. 돌발과 긴급 교전에 자동 참가하지 않습니다.");
+        dirty |= ImGui.Checkbox(ControlLabel("연계 돌발 및 비상 교전 자동 참가", "joinFarm"), ref settings.JoinFarmChain);
+        ImGui.TextWrapped(settings.JoinFarmChain ? "선택한 몬스터와 연결된 교전에만 참가합니다. 제외한 교전은 건너뜁니다." :
+            "지정한 몬스터만 사냥합니다. 돌발과 비상 교전에 자동 참가하지 않습니다.");
     }
     void DrawMainFarm(uint zone)
     {
-        if (zone is not (920 or 975)) { ImGui.TextWrapped("보즈야 남부전선 또는 자트노르 고원에서 시작하세요."); return; }
+        if (zone is not (920 or 975)) { ImGui.TextWrapped("보즈야 남부전선 또는 자트노르 고원에서 사용할 수 있습니다."); return; }
         var row = FarmSelection(zone);
-        using (Card("몹팜 대상", true))
+        using (Card("사냥 대상", true))
         {
             if (row != null) ImGui.TextColored(OcelotTheme.GoldBright, $"선택 · {row.Area}구역 {EnemyName(row)}");
-            else ImGui.TextWrapped("사냥할 몹을 고른 뒤 위의 몹팜 시작을 눌러 주세요.");
+            else ImGui.TextWrapped("사냥 대상을 선택한 뒤 상단의 ‘사냥 시작’을 눌러 주세요.");
             using (ImRaii.Disabled(activeFarm != null))
             {
                 int view = browseArea == 0 ? row?.Area ?? 1 : browseArea;
@@ -493,20 +490,20 @@ public unsafe partial class Plugin
             {
                 int count = settings.Locations(row.Ce).Count;
                 ImGui.TextWrapped(count switch { 0 => "이 구역의 밀집지를 순환합니다.", 1 => "저장한 지점에서 사냥합니다.",
-                    _ => $"저장 지점 {count}곳 중 사냥할 몹이 많은 곳을 우선합니다." });
+                    _ => $"저장한 {count}곳 중 사냥 가능한 몬스터가 많은 곳을 우선합니다." });
                 ImGui.TextWrapped("연계 · " + string.Join(" → ", row.Fates.Select(id => ActivityName(id, false))
                     .Append(ActivityName(row.Ce, true)).Concat(row.FollowCe == 0 ? [] : new[] {ActivityName(row.FollowCe, true)})));
             }
             if (ImGui.Button("사냥 지점 및 연계 설정")) OpenPage("farm");
         }
-        using (Card("몹팜 설정")) FarmJoinOption();
+        using (Card("사냥 설정")) FarmJoinOption();
     }
     void DrawFarm()
     {
-        using (Card("소환할 교전 선택", true))
+        using (Card("사냥 대상과 연계 교전", true))
         {
             FarmJoinOption();
-            ImGui.TextWrapped("구역별로 한 종류를 저장할 수 있습니다. 마지막으로 선택한 몹이 시작 대상입니다.");
+            ImGui.TextWrapped("구역마다 한 종류씩 지정할 수 있습니다. 사냥을 시작하면 마지막으로 선택한 대상을 먼저 찾습니다.");
             editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;
             area = Switch("area", area, "전체", "1구역", "2구역", "3구역");
             var selectedFarm = FarmSelection(editZone);
@@ -514,14 +511,14 @@ public unsafe partial class Plugin
             if (selectedFarm != null) ImGui.TextWrapped($"선택 · {selectedFarm.Area}구역 {EnemyName(selectedFarm)}");
             using var locked = ImRaii.Disabled(activeFarm != null);
             ImGui.SetNextItemWidth(-CardPadding);
-            ImGui.InputTextWithHint("##farmSearch", "몹 또는 교전 이름 검색", ref filter, 100);
+            ImGui.InputTextWithHint("##farmSearch", "몬스터 또는 교전 이름 검색", ref filter, 100);
             foreach (var row in SummonChain.All)
             {
                 if (row.Zone != editZone || (area != 0 && area != row.Area)) continue;
                 var title = $"{row.Area}구역   {EnemyName(row)}";
                 var steps = row.Fates.Select(id => "돌발 · " + ActivityName(id, false))
-                    .Append("긴급 · " + ActivityName(row.Ce, true));
-                if (row.FollowCe != 0) steps = steps.Append("긴급 · " + ActivityName(row.FollowCe, true));
+                    .Append("비상 교전 · " + ActivityName(row.Ce, true));
+                if (row.FollowCe != 0) steps = steps.Append("비상 교전 · " + ActivityName(row.FollowCe, true));
                 string path = string.Join(" → ", steps);
                 if (!(title + " " + path).Contains(filter.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
                 ImGui.Separator();
@@ -538,15 +535,15 @@ public unsafe partial class Plugin
                     ImGui.TextWrapped("이 연계에 자동 참가가 꺼진 교전이 있습니다.");
                 var spots = settings.Locations(row.Ce);
                 if (spots.Count==0) ImGui.TextWrapped("지점을 저장하지 않으면 이 구역의 IV군단 밀집지를 순환합니다.");
-                else ImGui.TextWrapped("목표 0은 공통 설정을 따릅니다. 두 곳 이상 저장하면 빈 지점이나 다른 사람이 사냥 중인 지점을 건너뜁니다.");
+                else ImGui.TextWrapped("지점별 목표를 0으로 설정하면 공통 목표 마릿수를 적용합니다. 두 곳 이상 저장하면 빈 지점이나 다른 사람이 사냥 중인 지점을 건너뜁니다.");
                 for (int i=0;i<spots.Count;i++)
                 {
                     var spot = spots[i];
                     float x = 21.5f + (spot.X - (row.Zone == 920 ? 127 : 0)) * 41 / 2048;
                     float y = 21.5f + (spot.Z - (row.Zone == 920 ? 424 : 0)) * 41 / 2048;
                     ImGui.TextColored(OcelotTheme.GoldBright,$"지점 {i+1}  ·  X {x:F1}  Y {y:F1}");
-                    SliderWidth("지점 목표");
-                    dirty |= ImGui.SliderInt($"지점 목표##count{row.Ce}.{i}",ref spot.TargetCount,0,20,"%d마리");
+                    SliderWidth("지점별 목표");
+                    dirty |= ImGui.SliderInt($"지점별 목표##count{row.Ce}.{i}",ref spot.TargetCount,0,20,"%d마리");
                     spot.TargetCount = Math.Clamp(spot.TargetCount,0,20);
                     if (ImGui.Button($"지점 해제##clear{row.Ce}.{i}"))
                     { settings.RemoveSpot(row.Ce,i); dirty = true; break; }
@@ -582,7 +579,7 @@ public unsafe partial class Plugin
     {
         var name = isCe ? data.GetExcelSheet<Lumina.Excel.Sheets.DynamicEvent>().GetRowOrDefault(id)?.Name.ToString() :
             data.GetExcelSheet<Lumina.Excel.Sheets.Fate>().GetRowOrDefault(id)?.Name.ToString();
-        return string.IsNullOrWhiteSpace(name) ? (isCe ? "긴급 교전" : "돌발") : name;
+        return string.IsNullOrWhiteSpace(name) ? (isCe ? "비상 교전" : "돌발") : name;
     }
     void Choice(Activity row, bool isCe)
     {
@@ -598,7 +595,7 @@ public unsafe partial class Plugin
         {
             if (isCe)
             {
-                dirty |= ImGui.Checkbox(ControlLabel("긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
+                dirty |= ImGui.Checkbox(ControlLabel("비상 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
                 ImGui.TextWrapped("모집 즉시 신청합니다. 일반 돌발 중에는 시작 10초 전부터, 그 외에는 입장이 열리면 바로 들어갑니다.");
             }
             editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;

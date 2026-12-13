@@ -1,0 +1,59 @@
+Dalamud, Version=15.0.4.2, Culture=neutral, PublicKeyToken=null
+PASS entry point and manifest
+PASS settings version matches manifest (v0.5.1)
+PASS constructor and handler registration
+PASS mock IPC present / missing
+PASS outside supported areas
+PASS wait for local player
+PASS wait for area transfer
+PASS wait through cutscene
+PASS open only main panel in southern front with automation idle
+PASS respect manual close
+PASS temporary unknown territory
+PASS same-area teleport does not reopen
+PASS show camp selection in Zadnor even with compact preference
+PASS keep main open across zone change without toggling
+PASS restore compact preference after closing entry panel
+PASS opt out
+PASS enable for next visit
+PASS exit
+PASS re-enter
+PASS logout
+PASS login inside zone
+PASS UI handlers, separate main/config, idle on open, packaged icon and URL
+PASS reserve just two RSR target filters and restore original delegates
+PASS keep joined skirmish after path failure, release on completion
+PASS both KR tether slots, cleared link and unrelated target
+PASS 975 start in place without travel in sectors 1, 2 and 3
+PASS 975 start > walk > Lifestream 3667 once > load > sector 3 standby
+PASS mock proof trip > base 3664 > verified exchange > original camp 3667
+PASS 920 start in place without travel in sectors 1, 2 and 3
+PASS 920 start > walk > Lifestream 3575 once > load > sector 3 standby
+PASS shipped farm defaults: 50 m scan, 30 m movement, 5 mobs, 15 s, 80% HP, tank ranged tags
+PASS untouched old pull settings upgraded only once
+PASS custom settings retained, reset limited to gathering options
+PASS settings limits including 100m search and independent 30m movement cap
+PASS unavailable ground projection does not start a stalled patrol
+PASS independent automatic/farm starts, no takeover, sector 3 from base or in place
+PASS Zadnor Helldiver without saved location, reachable mesh projection and next pack
+PASS a pinned location overrides automatic patrols and stays fixed when empty
+PASS two saved locations rotate after six seconds and load individual group sizes
+PASS removing first saved location preserves second and rally defaults
+PASS stopping clears the farm session before the next automatic run
+PASS compare mesh distance for two active skirmishes, reuse safe route and log decision
+PASS new session uses fresh previews, single selected route held during travel
+PASS 1734 화려한 첫선 ending with stale local ID selects live 1738 술사대대의 반격 and dispatches movement
+PASS failed long approaches from Zadnor harpy slope use a short leg then resume 1738
+PASS visible 3s retry replaces hidden 60s exclusion and dispatches another route
+PASS missing live table distinguished from filters, 1738 picked up immediately on return
+PASS 1738 술사대대의 반격 to 1741 사제의 연 with no stop/start between events
+PASS harpy-slope path failure on return reaches a closer waypoint then resumes 1741
+PASS named progress, time and exclusion diagnostics, one-time selection and fresh restart
+PASS Manual override flags and separate 3-second DefenseSingle request
+PASS CE immediate outside skirmishes, 10s during an active skirmish
+PASS delayed vnavmesh avoid, complete detour dispatched in 363 ms at 33ms polls
+PASS field Manual to Off during CE wait, no Auto while outside or warming up
+PASS one Auto inside battle, Off outside before plugin disposal
+PASS 600 mock field ticks and 300 mock CE ticks
+PASS handler removal
+PASS mock RSR IPC bytes: 3, 0, 1, 0

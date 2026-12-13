@@ -92,7 +92,7 @@ internal sealed class FarmPull
     public static float Range(float hitbox, bool ranged) => Math.Clamp(hitbox, 0, 8) + (ranged ? 18f : 1.8f);
 
     public ulong Select(List<Quarry> nearby, Vector3 pos, bool combat, bool danger,
-        int wanted, int radius, int seconds, long now, string risk = "추가 몰이 중지")
+        int wanted, int radius, int seconds, long now, string risk = "추가 유인 중지")
     {
         wanted = Math.Clamp(wanted, 1, 20);
         radius = Math.Clamp(radius, 8, 30);
@@ -109,7 +109,7 @@ internal sealed class FarmPull
             if (combat)
             {
                 if (missingAt < 0) missingAt = now;
-                if (now - missingAt >= 1200) Finish(now, "어그로 확인 불가");
+                if (now - missingAt >= 1200) Finish(now, "적개심 확인 불가");
                 return 0;
             }
             if (first != 0) Reset();
@@ -149,13 +149,13 @@ internal sealed class FarmPull
             Limit = limit;
             if (Count >= wanted) Finish(now, "목표 달성");
             else if (danger) Finish(now, risk);
-            else if (leader.Id == 0 || !limit.Allows(leader.Position)) Finish(now, "첫 몹 거리 제한");
+            else if (leader.Id == 0 || !limit.Allows(leader.Position)) Finish(now, "첫 대상과의 거리 제한");
             else if (!limit.Allows(pos))
             {
                 // A large first enemy can be tagged at the edge of its hitbox
                 // before the player is inside the centre-based leash. Close on
                 // that first enemy only. Never extend a pull already underway.
-                if (within || now - began >= 3500) Finish(now, "첫 몹 거리 제한");
+                if (within || now - began >= 3500) Finish(now, "첫 대상과의 거리 제한");
                 else { Limit = null; return first; }
             }
             else if (now - began >= seconds * 1000L) Finish(now, "시간 제한");
@@ -189,7 +189,7 @@ internal sealed class FarmPull
                     seeking = 0;
                     if (now - emptyAt >= 1500)
                         Finish(now, free.Count == 0 ? "추가 대상 없음" :
-                            $"사거리 밖 · 다음 몹 {free.Min(Distance):F0}m");
+                            $"사거리 밖 · 다음 대상 {free.Min(Distance):F0}m");
                 }
             }
         }

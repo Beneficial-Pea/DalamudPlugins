@@ -58,7 +58,7 @@ public unsafe partial class Plugin
     {
         travel.Stop(); chase.Reset(); mount.Reset(); farmEntry.Reset();
         ClearPull(); circuit.Next(now); avoidUntil.Clear(); retryFarm = now + 1200;
-        journal.Add("몹팜","다음 밀집지 탐색",now);
+        journal.Add("사냥 모드","다음 밀집지 탐색",now);
         state = "다음 밀집지 탐색";
     }
     readonly Dictionary<uint, string> enemyNames = [];
@@ -146,7 +146,7 @@ public unsafe partial class Plugin
                 !ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address)) continue;
             choices.Add(new(m.GameObjectId, m.Position, mine, busy, FarmPull.Range(m.HitboxRadius, ranged)));
         }
-        string risk = extra ? "다른 몹 어그로" : ce.Imminent ? "긴급 교전 대기" :
+        string risk = extra ? "다른 몬스터가 전투에 합류" : ce.Imminent ? "비상 교전 대기" :
             FarmPull.LowHp(player.CurrentHp, player.MaxHp, settings.FarmMinHp) ? "HP 부족" : "";
         ulong chosen = pull.Select(choices, pos, combat, risk.Length != 0, farmGoal, settings.FarmRadius, settings.FarmSeconds, now, risk);
         if (!pull.Settled)
@@ -160,7 +160,7 @@ public unsafe partial class Plugin
         {
             if (pull.PendingAggro)
             {
-                travel.Stop(); chase.Reset(); state = "몰이 · 어그로 갱신 대기";
+                travel.Stop(); chase.Reset(); state = "적개심 정보 갱신 대기";
                 if (targets.Target?.GameObjectId == farmTarget) targets.Target = null;
                 return;
             }
@@ -183,7 +183,7 @@ public unsafe partial class Plugin
                 if (pinned) sites.Leave(point,now); else sites.Found();
                 ChangePack(now);
                 state = occupied ? "다른 사람이 사냥 중 · 지점 변경" : "대상 없음 · 지점 변경";
-                journal.Add("몹팜",state,now); return;
+                journal.Add("사냥 모드",state,now); return;
             }
             if (nearby)
             {
@@ -222,7 +222,7 @@ public unsafe partial class Plugin
         if (route.Risk == 3 && gap > 2.9f && !combat)
         {
             travel.Stop(); rotation.Set(Mode.Off); avoidUntil[farmTarget] = now + 15000;
-            state = "일반 몹과 겹친 대상 건너뛰기"; return;
+            state = "주변에 다른 몬스터가 있어 대상 변경"; return;
         }
         if (cond[ConditionFlag.Mounted] && FarmPull.Dismount(gap, combat) && Dismount(now)) return;
         if (!combat && gap >= 20 && rotation.InField) rotation.Set(Mode.Off);
@@ -234,9 +234,9 @@ public unsafe partial class Plugin
         bool canPull = gap <= 2.9f || combat || (gap < 20 && route.Risk == 0);
         rotation.Set(!cond[ConditionFlag.Mounted] && canPull ? Mode.Manual : Mode.Off);
         if (combat) defense.Update(settings.Defense, true, player.CurrentHp, player.MaxHp, settings.DefenseHp, now, services.RequestDefense);
-        state = pull.Gathering ? $"추가 몰이 · {gap:F0}m · 후보 {pull.Available}마리" :
-            pull.Looking ? "몰이 · 추가 대상 확인 중" :
-            pull.Settled && farmGoal > 1 ? $"전투 중 · {pull.Reason}" : $"소환 몹 사냥 · {name}";
+        state = pull.Gathering ? $"추가 유인 · {gap:F0}m · 후보 {pull.Available}마리" :
+            pull.Looking ? "추가 대상 확인 중" :
+            pull.Settled && farmGoal > 1 ? $"전투 중 · {pull.Reason}" : $"몬스터 사냥 · {name}";
         if (settings.FarmRally && farmGoal > 1 && pull.Settled && risk.Length == 0 &&
             !cond[ConditionFlag.Mounted] && pull.RallyBounds(choices,settings.FarmRadius) is PullLimit bounds &&
             rally.Choose(pos,choices,bounds,threats,radius,now,services.Snap,
@@ -250,12 +250,12 @@ public unsafe partial class Plugin
         if (rallyMoving) { travel.Stop(); chase.Reset(); rallyMoving = false; }
         if (!settings.FarmRally && pull.WaitForGroup(now))
         {
-            travel.Stop(); chase.Reset(); state = "모인 몹 전투 · 합류 대기"; return;
+            travel.Stop(); chase.Reset(); state = "유인한 몬스터 합류 대기"; return;
         }
         if (farmGoal > 1 && !pull.Settled && (pull.Count == 0 || pull.Gathering) && !cond[ConditionFlag.Mounted] &&
             canPull && Tag(aim, player.ClassJob.RowId, gap, now))
         {
-            travel.Stop(); chase.Reset(); state = $"원거리 풀 · {name}"; return;
+            travel.Stop(); chase.Reset(); state = $"원거리 공격으로 유인 · {name}"; return;
         }
         if (pull.Gathering)
         {
@@ -264,12 +264,12 @@ public unsafe partial class Plugin
             if (gap <= (ranged ? 19.5f : 2.9f))
             {
                 travel.Stop(); chase.Reset();
-                state = ranged && gap > 2.9f ? $"원거리 풀 대기 · {gap:F0}m" : "추가 대상 공격 중";
+                state = ranged && gap > 2.9f ? $"원거리 공격 대기 · {gap:F0}m" : "추가 대상 공격 중";
                 return;
             }
             if (!travel.Go(pos, route.Point, threats, radius, now, strict: true, limit: pull.Limit))
             {
-                pull.Skip(); state = "경로가 막혀 다른 몹 확인 중";
+                pull.Skip(); state = "경로가 막혀 다른 대상 탐색 중";
             }
             return;
         }

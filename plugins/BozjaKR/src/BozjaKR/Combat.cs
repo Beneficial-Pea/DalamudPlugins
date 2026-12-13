@@ -92,7 +92,7 @@ internal sealed class Dodge(IPresets ipc)
         next = now + 1000;
         try
         {
-            if (!ipc.Available) { Status = "보모리 미연결"; return Avoiding; }
+            if (!ipc.Available) { Status = "연결되지 않음"; return Avoiding; }
             var active = ipc.Active;
             if (current != null && active != current && !string.IsNullOrEmpty(active))
             {
@@ -100,7 +100,7 @@ internal sealed class Dodge(IPresets ipc)
             }
             if (active != desired)
             {
-                if (ipc.Disabled) { Status = "보모리 강제 중지"; return Avoiding; }
+                if (ipc.Disabled) { Status = "강제 중지 상태"; return Avoiding; }
                 if (!ipc.Ensure(desired, follow ? Json : AvoidJson)) { retryAt = now + 2000; Status = "프리셋 확인 실패"; return yieldMovement; }
                 if (!owned) previous = active;
                 if (!ipc.Activate(desired)) { retryAt = now + 2000; Status = "프리셋 전환 실패"; return yieldMovement; }
@@ -112,7 +112,7 @@ internal sealed class Dodge(IPresets ipc)
             Status = Avoiding ? "회피 우선 · 추적 중지" : follow ? "전투 이동 활성" : "상시 회피 활성";
             return Avoiding || follow;
         }
-        catch { retryAt = now + 2000; Status = "보모리 연동 실패"; return yieldMovement; }
+        catch { retryAt = now + 2000; Status = "연동 실패"; return yieldMovement; }
     }
     public void Release()
     {

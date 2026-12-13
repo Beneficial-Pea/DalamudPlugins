@@ -401,7 +401,7 @@ Check(mainLayout.ChangeMode(false) && mainLayout.Size == new Vector2(286,196), "
 Check(mainLayout.ChangeMode(true) && mainLayout.Size == new Vector2(258,126), "restore manually resized compact size");
 Check(!mainLayout.ChangeMode(true), "same mode never forces a size on the next frame");
 Check(BozjaKR.UI.PanelLayout.SettingsMinimum == new Vector2(480,260), "lower settings minimum");
-const string longCaption="모든 구역의 긴급 교전 자동 신청 및 입장";
+const string longCaption="모든 구역의 비상 교전 자동 신청 및 입장";
 string Fit(string label, float width) => BozjaKR.UI.PanelLayout.Wrap(label,width,s=>s.Length*13);
 Check(Fit(longCaption,500)==longCaption, "wide controls preserve layout");
 var brokenCaption=Fit(longCaption,140);

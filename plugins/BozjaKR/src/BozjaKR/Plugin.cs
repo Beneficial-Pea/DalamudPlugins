@@ -68,7 +68,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     float radius => settings.Radius;
 
     long next, fastCheck, ceLast, travelWait, confirmUntil;
-    string state = "지역을 선택하면 시작합니다.";
+    string state = "활동 구역을 선택해 주세요.";
     public Plugin(IDalamudPluginInterface api, IFramework framework, ICommandManager cmds,
         IObjectTable objects, ITargetManager targets, IClientState client, ICondition cond,
         IFateTable fates, IGameGui gui, IDataManager data, IUnlockState unlocks)
@@ -225,7 +225,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 travel.Stop(); ClearSelection(); ceLast = now;
                 away = Sector.Ce(map, current->DynamicEventId) != pad!.Area;
                 home = false;
-                state = "긴급 교전 · " + current->Name.ToString();
+                state = "비상 교전 · " + current->Name.ToString();
                 bool participate = !settings.BlockedCes.Contains(current->DynamicEventId) &&
                     FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
                 Guard(pos, now); rotation.Set(participate ? Mode.Auto : Mode.Off); return;
@@ -265,12 +265,12 @@ public unsafe partial class Plugin : IDalamudPlugin
                 if (field && targets.Target is IBattleNpc) targets.Target = null;
                 Guard(pos, now);
                 state = waiting && current->State == DynamicEventState.Battle
-                    ? "긴급 교전 위치 확인 중 · 전투 정지" : "긴급 교전 입장 대기";
+                    ? "비상 교전 위치 확인 중 · 전투 정지" : "비상 교전 입장 대기";
                 return;
             }
             if ((!rotation.InField || farming != 0) && Guard(pos, now))
             {
-                travel.Stop(); state = "장판 회피 중"; return;
+                travel.Stop(); state = "범위 공격 회피 중"; return;
             }
             if (activeFarm == null && HandleProofs(pos, now)) return;
             // Returning to the entrance (including after revival) must not leave
@@ -508,7 +508,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         {
             travel.Stop();
             if (movingAhead != 0) { mount.Reset(); movingAhead = 0; }
-            state = ce.Imminent ? "긴급 교전 입장 대기" : Rules.Arrived(pad!, pos)
+            state = ce.Imminent ? "비상 교전 입장 대기" : Rules.Arrived(pad!, pos)
                 ? $"{pad!.Area}구역 에테라이트 · 돌발 대기" : "돌발 대기";
             return;
         }
@@ -558,7 +558,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (!entry.TrySafeGoal(pos, center, extent, threats, radius, out var goal))
         {
             travel.Stop();
-            state = "일반 몹 이동 대기 · 안전한 진입 지점 탐색";
+            state = "주변 몬스터를 피해 진입 지점 탐색 중";
             if (emptySince == 0) emptySince = now;
             if (!encounter.Joined && now - emptySince >= 20000) LeaveField(now, true);
             return;
@@ -640,7 +640,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             return;
         }
         string reason;
-        if (settings.Blocked.Contains(row.FateId)) reason = "일반 교전 설정에서 제외됨";
+        if (settings.Blocked.Contains(row.FateId)) reason = "일반 돌발 설정에서 제외됨";
         else if (!row.Located) reason = "위치 정보 대기";
         else if (!row.Live) reason = "시작 준비 중";
         else if (selection.Deferred(row.FateId, now))
@@ -752,7 +752,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 MoveAhead(pos, now);
                 if (chain == null && movingAhead == 0 && !ce.Imminent) ExplainWait(rows, pos, now);
                 if (chain != null && !available && !ce.Imminent && movingAhead == 0)
-                    state = "소환 몹 사냥 중지 · 연계 교전 대기";
+                    state = "사냥 일시 중지 · 연계 교전 대기";
                 return;
             }
             entry.Reset();
@@ -850,7 +850,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                     return;
                 }
                 travel.Stop();
-                if (yieldMove || ce.Imminent) { emptySince = 0; state = yieldMove ? "장판 회피 중" : "긴급 교전 입장 대기"; return; }
+                if (yieldMove || ce.Imminent) { emptySince = 0; state = yieldMove ? "범위 공격 회피 중" : "비상 교전 입장 대기"; return; }
                 state = "현재 돌발 유지 · 다음 대상 대기";
                 return;
             }
@@ -867,7 +867,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (fallback) state = "대상 재접근 · " + aim.Name.TextValue;
             if (pick.Route.Risk < 3 && chase.Follow(aim.GameObjectId, gap))
             {
-                if (cautious) state = "일반 몹 우회 · " + aim.Name.TextValue;
+                if (cautious) state = "일반 몬스터 우회 · " + aim.Name.TextValue;
                 if (!travel.Go(pos, pick.Route.Point, threats, radius, now, strict: true)) LeaveField(now, true);
             }
             else travel.Stop();

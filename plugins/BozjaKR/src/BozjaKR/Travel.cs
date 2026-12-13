@@ -54,7 +54,7 @@ sealed class Travel(INavigation nav)
         if (stalledSince < 0) stalledSince = now;
     }
     public string? DetourStatus => !PlanningDetour ? null : fallback != null ? "안전 경로 확보 · 지름길 확인 중" :
-        bends == null ? "일반 몹 우회 경로 탐색 중" :
+        bends == null ? "일반 몬스터 우회 경로 탐색 중" :
         $"{(opposite ? "반대편" : "우회")} 경로 확인 중 · {leg + 1}/{bends.Count}";
     bool active, recovery, detour;
     int failures, retries, interruptions;
@@ -213,7 +213,7 @@ sealed class Travel(INavigation nav)
             Notice?.Invoke("미리 확인한 경로 사용",now);
             return Finish(from,cached.Path,mobs,radius,now);
         }
-        if (risk.HasValue) Notice?.Invoke("진행 방향에 몹 감지 · 우회 탐색", now);
+        if (risk.HasValue) Notice?.Invoke("이동 경로에 몬스터 감지 · 우회 탐색", now);
         pending = nav.Query(from, dest, risk, radius);
         return true;
     }

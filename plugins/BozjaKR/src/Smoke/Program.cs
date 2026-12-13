@@ -16,6 +16,10 @@ Console.WriteLine(host.FullName);
 if (host.Version!.Major != manifest.GetProperty("DalamudApiLevel").GetInt32() ||
     assembly.GetName().Version!.ToString() != manifest.GetProperty("AssemblyVersion").GetString()) throw new InvalidDataException("manifest mismatch");
 Console.WriteLine("PASS entry point and manifest");
+var displayVersion = entry.GetField("displayVersion", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+if (!Equals(displayVersion, "v" + Version.Parse(manifest.GetProperty("AssemblyVersion").GetString()!).ToString(3)))
+    throw new InvalidDataException("settings version mismatch");
+Console.WriteLine($"PASS settings version matches manifest ({displayVersion})");
 var ctor = entry.GetConstructors().Single();
 var services = ctor.GetParameters().Select(p => Stub.Make(p.ParameterType)).ToArray();
 using (var plugin = (IDisposable)ctor.Invoke(services))
