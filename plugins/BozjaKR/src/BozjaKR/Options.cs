@@ -11,6 +11,8 @@ public sealed class Options : IPluginConfiguration
     public HashSet<ushort> Blocked = new();
     public HashSet<ushort> BlockedCes = new();
     public bool JoinFarmChain;
+    public int FarmSize = 4, FarmRadius = 22, FarmSeconds = 12, FarmMinHp = 65;
+    public bool FarmRanged = true;
     public ushort SouthernFarm, ZadnorFarm;
     public ushort FarmChoice(uint zone) => zone == 920 ? SouthernFarm : ZadnorFarm;
     internal void SelectFarm(SummonChain chain, bool enabled)

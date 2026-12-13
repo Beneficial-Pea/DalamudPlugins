@@ -240,6 +240,12 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     var beginFarm = entry.GetMethod("StartFarmInSector", flags)!;
     var session = entry.GetField("activeFarm", flags)!;
     var farmSettings = options.GetType();
+    if ((int)farmSettings.GetField("FarmSize")!.GetValue(options)! != 4 ||
+        (int)farmSettings.GetField("FarmRadius")!.GetValue(options)! != 22 ||
+        (int)farmSettings.GetField("FarmSeconds")!.GetValue(options)! != 12 ||
+        (int)farmSettings.GetField("FarmMinHp")!.GetValue(options)! != 65 ||
+        !(bool)farmSettings.GetField("FarmRanged")!.GetValue(options)!) throw new Exception("pack defaults");
+    Console.WriteLine("PASS shipped group farm defaults: 4 mobs, 22 m, 12 s, 65% HP, tank ranged tags");
     var where = farmSettings.GetField("ZadnorCamp")!;
     var chosenFarm = farmSettings.GetMethod("SelectFarm", flags)!;
     var farmField = entry.GetMethod("Field",flags)!;

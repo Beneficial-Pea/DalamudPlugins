@@ -10,6 +10,28 @@ namespace BozjaKR;
 public unsafe partial class Plugin
 {
     readonly FarmWindow farmWindow = new();
+    readonly FarmPull pull = new();
+    long rangedAt, waitForTag;
+    ulong lastTag;
+    void ClearPull()
+    {
+        pull.Reset(); lastTag = 0; rangedAt = waitForTag = 0;
+    }
+    bool Tag(IBattleNpc aim, uint job, float gap, long now)
+    {
+        uint skill = FarmPull.Ranged(job);
+        if (skill == 0 || !settings.FarmRanged || gap > 19.5f || gap <= 2.9f) return false;
+        if (lastTag == aim.GameObjectId && now < waitForTag) return true;
+        if (now < rangedAt || aim.StatusFlags.HasFlag(StatusFlags.InCombat) ||
+            !FarmPull.FreeTarget(aim.TargetObjectId)) return false;
+        rangedAt = now + 350;
+        var manager = ActionManager.Instance();
+        if (manager == null || manager->GetActionStatus(ActionType.Action, skill, aim.GameObjectId) != 0 ||
+            !manager->UseAction(ActionType.Action, skill, aim.GameObjectId)) return false;
+        lastTag = aim.GameObjectId;
+        waitForTag = now + 2400;
+        return true;
+    }
     ushort farming;
     ulong farmTarget;
     readonly Dictionary<ulong,long> avoidUntil = [];
@@ -20,7 +42,7 @@ public unsafe partial class Plugin
     void ChangePack(long now)
     {
         travel.Stop(); chase.Reset(); mount.Reset(); farmEntry.Reset();
-        circuit.Next(); avoidUntil.Clear(); retryFarm = now + 1200;
+        ClearPull(); circuit.Next(); avoidUntil.Clear(); retryFarm = now + 1200;
         state = "다음 밀집지 탐색";
     }
     readonly Dictionary<uint, string> enemyNames = [];
@@ -41,6 +63,7 @@ public unsafe partial class Plugin
     }
     void EndFarm()
     {
+        ClearPull();
         if (farming == 0) return;
         travel.Stop(); chase.Reset(); approach.Reset();
         if (farmTarget != 0 && targets.Target?.GameObjectId == farmTarget) targets.Target = null;
@@ -80,16 +103,26 @@ public unsafe partial class Plugin
             }
             spot = FarmSpot.At((circuit.Observed ?? circuit.Ground)!.Value);
         }
-        var aim = mobs.Where(m =>
-            chain.Eligible(m.NameId, MobId(m), m.StatusFlags.HasFlag(StatusFlags.InCombat),
-                m.TargetObjectId == player.GameObjectId || (combat && m.GameObjectId == farmTarget)) &&
-            (combat || now >= avoidUntil.GetValueOrDefault(m.GameObjectId)) &&
-            (spot!.Contains(m.Position) || (combat && m.GameObjectId == farmTarget)) &&
-            Arrival.Horizontal(pos, m.Position) <= 85 &&
-            ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address))
-            .OrderByDescending(m => m.TargetObjectId == player.GameObjectId)
-            .ThenByDescending(m => m.GameObjectId == farmTarget)
-            .ThenBy(m => Arrival.Horizontal(pos, m.Position)).FirstOrDefault();
+        var choices = new List<Quarry>();
+        bool extra = false;
+        foreach (var m in mobs)
+        {
+            bool mine = m.TargetObjectId == player.GameObjectId;
+            bool busy = m.StatusFlags.HasFlag(StatusFlags.InCombat);
+            if (!chain.Eligible(m.NameId, MobId(m), busy, mine))
+            {
+                extra |= mine;
+                continue;
+            }
+            if ((!mine && (!FarmPull.FreeTarget(m.TargetObjectId) || !spot!.Contains(m.Position) ||
+                now < avoidUntil.GetValueOrDefault(m.GameObjectId))) ||
+                Arrival.Horizontal(pos, m.Position) > 85 ||
+                !ActionManager.CanUseActionOnTarget(142, (Obj*)m.Address)) continue;
+            choices.Add(new(m.GameObjectId, m.Position, mine, busy));
+        }
+        bool danger = extra || ce.Imminent || player.CurrentHp * 100L < player.MaxHp * (long)Math.Clamp(settings.FarmMinHp, 0, 95);
+        ulong chosen = pull.Select(choices, pos, combat, danger, settings.FarmSize, settings.FarmRadius, settings.FarmSeconds, now);
+        var aim = chosen == 0 ? null : mobs.FirstOrDefault(m => m.GameObjectId == chosen);
         if (aim == null)
         {
             if (farmTarget != 0)
@@ -131,7 +164,7 @@ public unsafe partial class Plugin
             farmTarget = aim.GameObjectId;
         }
         float gap = Arrival.Horizontal(pos, aim.Position) - aim.HitboxRadius;
-        var threats = Threats(mobs, pos, now, farmTarget, engaging: true);
+        var threats = Threats(mobs, pos, now, farmTarget, pull.Planned, engaging: true);
         var route = PullRoute.Choose(pos, aim.Position, aim.HitboxRadius, aim.Position, 20, threats, radius);
         if (route.Risk == 3 && gap > 2.9f && !combat)
         {
@@ -139,22 +172,40 @@ public unsafe partial class Plugin
             state = "일반 몹과 겹친 대상 건너뛰기"; return;
         }
         if (cond[ConditionFlag.Mounted] && gap < 14 && Dismount(now)) return;
-        if (!combat && gap >= 20) rotation.Set(Mode.Off);
+        if (!combat && gap >= 20 && rotation.InField) rotation.Set(Mode.Off);
         if (!combat && MountForTrip(gap, now)) return;
         if (targets.SoftTarget is { } soft && soft.GameObjectId != farmTarget) targets.SoftTarget = null;
         if (targets.Target?.GameObjectId != farmTarget) targets.Target = aim;
         if (targets.Target?.GameObjectId != farmTarget) { rotation.Set(Mode.Off); travel.Stop(); return; }
-        // Keep a single explicit target, including when skirmish mode is Henched.
-        bool canPull = gap <= 2.9f || combat || route.Risk == 0;
+        // Changing quarry must not toggle RSR or interrupt defensive abilities.
+        bool canPull = gap <= 2.9f || combat || (gap < 20 && route.Risk == 0);
         rotation.Set(!cond[ConditionFlag.Mounted] && canPull ? Mode.Manual : Mode.Off);
         if (combat) defense.Update(settings.Defense, true, player.CurrentHp, player.MaxHp, settings.DefenseHp, now, services.RequestDefense);
-        state = $"소환 몹 사냥 · {name}";
+        state = pull.Gathering ? $"몰이 중 · {name}" :
+            pull.Settled && settings.FarmSize > 1 ? $"모아서 전투 · {pull.Reason}" : $"소환 몹 사냥 · {name}";
+        if (pull.WaitForGroup(now))
+        {
+            travel.Stop(); chase.Reset(); state = "모인 몹 전투 · 합류 대기"; return;
+        }
+        if (settings.FarmSize > 1 && !pull.Settled && !cond[ConditionFlag.Mounted] &&
+            canPull && Tag(aim, player.ClassJob.RowId, gap, now))
+        {
+            travel.Stop(); chase.Reset(); state = $"원거리 풀 · {name}"; return;
+        }
+        if (pull.Gathering && route.Risk == 3 && gap > 2.9f)
+        {
+            travel.Stop(); pull.Finish(now, "진입 경로 혼잡"); return;
+        }
         if (route.Risk < 3 && chase.Follow(farmTarget, gap))
         {
-            if (!travel.Go(pos, route.Point, threats, radius, now, strict: true))
+            if (!travel.Go(pos, route.Point, threats, radius, now, strict: true, limit: pull.Limit))
             {
-                avoidUntil[farmTarget] = now + 15000;
-                rotation.Set(Mode.Off);
+                if (pull.Gathering) pull.Finish(now, "이동 범위 제한");
+                else if (!combat)
+                {
+                    avoidUntil[farmTarget] = now + 15000;
+                    rotation.Set(Mode.Off);
+                }
             }
         }
         else travel.Stop();

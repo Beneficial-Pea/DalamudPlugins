@@ -189,6 +189,8 @@ public unsafe partial class Plugin
         if (activeFarm is { } farm)
         {
             ImGui.TextUnformatted($"{farm.Area}구역 · {EnemyName(farm)}");
+            if (settings.FarmSize > 1 && pull.Count > 0)
+                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{settings.FarmSize}마리 · 반경 {settings.FarmRadius}m");
             if (circuit.Current is Pack pack && !settings.FarmSpots.ContainsKey(farm.Ce))
                 ImGui.TextColored(OcelotTheme.GoldBright, $"{pack.Lane} 순환 · X {pack.X:F1}  Y {pack.Y:F1}");
         }
@@ -340,7 +342,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.11");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.12");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -417,6 +419,25 @@ public unsafe partial class Plugin
     void FarmJoinOption()
     {
         using var disabled = ImRaii.Disabled(activeFarm != null);
+        SliderWidth("목표 마릿수");
+        dirty |= ImGui.SliderInt("목표 마릿수", ref settings.FarmSize, 1, 8, "%d마리");
+        settings.FarmSize = Math.Clamp(settings.FarmSize, 1, 8);
+        if (settings.FarmSize > 1)
+        {
+            SliderWidth("몰이 반경");
+            dirty |= ImGui.SliderInt("몰이 반경", ref settings.FarmRadius, 8, 30, "%dm");
+            SliderWidth("몰이 시간");
+            dirty |= ImGui.SliderInt("몰이 시간", ref settings.FarmSeconds, 5, 20, "%d초");
+            SliderWidth("최소 HP");
+            dirty |= ImGui.SliderInt("최소 HP", ref settings.FarmMinHp, 0, 95, "%d%%");
+            settings.FarmRadius = Math.Clamp(settings.FarmRadius, 8, 30);
+            settings.FarmSeconds = Math.Clamp(settings.FarmSeconds, 5, 20);
+            settings.FarmMinHp = Math.Clamp(settings.FarmMinHp, 0, 95);
+            dirty |= ImGui.Checkbox(ControlLabel("탱커 원거리 풀", "farmTag"), ref settings.FarmRanged);
+            ImGui.TextWrapped("첫 몹의 시작 위치와 현재 위치에서 반경 안에 있는 몹만 추가로 모읍니다. 광역기는 RSR 설정을 따릅니다.");
+        }
+        else ImGui.TextWrapped("한 마리씩 사냥합니다.");
+        ImGui.Separator();
         dirty |= ImGui.Checkbox(ControlLabel("선택한 연계 돌발·긴급 교전 참가", "joinFarm"), ref settings.JoinFarmChain);
         ImGui.TextWrapped(settings.JoinFarmChain ? "선택한 몹의 연계 교전만 참가합니다. 제외 목록은 유지됩니다." :
             "선택한 몹만 사냥합니다. 돌발과 긴급 교전에 자동 참가하지 않습니다.");

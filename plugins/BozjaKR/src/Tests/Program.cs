@@ -866,6 +866,79 @@ finished411.Keep(true,true,false,0);
 Check(!finished411.Keep(false,false,true,100) && !finished411.Joined && AdvancePlan.Successor(1734)==0 &&
     new Selection().Pick([new(1736,85,15,280)],1734,85,60,100)==1736, "Zadnor 1734 completion releases selection for the next live event");
 
+// A confirmed aggro switch, not an attempted cast, advances the pack.
+static Quarry Mob412(ulong id, float x, bool ours = false, bool busy = false) =>
+    new(id, new(x,0,0),ours,ours || busy);
+var group412 = new FarmPull();
+ulong Pick412(long ms, params Quarry[] list) =>
+    group412.Select(list.ToList(),zero,list.Any(q => q.Mine),false,4,22,12,ms);
+Check(Pick412(0,Mob412(1,1),Mob412(2,8),Mob412(3,12),Mob412(4,16))==1 &&
+    group412.Planned.SetEquals([2UL,3UL,4UL]),"plan four matching enemies on the initial approach");
+Check(Pick412(300,Mob412(1,3),Mob412(2,1),Mob412(3,12))==1 && group412.Count==0,"hold unconfirmed target even if another walks closer");
+Check(Pick412(500,Mob412(1,3,true),Mob412(2,8),Mob412(3,12),Mob412(4,16))==2 &&
+    group412.Count==1 && group412.Gathering,"first confirmed aggro selects second enemy");
+Check(Pick412(900,Mob412(1,2,true),Mob412(2,8),Mob412(3,4))==2,"hold second pending pull");
+Check(Pick412(1200,Mob412(1,2,true),Mob412(2,7,true),Mob412(3,12),Mob412(4,16))==3 &&
+    Pick412(2000,Mob412(1,2,true),Mob412(2,4,true),Mob412(3,8,true),Mob412(4,16))==4,"successive tags gather three then four");
+Check(Pick412(3000,Mob412(1,2,true),Mob412(2,3,true),Mob412(3,4,true),Mob412(4,10,true),Mob412(5,4))==1 &&
+    group412.Count==4 && group412.Settled && group412.WaitForGroup(4799) && !group412.WaitForGroup(4800),
+    "four confirmed mobs stop pulling and allow followers to converge");
+Check(Pick412(5000,Mob412(2,3,true),Mob412(3,4,true),Mob412(5,1)) is 2 or 3 &&
+    !group412.Gathering && group412.Planned.Count==0,"no replacement pulling as pack dies");
+Check(Pick412(6500,Mob412(5,2))==5 && !group412.Settled && group412.Count==0,"next group only after combat ends");
+group412.Reset();
+Check(Pick412(0,Mob412(7,1),Mob412(8,10),Mob412(9,30),Mob412(10,31),Mob412(11,32))==8,
+    "prefer a slightly farther opener with more neighbours");
+group412.Reset();
+Check(Pick412(10,Mob412(1,0,true),Mob412(2,10,false,true),Mob412(3,23))==1 && group412.Settled,
+    "ignore busy and out-of-radius additional enemies");
+group412.Reset();
+Pick412(0,Mob412(1,0),Mob412(2,12));
+Pick412(100,Mob412(1,0,true),Mob412(2,12));
+Check(group412.Select([Mob412(1,11,true),Mob412(2,24)],new(11,0,0),true,false,4,22,12,600)==1 &&
+    group412.Settled,"first origin never slides forward with the leader");
+group412.Reset();
+Pick412(100,Mob412(1,0,true),Mob412(2,12));
+Check(group412.Select([Mob412(1,-14,true),Mob412(2,12)],new(10,0,0),true,false,4,22,12,200)==1 &&
+    group412.Settled,"stop gathering if the live first mob falls behind");
+group412.Reset();
+Pick412(0,Mob412(1,0,true),Mob412(2,12));
+Check(Pick412(100,Mob412(2,10,true),Mob412(3,5))==2 && group412.Settled,
+    "loss of first monster never rebases an active pack");
+group412.Reset();
+Pick412(0,Mob412(1,0,true),Mob412(2,12));
+Check(group412.Select([Mob412(1,0,true),Mob412(2,12)],zero,true,true,4,22,12,300)==1 &&
+    group412.Settled,"low HP, other aggro or pending CE ends pulling");
+group412.Reset();
+Pick412(0,Mob412(1,0,true),Mob412(2,12));
+Check(Pick412(4500,Mob412(1,0,true),Mob412(2,12))==1 && group412.Settled,"unresponsive second monster times out");
+group412.Reset();
+Pick412(0,Mob412(1,0,true),Mob412(2,12));
+Check(Pick412(12000,Mob412(1,0,true),Mob412(2,2,true),Mob412(3,4))==1 && group412.Settled,
+    "overall time cap applies even after a successful additional tag");
+group412.Reset();
+Check(group412.Select([Mob412(1,0,true),Mob412(2,12)],zero,true,false,1,22,12,20)==1 &&
+    group412.Settled && group412.Planned.Count==0, "size one keeps single-target farming");
+Check(group412.Select([Mob412(3,1)],zero,true,false,4,22,12,100)==0,"no idle pull while waiting for combat to end");
+Check(FarmPull.FreeTarget(0) && FarmPull.FreeTarget(0xE0000000) && !FarmPull.FreeTarget(1234),
+    "exclude another player's target even before combat flag");
+Check(FarmPull.Ranged(19)==24 && FarmPull.Ranged(21)==46 && FarmPull.Ranged(32)==3624 &&
+    FarmPull.Ranged(37)==16143 && FarmPull.Ranged(30)==0,"tank ranged tags, no direct cast on other jobs");
+var tether412 = new PullLimit(zero,zero,22);
+Check(!tether412.Allows(new(5,12,0)) && !tether412.Allows(new(23,0,0)) && tether412.Allows(new(22,0,0)),
+    "reject other floors and respect exact horizontal pull radius");
+var mesh412 = new FakeNav {Ready=true};
+var move412 = new Travel(mesh412);
+var step412 = new Vector3(15,0,0);
+move412.Go(zero,step412,[],16,0,true,tether412);
+mesh412.Pending.SetResult([new(4,0,25),step412]);
+Check(!move412.Go(zero,step412,[],16,100,true,tether412) && mesh412.Moves==0,"reject wide mesh detour even with legal pull endpoints");
+move412.Go(zero,step412,[],16,200,true,tether412);
+mesh412.Pending.SetResult([step412]);
+Check(move412.Go(zero,step412,[],16,300,true,tether412) && mesh412.Moves==1,"allow safe gathering route");
+Check(!move412.Go(zero,step412,[],16,400,true,new(zero,new(-12,0,0),22)) && !mesh412.Running,
+    "stop active navigation as leader falls behind");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

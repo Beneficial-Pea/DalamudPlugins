@@ -44,6 +44,22 @@
 
 ### 몹팜 사용법
 
+한 마리를 잡는 동안 옆에 있는 몹은 그냥 지나치던 부분을 바꿨습니다. 0.4.12부터는 첫 몹이 나를 따라오기 시작하면 다음 몹을 노립니다. **몹팜 탭 → 몹팜 설정**에서 시작 전에 조절해 주세요.
+
+| 설정 | 기본값 | 동작 |
+| --- | --- | --- |
+| 목표 마릿수 | 4마리 | 1마리로 두면 한 마리씩 잡습니다. 모은 뒤에는 몹이 죽어도 새로 끌러 가지 않습니다. |
+| 몰이 반경 | 22m | 첫 몹을 만난 위치와 그 몹의 현재 위치에서 모두 반경 안에 있는 몹만 더 끌어옵니다. 우회로도 확인합니다. |
+| 몰이 시간 | 12초 | 첫 몹이 붙은 뒤부터 계산합니다. 근처에 더 끌어올 대상이 없으면 바로 전투에 집중합니다. |
+| 최소 HP | 65% | 이보다 낮으면 추가 몰이를 멈춥니다. |
+| 탱커 원거리 풀 | 켜짐 | 사거리와 사용 가능 여부를 확인해 탱커의 원거리 공격으로 끌어옵니다. |
+
+**몹은 모이는데 한 마리씩만 때린다면** RSR에서 광역기 설정(AoEType)이 Full인지 확인해 주세요. 몹팜은 Manual을 유지하며 RSR의 광역기 설정을 변경하지 않습니다. 광역기는 주변의 다른 몹도 맞힐 수 있습니다.
+
+첫 몹이 돌아간다면 몰이 반경을 조금씩 줄여 보세요. 서버의 실제 추적 한계는 알 수 없어 첫 몹을 처음 확인한 위치를 기준으로 거리를 추정합니다. 마릿수는 목표치이며 다른 몹이 함께 따라붙을 수도 있습니다.
+
+#### 사냥 시작하기
+
 1. 자동 모드가 실행 중이면 먼저 중지해 주세요. 두 모드는 동시에 실행되지 않습니다.
 2. 메인 창의 **몹팜** 탭에서 구역과 몹을 고릅니다. 예를 들어 자트노르 고원에서 **3구역 → IV군단 헬다이버**를 선택하면 아래에 연계 교전이 표시됩니다.
 3. **몹팜 시작**을 누르면 선택한 구역의 밀집지로 이동합니다. 이미 그 구역에 있다면 현재 위치에서 출발합니다. 자동 모드에 저장해 둔 거점은 그대로 남습니다.
@@ -133,7 +149,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.11** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.12** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.12
+
+Mob farming now gathers up to four selected enemies by default. Adjust the group size, radius (22 m), gathering time (12 seconds), HP threshold (65%) and tank ranged pulls before starting. Set the count to one to disable extra pulls. The plugin checks both the first enemy’s original and current positions, including navigation turns. The actual reset distance is unknown. RSR stays in Manual and controls AoE use. Check AoEType in RSR if it only attacks one enemy.
 
 ### Changes in 0.4.11
 
@@ -269,6 +289,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.12 검증 범위
+
+- 한국용 Dalamud 15.0.4.2 기준으로 [로직 테스트 369개](verification/test0412.txt)와 [모의 점검 39개](verification/smoke0412.txt)를 통과했습니다.
+- 첫 몹부터 네 번째 몹까지의 대상 변경, 첫 몹 이탈, 반경을 벗어나는 우회 경로, 체력과 시간 제한, 전투 중 추가 몰이 방지를 검사했습니다.
+- 한국 서버에서의 추적 거리, 실제 기술 사용과 광역기 선택은 확인하지 못했습니다.
 
 ### 0.4.11 검증 범위
 

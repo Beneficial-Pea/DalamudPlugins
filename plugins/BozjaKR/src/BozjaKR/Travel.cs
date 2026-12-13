@@ -65,8 +65,13 @@ sealed class Travel(INavigation nav)
         lastCheck = now + (risk.HasValue ? 250 : 900);
         return ++failures < 3 || Failed();
     }
-    public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now, bool strict = false)
+    PullLimit? pullLimit;
+    public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now,
+        bool strict = false, PullLimit? limit = null)
     {
+        pullLimit = limit;
+        if (limit is PullLimit bounds && (!bounds.Allows(from) || !bounds.Allows(dest) ||
+            (active && nav.Running && !nav.Path.All(bounds.Allows)))) return Failed();
         if (since < 0) { since = progressAt = now; checkpoint = from; }
         if (now - since > 300000) return Failed();
         if (!nav.Ready)
@@ -233,6 +238,8 @@ sealed class Travel(INavigation nav)
             if (SamePath(current, route) ||
                 (current.Count > 0 && Vector3.Dot(current[0] - from, route[0] - from) < 0)) return true;
         }
+        // A ground path can go around a hill well outside both valid endpoints.
+        if (pullLimit is PullLimit bounds && !route.All(bounds.Allows)) return Failed();
         nav.Move(route);
         Moves++;
         if (!active || recovery) { checkpoint = from; progressAt = now; }
