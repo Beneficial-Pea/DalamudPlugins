@@ -52,12 +52,16 @@
 
 ### 몹팜 사용법
 
+탱커로 몰이를 켰는데도 첫 몹만 잡는 경우가 있었습니다. 첫 몹에서 30m 떨어진 몹은 조금만 다가가도 원거리 공격이 닿는데, 이전에는 22m 밖이라는 이유로 건너뛰었습니다.
+
+0.4.14부터는 **공격이 닿는 자리까지 얼마나 움직여야 하는지** 확인합니다. 첫 몹이 붙으면 탈것에서 내리고, 다음 몹이 이미 사거리 안에 있으면 그 자리에서 원거리 기술을 기다립니다. 한쪽 길이 막히면 다른 후보를 찾습니다. 적의 타깃 정보가 잠깐 사라질 때는 적개심 목록도 확인합니다.
+
 한 마리를 잡는 동안 옆에 있는 몹은 그냥 지나치던 부분을 바꿨습니다. 0.4.12부터는 첫 몹이 나를 따라오기 시작하면 다음 몹을 노립니다. **몹팜 탭 → 몹팜 설정**에서 시작 전에 조절해 주세요.
 
 | 설정 | 기본값 | 동작 |
 | --- | --- | --- |
 | 목표 마릿수 | 4마리 | 1마리로 두면 한 마리씩 잡습니다. 모은 뒤에는 몹이 죽어도 새로 끌러 가지 않습니다. |
-| 몰이 반경 | 22m | 첫 몹을 만난 위치와 그 몹의 현재 위치에서 모두 반경 안에 있는 몹만 더 끌어옵니다. 우회로도 확인합니다. |
+| 몰이 반경 | 22m | 첫 몹의 시작 위치와 현재 위치를 기준으로 내 이동 경로를 제한합니다. 반경 밖의 몹도 공격이 닿으면 당깁니다. |
 | 몰이 시간 | 12초 | 첫 몹이 붙은 뒤부터 계산합니다. 근처에 더 끌어올 대상이 없으면 바로 전투에 집중합니다. |
 | 최소 HP | 65% | 이보다 낮으면 추가 몰이를 멈춥니다. |
 | 탱커 원거리 풀 | 켜짐 | 사거리와 사용 가능 여부를 확인해 탱커의 원거리 공격으로 끌어옵니다. |
@@ -157,7 +161,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.13** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.14** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.14
+
+Mob farming now checks the distance to a reachable attack position. Tanks can tag enemies beyond the movement radius while staying inside it. The plugin dismounts when the first enemy engages, checks personal enmity during target updates and tries another candidate if the route fails. The CE fixes from 0.4.13 are included.
 
 ### Changes in 0.4.13
 
@@ -301,6 +309,12 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.14 검증 범위
+
+- 한국용 Dalamud 15.0.4.2 기준으로 [로직 테스트 403개](verification/test0414.txt)와 [모의 점검 41개](verification/smoke0414.txt)를 통과했습니다.
+- 반경 22m 안에서 원거리 기술로 네 마리를 순서대로 당기는 상황과 첫 몹 인식 지연, 하차, 경로 실패 후 다른 대상 선택을 모의했습니다.
+- 자트노르 3구역의 지도 지점 12개로 거리만 비교했을 때 접근 가능한 출발지와 대상 조합은 18개에서 38개로 늘었습니다. 실제 몹 종류와 배치, 장애물, 원거리 기술 사용은 게임에서 확인하지 못했습니다.
 
 ### 0.4.13 검증 범위
 

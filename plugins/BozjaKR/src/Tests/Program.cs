@@ -890,12 +890,14 @@ group412.Reset();
 Check(Pick412(0,Mob412(7,1),Mob412(8,10),Mob412(9,30),Mob412(10,31),Mob412(11,32))==8,
     "prefer a slightly farther opener with more neighbours");
 group412.Reset();
-Check(Pick412(10,Mob412(1,0,true),Mob412(2,10,false,true),Mob412(3,23))==1 && group412.Settled,
+Check(Pick412(10,Mob412(1,0,true),Mob412(2,10,false,true),Mob412(3,23))==1 && group412.Looking &&
+    Pick412(1510,Mob412(1,0,true),Mob412(2,10,false,true),Mob412(3,23))==1 && group412.Settled,
     "ignore busy and out-of-radius additional enemies");
 group412.Reset();
 Pick412(0,Mob412(1,0),Mob412(2,12));
 Pick412(100,Mob412(1,0,true),Mob412(2,12));
 Check(group412.Select([Mob412(1,11,true),Mob412(2,24)],new(11,0,0),true,false,4,22,12,600)==1 &&
+    group412.Looking && group412.Select([Mob412(1,11,true),Mob412(2,24)],new(11,0,0),true,false,4,22,12,2100)==1 &&
     group412.Settled,"first origin never slides forward with the leader");
 group412.Reset();
 Pick412(100,Mob412(1,0,true),Mob412(2,12));
@@ -1014,6 +1016,82 @@ var modes413 = new Rotation(commands413.Add);
 foreach (var (battle,at) in new[]{ (false,zero),(false,center413),(true,center413),(true,center413),(true,zero) })
     modes413.Set(In413(battle,at) ? Mode.Auto : Mode.Off);
 Check(commands413.SequenceEqual([Mode.Auto, Mode.Off]),"one Auto after verified battle and immediate Off on exit");
+
+// Realistic spacing: the second enemy can be outside the leash while the player is inside.
+static Quarry Ranged414(ulong id, float x, bool ours=false) =>
+    new(id,new(x,0,0),ours,ours,FarmPull.Range(1,true));
+var gather414 = new FarmPull();
+ulong Queue414(float x, long ms, params Quarry[] mobs) =>
+    gather414.Select(mobs.ToList(),new(x,0,0),true,false,4,22,12,ms);
+Check(Queue414(0,0,Ranged414(1,0,true),Ranged414(2,31))==2 &&
+    gather414.Approach is Vector3 shot414 && Math.Abs(shot414.X-12)<.001 &&
+    gather414.Limit!.Value.Allows(shot414), "31m enemy reachable with 12m walk and tank ranged attack");
+Check(Queue414(12,2100,Ranged414(1,8,true),Ranged414(2,31))==2 &&
+    gather414.Approach==new Vector3(12,0,0), "hold firing position while waiting for the next GCD");
+Check(Queue414(12,2650,Ranged414(1,11,true),Ranged414(2,26,true),Ranged414(3,34))==3 &&
+    Queue414(15,5200,Ranged414(1,14,true),Ranged414(2,17,true),Ranged414(3,30,true),Ranged414(4,38))==4 &&
+    Queue414(19,7800,Ranged414(1,16,true),Ranged414(2,20,true),Ranged414(3,19,true),Ranged414(4,32,true))!=0 &&
+    gather414.Count==4 && gather414.Settled,"four confirmed pulls across 38m without exceeding 22m of movement");
+gather414.Reset();
+Check(Queue414(0,0,Ranged414(1,0,true),Ranged414(2,42))==1 && gather414.Looking &&
+    Queue414(0,1600,Ranged414(1,0,true),Ranged414(2,42))==1 && gather414.Settled,
+    "no tank shot when the player would have to break leash");
+Check(tether412.Approach(zero,new(2,new(30,0,0),false,false,FarmPull.Range(1,false)))==null &&
+    tether412.Approach(zero,new(2,new(24,0,0),false,false,FarmPull.Range(1,false))) is { X: <22 },
+    "melee approach uses hitbox reach without claiming tank range");
+Check(tether412.Approach(zero,Ranged414(3,28) with {Position=new(28,10,0)})==null,"no ranged shortcut to another floor");
+gather414.Reset();
+Check(Queue414(0,0,Ranged414(1,0,true))==1 && gather414.Looking &&
+    Queue414(0,800,Ranged414(1,0,true),Ranged414(2,26))==2 && gather414.Gathering,
+    "do not settle on a single empty scan at the first aggro update");
+Check(Queue414(0,900,Ranged414(2,26))==0 && gather414.PendingAggro &&
+    Queue414(0,1350,Ranged414(1,1,true),Ranged414(2,26))==2 && gather414.Gathering,
+    "temporary loss of enemy target does not permanently end gathering");
+gather414.Skip();
+Check(Queue414(0,1450,Ranged414(1,1,true),Ranged414(2,26),Ranged414(3,31))==3,
+    "blocked second route selects a different reachable enemy");
+Check(Queue414(0,6050,Ranged414(1,1,true),Ranged414(3,31),Ranged414(4,32))==4,
+    "timed-out second cast moves to another candidate");
+Check(Queue414(0,12100,Ranged414(1,1,true),Ranged414(4,32))==1 && gather414.Settled,"alternative candidates do not renew the gathering deadline");
+Check(FarmPull.Ours(0xE0000000,123,false,true,true) && FarmPull.Ours(0x10000007B,123,false,false,true) &&
+    FarmPull.Ours(0,123,true,false,true) && !FarmPull.Ours(222,123,false,true,true) &&
+    !FarmPull.Ours(0,123,false,false,true), "use player target, resolved address or personal enmity, never a different player");
+Check(FarmPull.Dismount(35,true) && !FarmPull.Dismount(35,false) && FarmPull.Dismount(10,false),
+    "dismount on first aggro even after selecting a distant second target");
+int reachable414=0;
+var rand414 = new Random(414);
+for (int i=0;i<3000;i++)
+{
+    var lead = new Vector3(rand414.Next(-14,15),0,rand414.Next(-14,15));
+    var bound = new PullLimit(zero,lead,22);
+    var candidate = Ranged414(2,0) with { Position = new(rand414.Next(-43,44),0,rand414.Next(-43,44)) };
+    if (bound.Approach(zero,candidate) is not Vector3 point) continue;
+    if (!bound.Allows(point) || Arrival.Horizontal(point,candidate.Position)>candidate.Reach+.001)
+        throw new Exception("invalid firing point");
+    reachable414++;
+}
+Check(reachable414 > 1000,$"3000 seeded tank approaches, {reachable414} firing points in both leash circles and attack range");
+
+gather414.Reset();
+Check(Queue414(-23,0,Ranged414(1,0,true),Ranged414(2,26))==1 && !gather414.Settled &&
+    Queue414(-15,850,Ranged414(1,-3,true),Ranged414(2,26))==2 && gather414.Gathering,
+    "a large opener's hitbox does not prematurely close gathering before the first approach");
+var positions414 = new Vector3[] {
+    new(19.7f,0,16.8f),new(19.7f,0,17f),new(19.9f,0,17.2f),new(20.2f,0,17.2f),
+    new(20.9f,0,17f),new(21.2f,0,16.8f),new(21.3f,0,16.5f),new(21f,0,16.3f),
+    new(20.5f,0,15.7f),new(20.1f,0,15.6f),new(20f,0,15.8f),new(19.6f,0,15.9f)
+}.Select(p=>p*2048/41).ToArray();
+int before414=0,after414=0;
+foreach(var origin414 in positions414)
+{
+    var zone414 = new PullLimit(origin414,origin414,22);
+    foreach(var target414 in positions414.Where(p=>p!=origin414))
+    {
+        if(zone414.Allows(target414)) before414++;
+        if(zone414.Approach(origin414,new(2,target414,false,false,19))!=null) after414++;
+    }
+}
+Check(after414>before414,$"Zadnor pack spacing only, same 22m radius: {before414} centre pairs vs {after414} possible shot pairs before terrain and species checks");
 
 class FakePresets : IPresets
 {

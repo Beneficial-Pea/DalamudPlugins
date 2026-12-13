@@ -342,7 +342,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.13");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.14");
         if (!page.Visible) return;
         switch (pageId)
         {
@@ -434,7 +434,7 @@ public unsafe partial class Plugin
             settings.FarmSeconds = Math.Clamp(settings.FarmSeconds, 5, 20);
             settings.FarmMinHp = Math.Clamp(settings.FarmMinHp, 0, 95);
             dirty |= ImGui.Checkbox(ControlLabel("탱커 원거리 풀", "farmTag"), ref settings.FarmRanged);
-            ImGui.TextWrapped("첫 몹의 시작 위치와 현재 위치에서 반경 안에 있는 몹만 추가로 모읍니다. 광역기는 RSR 설정을 따릅니다.");
+            ImGui.TextWrapped("몰이 반경은 내가 이동할 수 있는 거리입니다. 반경 밖의 몹도 사거리가 닿으면 당깁니다. 광역기는 RSR 설정을 따릅니다.");
         }
         else ImGui.TextWrapped("한 마리씩 사냥합니다.");
         ImGui.Separator();
