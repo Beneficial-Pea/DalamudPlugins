@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.4.14.0",
+    "AssemblyVersion": "0.4.15.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.4.14 · 보즈야와 자트노르 돌발 및 긴급 교전",
+    "Punchline": "BozjaKR 0.4.15 · 보즈야와 자트노르 돌발 및 긴급 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 장판 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.14.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.14.zip",
-    "LastUpdate": 1797121853,
-    "Changelog": "몹팜에서 첫 몹만 잡던 문제를 손봤습니다. 이동 반경을 지키면서 원거리 공격이 닿는 자리로 이동하고 경로가 막히면 다른 몹을 찾습니다. 긴급 교전 신청 표시와 전장 진입 전 Auto 문제도 함께 수정했습니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.15.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.4.15.zip",
+    "LastUpdate": 1797122547,
+    "Changelog": "다음 돌발이 떠 있어도 대기로 표시되던 문제를 수정했습니다. 이동이 막히면 짧게 우회하고 접근 실패 시 3초 뒤 다시 확인합니다. 진행률이나 남은 시간 때문에 출발하지 않으면 이유와 이번 돌발로 이동 버튼을 표시합니다."
   }
 ]
