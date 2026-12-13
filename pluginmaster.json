@@ -25,11 +25,11 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.5.0.0",
+    "AssemblyVersion": "0.5.1.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.5.0 · 보즈야와 자트노르 돌발 및 긴급 교전",
-    "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 장판 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
+    "Punchline": "BozjaKR 0.5.1 · 보즈야와 자트노르 돌발 및 비상 교전",
+    "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 범위 공격 자동 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
       "BozjaKR",
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.0.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.0.zip",
-    "LastUpdate": 1797155274,
-    "Changelog": "같은 곳을 오가는 움직임을 감지하고 돌발까지의 경로와 진행 속도를 비교합니다. 몹팜에 자동 집결, 여러 사냥 지점 순환과 지점별 목표 마릿수를 추가했습니다. 메인 창 기록 탭에서 최근 행동 60건을 볼 수 있습니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.1.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.1.zip",
+    "LastUpdate": 1797155835,
+    "Changelog": "빠른 설정 아래의 바로가기 네 개를 제거했습니다. 세부 설정은 톱니바퀴에서 열 수 있습니다. 사냥 모드와 비상 교전, BossMod Reborn 관련 표현을 통일하고 설정 창의 버전 표시를 바로잡았습니다."
   }
 ]
