@@ -102,10 +102,15 @@
 
 ### 이동과 참여 조건
 
+0.4.15에서 자트노르 3구역을 돌다가 다음 돌발이 떠 있는데도 **돌발 대기**로 돌아가던 문제를 손봤습니다. ‘화려한 첫선’에서 ‘술사대대의 반격’으로 갈 때와 ‘술사대대의 반격’에서 ‘사제의 연’으로 갈 때 모두 확인했습니다. 이전 돌발이 끝나면 그때 실제로 떠 있는 돌발 중 참여 조건에 맞는 곳을 바로 찾습니다.
+
+진행률이나 남은 시간 때문에 출발하지 않을 때는 돌발 이름 옆에 이유가 표시됩니다. 그래도 참여하고 싶다면 **이번 돌발로 이동**을 눌러 주세요. 이번 한 번만 해당 조건을 건너뛰며, 직접 제외한 돌발에는 적용되지 않습니다.
+
+
 - 새 경로를 찾는 동안에는 기존 경로를 따라가되, 감지 범위에 들어가기 직전까지 길을 찾지 못하면 잠시 멈춥니다. 새 우회 경로가 늦게 도착해서 되돌아가야 하거나, 피하려던 몹이 이미 지나갔다면 새 경로를 버립니다.
 - 20m 이상 이동할 때는 탈것을 호출하고 돌발 근처에서 내립니다. 직접 타고 싶다면 **이동 시 자동 탑승**을 꺼 주세요.
 - **설정 → 자동 모드**에서 신규 돌발의 최대 진행률과 최소 남은 시간을 바꿀 수 있습니다. 기본값은 85%와 60초입니다. 이미 참가한 돌발은 끝까지 진행합니다.
-- 길이 막혀도 계속 같은 곳으로 가지 않도록 정체가 이어지면 최대 두 번 경로를 다시 요청하고, 참가 전에 접근에 실패한 돌발은 60초 동안 건너뜁니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
+- 돌발로 가는 길이 막히면 주변 몹을 피해 짧게 우회할 지점을 최대 두 번 찾습니다. 끝내 접근하지 못하면 돌발 이름과 남은 대기 시간을 표시하고 3초 뒤 다시 후보에 넣습니다. 계속 빼고 싶은 돌발은 **현재 돌발 제외**를 눌러 주세요.
 
 ### 주요 기능
 
@@ -161,7 +166,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.14** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.15** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.15
+
+When a skirmish ends, the plugin checks for eligible live skirmishes in the same update. If the route fails, it tries short detours and makes the event eligible again after three seconds. The main window shows why an event was skipped. **이번 돌발로 이동** overrides progress and time limits for one event only.
 
 ### Changes in 0.4.14
 
@@ -243,7 +252,7 @@ Drag the gold grip at the bottom right to resize the main and settings windows. 
 - The current route stays active while the ground immediately ahead is safe. Late routes that turn you back or avoid a mob that has moved away are discarded.
 - Trips of 20 m or more can use your selected mount or Mount Roulette. Disable **이동 시 자동 탑승** to mount manually.
 - New skirmishes default to at most 85% progress and at least 60 seconds remaining. Edit the limits and exclusion list under **자동 모드**.
-- A persistent stall triggers up to two recovery attempts. An unreachable skirmish is skipped for 60 seconds only before joining.
+- Before joining, the plugin can try up to two short detours. An unreachable skirmish becomes eligible again after three seconds.
 
 ### Features
 
@@ -309,6 +318,10 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.15 검증 범위
+
+[로직 테스트 410개](verification/test0415.txt)와 [한국판 Dalamud 15.0.4.2 모의 점검 48개](verification/smoke0415.txt)를 통과했습니다. 이전 돌발 정보가 남은 경우와 하피 부근에서 경로 탐색이 실패하는 경우를 가정해 ‘화려한 첫선 → 술사대대의 반격’과 ‘술사대대의 반격 → 사제의 연’ 양쪽의 이동 명령을 확인했습니다. 실제 게임에서의 이동과 몹 반응은 아직 확인하지 못했습니다.
 
 ### 0.4.14 검증 범위
 

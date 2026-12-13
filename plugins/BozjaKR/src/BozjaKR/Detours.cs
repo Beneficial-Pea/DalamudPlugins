@@ -22,6 +22,34 @@ static class Detours
         return false;
     }
 
+    // After a full route fails, try a short, forward diagonal through a local
+    // opening. This is only a proposal. Travel must still validate the mesh path.
+    public static Vector3? Step(Vector3 from, Vector3 dest, List<Threat> mobs, float radius,
+        int attempt, Func<Vector3,Vector3?> snap)
+    {
+        var axis = dest - from; axis.Y = 0;
+        float distance = axis.Length();
+        if (distance < 22 || !float.IsFinite(distance)) return null;
+        axis /= distance;
+        var side = new Vector3(-axis.Z,0,axis.X) * (attempt % 2 == 0 ? 1 : -1);
+        foreach (int angle in new[] { 32, 52, 70, -32, -52, -70 })
+        {
+            float radians = angle * MathF.PI / 180;
+            var heading = axis * MathF.Cos(radians) + side * MathF.Sin(radians);
+            foreach (float length in new[] { Math.Min(24, distance * .45f), 9f })
+            {
+                var guess = from + heading * length;
+                if (Unsafe(guess,mobs,radius) || Travel.FirstRisk(from,guess,[guess],mobs,radius) != null) continue;
+                if (snap(guess) is not Vector3 point || !float.IsFinite(point.LengthSquared()) ||
+                    Arrival.Horizontal(guess,point) > 3 || Math.Abs(from.Y-point.Y) > 8 ||
+                    Arrival.Horizontal(dest,point) > distance - 2 || Unsafe(point,mobs,radius) ||
+                    Travel.FirstRisk(from,point,[point],mobs,radius) != null) continue;
+                return point;
+            }
+        }
+        return null;
+    }
+
     public static List<Vector3>? Find(Vector3 start, Vector3 end, Vector3 obstacle,
         List<Threat> mobs, float radius, Vector3? rejected = null)
     {

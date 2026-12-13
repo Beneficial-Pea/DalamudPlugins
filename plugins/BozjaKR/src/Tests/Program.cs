@@ -102,7 +102,7 @@ Candidate[] choices = [new(1, 20, 94, 180), new(2, 30, 1, 12), new(3, 50, 60, 20
 Check(config.Pick(choices, 0, 85, 60, 0) == 4, "avoid almost finished and expiring FATEs");
 Check(config.Pick(choices, 1, 85, 60, 0) == 1, "finish active FATE");
 config.Defer(4, 1000);
-Check(config.Pick(choices, 0, 85, 60, 60999) == 3 && config.Pick(choices, 0, 85, 60, 61000) == 4, "60 second exclusion");
+Check(config.Pick(choices, 0, 85, 60, 3999) == 3 && config.Pick(choices, 0, 85, 60, 4000) == 4, "three second approach retry");
 var modes = new List<Mode>();
 var rot = new Rotation(modes.Add);
 rot.Track(true, true, false, 0);
@@ -864,7 +864,7 @@ Check(retrySide.TrySafeGoal(zero,end,30,[new(end)],16,out var firstChoice) && re
 var finished411 = new SkirmishLock();
 finished411.Keep(true,true,false,0);
 Check(!finished411.Keep(false,false,true,100) && !finished411.Joined && AdvancePlan.Successor(1734)==0 &&
-    new Selection().Pick([new(1736,85,15,280)],1734,85,60,100)==1736, "Zadnor 1734 completion releases selection for the next live event");
+    new Selection().Pick([new(1738,85,15,280)],1734,85,60,100)==1738, "Zadnor 1734 completion releases selection for the next live event");
 
 // A confirmed aggro switch, not an attempted cast, advances the pack.
 static Quarry Mob412(ulong id, float x, bool ours = false, bool busy = false) =>
@@ -1092,6 +1092,34 @@ foreach(var origin414 in positions414)
     }
 }
 Check(after414>before414,$"Zadnor pack spacing only, same 22m radius: {before414} centre pairs vs {after414} possible shot pairs before terrain and species checks");
+
+Check(Selection.Remaining(0,1000,600,1050)==550 && Selection.Remaining(0,1000,600,1610)==0 &&
+    Selection.Remaining(0,0,0,1050)==-1 && Selection.Remaining(23,1000,600,1050)==23,
+    "distinguish missing, valid short and expired skirmish timers");
+config.Defer(1738,1000);
+Check(config.Pick([new(1738,4,90,20)],1738,85,60,1050)==1738,"actual arrival bypasses a stale movement retry");
+config.Reset();
+Check(!config.Deferred(1738,1100),"session restart clears failed approaches");
+Vector3 Place415(float x,float y) => new((x-21.5f)*2048/41,300,(y-21.5f)*2048/41);
+var slope415 = Place415(17.2f,13.6f);
+var dest415 = Place415(20.3f,16.5f);
+List<Threat> harpies415 = [new(Place415(18.2f,15)),new(Place415(17.2f,15)),new(Place415(16.5f,14.3f)),
+    new(Place415(17,13.1f)),new(Place415(17.3f,12.9f)),new(Place415(18.4f,13.8f)),new(Place415(18.4f,14.4f))];
+Check(Detours.Step(slope415,dest415,harpies415,16,0,p=>p) is Vector3 hop415 &&
+    Arrival.Horizontal(hop415,dest415) < Arrival.Horizontal(slope415,dest415) &&
+    Travel.FirstRisk(slope415,hop415,[hop415],harpies415,16)==null,
+    "Zadnor 3 seven harpy marker simulation: safe progress toward When Mages Rage");
+var studentDest415 = Place415(14.5f,10.4f);
+Check(Detours.Step(slope415,studentDest415,harpies415,16,0,p=>p) is Vector3 back415 &&
+    Arrival.Horizontal(back415,studentDest415)<Arrival.Horizontal(slope415,studentDest415) &&
+    Travel.FirstRisk(slope415,back415,[back415],harpies415,16)==null,
+    "Zadnor 3 seven harpy marker simulation: safe progress back toward The Student Becalms the Master");
+Check(Detours.Step(slope415,dest415,harpies415,16,0,p=>null)==null &&
+    Detours.Step(slope415,dest415,harpies415,16,0,p=>new Vector3(float.NaN,0,0))==null &&
+    Detours.Step(slope415,dest415,harpies415,16,0,p=>p+Vector3.UnitY*15)==null,
+    "do not use missing, malformed or wrong-floor recovery points");
+Check(Detours.Step(zero,end,[new(new(5,0,0))],16,0,p=>p)==null,
+    "no short approach through a blocked forward arc");
 
 class FakePresets : IPresets
 {

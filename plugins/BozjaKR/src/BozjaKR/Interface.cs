@@ -186,6 +186,11 @@ public unsafe partial class Plugin
         using var controlBorder = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Border);
         using var wrap = ImRaii.TextWrapPos(0);
         ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : travel.DetourStatus ?? state);
+        if (run && activeFarm == null && selected == 0 && !ce.Imminent && filtered != 0)
+        {
+            if (ImGui.Button("이번 돌발로 이동##bz.force")) { overrideOnce = filtered; filtered = 0; }
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("이번 한 번만 진행률과 남은 시간 제한을 건너뜁니다.");
+        }
         if (activeFarm is { } farm)
         {
             ImGui.TextUnformatted($"{farm.Area}구역 · {EnemyName(farm)}");
@@ -342,7 +347,7 @@ public unsafe partial class Plugin
         SideMenu("bz", pages, ref pageId, menu, labels, hits);
         if (previous != pageId) { filter = ""; area = 0; }
         ImGui.SameLine();
-        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.14");
+        using var page = Page("bz." + pageId, pages.First(p => p.Id == pageId).Label, "v0.4.15");
         if (!page.Visible) return;
         switch (pageId)
         {

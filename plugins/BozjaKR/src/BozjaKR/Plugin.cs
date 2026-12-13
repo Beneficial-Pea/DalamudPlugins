@@ -50,6 +50,9 @@ public unsafe partial class Plugin : IDalamudPlugin
     readonly Selection selection = new();
     readonly SkirmishLock encounter = new();
     long retryApproach;
+    Vector3? shortLeg;
+    int legAttempts;
+    ushort filtered, overrideOnce;
     readonly AdvancePlan advance = new();
     readonly List<Sight> sightings = [];
     ushort movingAhead;
@@ -116,6 +119,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         dodge.Release();
         ResetAdvance();
         reserve.Release();
+        selection.Reset(); filtered = overrideOnce = 0;
         run = false; next = fastCheck = 0; ClearSelection(); ceLast = travelWait = confirmUntil = 0; returning = away = home = false; ce.Reset();
         chase.Reset(); approach.Reset(); transfers.Reset(); campRoute.Reset(); dismountStarted = emptySince = 0; mount.Reset();
         state = "중지";
@@ -164,6 +168,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             var me = objects.LocalPlayer;
             if (me == null || loading)
             {
+                filtered = overrideOnce = 0;
                 if (rotation.Active == Mode.Auto || ce.Entering(now)) rotation.Set(Mode.Off);
                 patrols.Reset(); campRoute.Reset();
                 if (home) state = $"{pad!.Area}구역 이동 · 로딩 중";
@@ -178,6 +183,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 (!cond[ConditionFlag.Mounted] && (!rotation.InField ||
                 targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 })));
             if (now < next && !travel.AnswerReady && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
+            filtered = 0;
             fastCheck = now + 33;
             next = now + 100;
             if (rotation.InField)
@@ -234,6 +240,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
             if (entering || waiting)
             {
+                overrideOnce = 0;
                 bool field = rotation.InField;
                 EndFarm(); ResetAdvance(); travel.Stop();
                 rotation.Set(Mode.Off);
@@ -373,7 +380,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         selected = 0;
         blockedStep = null;
         encounter.Reset();
-        retryApproach = 0;
+        retryApproach = 0; shortLeg = null; legAttempts = 0;
     }
     void LeaveField(long now, bool defer)
     {
@@ -394,7 +401,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             rotation.Set(Mode.Off);
         }
         travel.Stop(); ClearSelection(); mount.Reset(); emptySince = 0; chase.Reset(); approach.Reset();
-        state = defer ? "접근 실패 · 60초간 제외" : "돌발 대기";
+        state = defer ? "경로 확인 실패 · 3초 후 재시도" : "다음 돌발 확인 중";
     }
     static bool TetheredTo(IBattleNpc source, IBattleNpc target)
     {
@@ -510,6 +517,18 @@ public unsafe partial class Plugin : IDalamudPlugin
     }
     void EnterField(Vector3 pos, Vector3 center, float extent, List<Threat> threats, long now)
     {
+        float remaining = Arrival.Horizontal(pos, center);
+        if (shortLeg is Vector3 via)
+        {
+            if (!encounter.Joined && remaining > extent + 8 && Arrival.Horizontal(pos, via) > 3 &&
+                !Detours.Unsafe(via, threats, radius) && travel.Go(pos, via, threats, radius, now, strict: true))
+            {
+                state = "짧은 우회 이동 · " + state;
+                return;
+            }
+            shortLeg = null;
+            travel.Stop();
+        }
         if (!entry.TrySafeGoal(pos, center, extent, threats, radius, out var goal))
         {
             travel.Stop();
@@ -528,7 +547,14 @@ public unsafe partial class Plugin : IDalamudPlugin
         else
         {
             emptySince = 0;
-            if (travel.Go(pos, goal, threats, radius, now, strict: Arrival.Horizontal(pos, center) < extent + 30)) return;
+            if (travel.Go(pos, goal, threats, radius, now, strict: remaining < extent + 30)) return;
+            if (!encounter.Joined && remaining > extent + 12 && legAttempts < 2 && services.Ready &&
+                Detours.Step(pos, goal, threats, radius, legAttempts++, services.Snap) is Vector3 step)
+            {
+                shortLeg = step;
+                state = "진입 경로 변경 · " + state;
+                return;
+            }
         }
         travel.Stop();
         emptySince = 0;
@@ -549,10 +575,54 @@ public unsafe partial class Plugin : IDalamudPlugin
             Farm(chain, pos, now);
             return;
         }
+        long utc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var rows = fates.Where(f => Sector.Fate(map, f.FateId) == pad!.Area).Select(f =>
+            new SkirmishRow(f.FateId, f.State, f.Position, f.Radius, f.Progress,
+                Selection.Remaining(f.TimeRemaining, f.StartTimeEpoch, f.Duration, utc), f.Name.TextValue)).ToArray();
+        RunSkirmishes(pos, now, CurrentFate(), rows);
+    }
+
+    // Take one snapshot so that selection, diagnostics and movement all refer to
+    // the same game frame, including a completion and a new start in one tick.
+    sealed record SkirmishRow(ushort FateId, FateState State, Vector3 Position, float Radius,
+        int Progress, int TimeRemaining, string Name)
+    {
+        public bool Located => Position != Vector3.Zero && float.IsFinite(Position.LengthSquared());
+        public bool Live => State == FateState.Running && Progress < 100;
+    }
+    void ExplainWait(SkirmishRow[] rows, Vector3 pos, long now)
+    {
+        var row = rows.Where(f => f.Live || f.State == FateState.Preparing)
+            .OrderBy(f => settings.Blocked.Contains(f.FateId)).ThenByDescending(f => f.Live)
+            .ThenBy(f => Arrival.Horizontal(pos, f.Position)).FirstOrDefault();
+        if (row == null)
+        {
+            var unknown = rows.FirstOrDefault(f => f.State is not (FateState.Ending or FateState.Ended or FateState.Failed) &&
+                f.Progress < 100);
+            if (unknown != null) state = $"{unknown.Name} · 시작 상태 확인 중 ({(int)unknown.State})";
+            else if (!Rules.Arrived(pad!, pos)) state = $"{pad!.Area}구역 · 진행 중인 돌발 감지 안 됨";
+            return;
+        }
+        string reason;
+        if (settings.Blocked.Contains(row.FateId)) reason = "일반 교전 설정에서 제외됨";
+        else if (!row.Located) reason = "위치 정보 대기";
+        else if (!row.Live) reason = "시작 준비 중";
+        else if (selection.Deferred(row.FateId, now))
+            reason = $"경로 재시도까지 {selection.RetrySeconds(row.FateId, now)}초";
+        else
+        {
+            reason = row.Progress > settings.Limit ? $"진행률 {row.Progress}% · 최대 {settings.Limit}%" :
+                $"남은 시간 {row.TimeRemaining}초 · 최소 {settings.MinTime}초";
+            if (row.TimeRemaining != 0) filtered = row.FateId;
+        }
+        state = $"{row.Name} · {reason}";
+    }
+    void RunSkirmishes(Vector3 pos, long now, ushort local, SkirmishRow[] rows)
+    {
+        var chain = activeFarm;
+        filtered = 0;
         rotation.Manual = settings.Manual;
-        ushort local = CurrentFate();
-        var list = fates.Where(f => Sector.Fate(map, f.FateId) == pad!.Area && f.Position != Vector3.Zero &&
-            float.IsFinite(f.Position.LengthSquared())).ToList();
+        var list = rows.Where(f => f.Located).ToList();
         if (chain != null)
             list.RemoveAll(f => !FarmMode.Allows(chain, settings.JoinFarmChain, f.FateId, false));
         bool available = chain != null && farmWindow.Available(chain,
@@ -583,12 +653,17 @@ public unsafe partial class Plugin : IDalamudPlugin
         }
         list.RemoveAll(f => settings.Blocked.Contains(f.FateId));
         if (selected != 0 && settings.Blocked.Contains(selected)) { LeaveField(now, false); return; }
+        if (selected != 0 && rows.Any(f => f.FateId == selected &&
+            (f.Progress >= 100 || f.State is FateState.Ending or FateState.Ended or FateState.Failed)))
+            LeaveField(now, false);
         if (selected == 0)
         {
-            var live = list.Where(f => f.State == FateState.Running && f.Progress < 100)
-                .Select(f => new Candidate(f.FateId, Vector3.Distance(pos, f.Position), f.Progress, (int)f.TimeRemaining));
-            if (local != 0 && live.Any(f => f.Id == local) && !selection.Deferred(local, now))
-                selected = local;
+            var live = list.Where(f => f.Live)
+                .Select(f => new Candidate(f.FateId, Vector3.Distance(pos, f.Position), f.Progress, f.TimeRemaining)).ToList();
+            if (chain == null && overrideOnce != 0 && !live.Any(f => f.Id == local) &&
+                live.Any(f => f.Id == overrideOnce && f.Seconds != 0) &&
+                !selection.Deferred(overrideOnce, now)) selected = overrideOnce;
+            overrideOnce = 0;
             if (selected == 0) selected = selection.Pick(live, local, settings.Limit, settings.MinTime, now);
             if (selected == 0 && chain != null && available && !ce.Imminent)
             {
@@ -598,6 +673,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (selected == 0)
             {
                 MoveAhead(pos, now);
+                if (chain == null && movingAhead == 0 && !ce.Imminent) ExplainWait(rows, pos, now);
                 if (chain != null && !available && !ce.Imminent && movingAhead == 0)
                     state = "소환 몹 사냥 중지 · 연계 교전 대기";
                 return;
@@ -647,7 +723,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (!EntryPlan.Dismount(distance, fate.Radius, close || entry.AtAlternate(pos)) ||
                 !EntryPlan.CanLand(pos, threats, radius))
             {
-                state = "돌발 안쪽 진입 · " + fate.Name.TextValue;
+                state = "돌발 안쪽 진입 · " + fate.Name;
                 EnterField(pos, fate.Position, fate.Radius, threats, now); return;
             }
             if (Dismount(now, distance > 6 && travel.CanCoast(pos, threats, radius))) return;
@@ -681,7 +757,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 chase.Reset(); approach.Reset();
                 if (!entry.AtAlternate(pos) && Arrival.Search(distance, yieldMove, ce.Imminent))
                 {
-                    state = "하차 후 돌발 안쪽 탐색 · " + fate.Name.TextValue;
+                    state = "하차 후 돌발 안쪽 탐색 · " + fate.Name;
                     EnterField(pos, fate.Position, fate.Radius, threats, now);
                     return;
                 }
@@ -709,7 +785,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             else travel.Stop();
             return;
         }
-        state = (distance < fate.Radius + 8 ? "돌발 안쪽 진입 · " : "이동 · ") + fate.Name.TextValue;
+        state = (distance < fate.Radius + 8 ? "돌발 안쪽 진입 · " : "이동 · ") + fate.Name;
         EnterField(pos, fate.Position, fate.Radius, threats, now);
     }
 }

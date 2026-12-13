@@ -63,7 +63,17 @@ record struct Candidate(ushort Id, float Distance, int Progress, int Seconds);
 sealed class Selection
 {
     readonly Dictionary<ushort, long> retryAt = [];
-    public void Defer(ushort id, long now) => retryAt[id] = now + 60000;
+    public void Reset() => retryAt.Clear();
+    public void Defer(ushort id, long now) => retryAt[id] = now + 3000;
+    public long RetrySeconds(ushort id, long now) => Math.Max(0, (retryAt.GetValueOrDefault(id) - now + 999) / 1000);
+    public static int Remaining(long left, int start, int duration, long utc)
+    {
+        // A running row can be published before its timer. Distinguish that
+        // from a known expired timer and preserve an actual short countdown.
+        if (left > 0) return (int)Math.Min(left, int.MaxValue);
+        if (start <= 0 || duration <= 0) return -1;
+        return (int)Math.Clamp((long)start + duration - utc, 0, duration);
+    }
     public bool Deferred(ushort id, long now) => retryAt.GetValueOrDefault(id) > now;
     public ushort Pick(IEnumerable<Candidate> events, ushort local, int maxProgress, int minSeconds, long now)
     {
@@ -71,8 +81,8 @@ sealed class Selection
         ushort result = 0;
         foreach (var e in events)
         {
-            if (Deferred(e.Id, now)) continue;
             if (e.Id == local) return local;
+            if (Deferred(e.Id, now)) continue;
             if (e.Progress > maxProgress || (e.Seconds >= 0 && e.Seconds < minSeconds)) continue;
             float score = e.Distance + e.Progress * 2.5f;
             if (score < best) { result = e.Id; best = score; }

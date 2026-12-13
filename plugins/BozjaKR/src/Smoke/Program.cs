@@ -303,6 +303,118 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (session.GetValue(plugin) != null) throw new Exception("farm leaked into automatic");
     command.Invoke(plugin,["stop"]);
     Console.WriteLine("PASS stopping clears the farm session before the next automatic run");
+    // Replay the transition through the production selection and movement methods.
+    // No game pointers are dereferenced. Fake vnavmesh answers exercise the route retry.
+    var zadnorCamp415 = ((Array)pads.Invoke(null,[975u])!).GetValue(3);
+    var run415 = entry.GetMethod("RunSkirmishes", flags)!;
+    var row415 = run415.GetParameters()[3].ParameterType.GetElementType()!;
+    var phase415 = row415.GetProperty("State")!.PropertyType;
+    var state415 = entry.GetField("state", flags)!;
+    string Status415() => (string)state415.GetValue(plugin)!;
+    ushort Active415() => (ushort)selected.GetValue(plugin)!;
+    Vector3 Place415(float x,float y) => new((x-21.5f)*2048/41,300,(y-21.5f)*2048/41);
+    var start415 = Place415(14.5f,10.4f);
+    var mages415 = Place415(20.3f,16.5f);
+    var slope415 = Place415(17.2f,13.6f);
+    object Event415(ushort id, string phase, int progress, int time) => Activator.CreateInstance(row415,
+        [id,Enum.Parse(phase415,phase),id==1738 ? mages415 : start415,35f,progress,time,
+            id switch { 1734 => "화려한 첫선", 1738 => "술사대대의 반격", 1741 => "사제의 연",
+                _ => throw new ArgumentException("unknown skirmish") }])!;
+    void Scan415(long now,Vector3 pos,ushort local,params object[] rows)
+    {
+        var array = Array.CreateInstance(row415,rows.Length);
+        for(int i=0;i<rows.Length;i++) array.SetValue(rows[i],i);
+        run415.Invoke(plugin,[pos,now,local,array]);
+    }
+    var ended415 = Event415(1734,"Ending",100,0);
+    var active415 = Event415(1738,"Running",8,390);
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Stub.Walks.Clear();
+    selected.SetValue(plugin,(ushort)1734);
+    lockState.GetType().GetMethod("Keep")!.Invoke(lockState,[true,true,false,50L]);
+    Scan415(100,start415,1734,ended415,active415);
+    Scan415(200,start415,1734,active415);
+    if (Active415()!=1738 || Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=mages415 ||
+        !Status415().Contains("술사대대의 반격")) throw new Exception("handoff failed "+Status415());
+    Console.WriteLine("PASS 1734 화려한 첫선 ending with stale local ID selects live 1738 술사대대의 반격 and dispatches movement");
+    command.Invoke(plugin,["stop"]);
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Stub.Walks.Clear(); Stub.FailLong=true;
+    for(int i=0;i<35 && Stub.Walks.Count==0;i++)
+    {
+        Scan415(1000+100*i,slope415,0,active415);
+        if (Active415()!=1738 || Status415().Contains("돌발 대기")) throw new Exception("lost event on slope");
+    }
+    if(Stub.Walks.Count!=1 || Vector3.Distance(Stub.Walks[0][^1],slope415) is < 6 or > 30)
+        throw new Exception("no short leg "+Status415());
+    var reached415 = Stub.Walks[0][^1];
+    Stub.FailLong=false;
+    Scan415(5000,reached415,0,active415);
+    Scan415(5100,reached415,0,active415);
+    if (Active415()!=1738 || Stub.Walks.Count!=2 || Stub.Walks[1][^1]!=mages415)
+        throw new Exception("did not resume to 1738");
+    Console.WriteLine("PASS failed long approaches from Zadnor harpy slope use a short leg then resume 1738");
+    leave.Invoke(plugin,[6000L,true]);
+    Scan415(7000,slope415,0,active415);
+    if (Active415()!=0 || !Status415().Contains("술사대대의 반격") || !Status415().Contains("2초"))
+        throw new Exception("retry hidden by idle "+Status415());
+    Scan415(9000,slope415,0,active415);
+    Scan415(9100,slope415,0,active415);
+    if(Active415()!=1738 || Stub.Walks.Count!=3) throw new Exception("retry not issued");
+    Console.WriteLine("PASS visible 3s retry replaces hidden 60s exclusion and dispatches another route");
+    leave.Invoke(plugin,[9200L,true]);
+    command.Invoke(plugin,["stop"]);
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Scan415(9300,slope415,0,Event415(1738,"Running",12,32));
+    if (Active415()!=0 || !Status415().Contains("32초")) throw new Exception("hidden time filter "+Status415());
+    Scan415(9400,slope415,0,Event415(1738,"Running",90,300));
+    if (Active415()!=0 || !Status415().Contains("90%")) throw new Exception("hidden progress filter");
+    entry.GetField("overrideOnce",flags)!.SetValue(plugin,(ushort)1738);
+    Scan415(9500,slope415,0,Event415(1738,"Running",90,300));
+    if(Active415()!=1738) throw new Exception("one-shot skip did not take effect");
+    command.Invoke(plugin,["stop"]);
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    var blocked415 = (HashSet<ushort>)farmSettings.GetField("Blocked")!.GetValue(options)!;
+    blocked415.Add(1738);
+    Scan415(9600,slope415,0,active415);
+    if (Active415()!=0 || !Status415().Contains("제외")) throw new Exception("hidden block");
+    blocked415.Remove(1738);
+    Scan415(9700,slope415,0);
+    if(!Status415().Contains("감지 안 됨")) throw new Exception("no empty table diagnosis");
+    Scan415(9800,slope415,0,active415);
+    if(Active415()!=1738) throw new Exception("no pickup after empty table");
+    Console.WriteLine("PASS missing live table distinguished from filters, 1738 picked up immediately on return");
+
+    // Reverse the same corridor, on the same run and without resetting the session.
+    var student415 = Event415(1741,"Running",5,425);
+    lockState.GetType().GetMethod("Keep")!.Invoke(lockState,[true,true,false,10000L]);
+    Stub.Walks.Clear();
+    Scan415(10100,mages415,1738,Event415(1738,"Ended",100,0),student415);
+    Scan415(10200,mages415,1738,student415);
+    if (Active415()!=1741 || Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=start415 ||
+        !Status415().Contains("사제의 연")) throw new Exception("return handoff failed "+Status415());
+    Console.WriteLine("PASS 1738 술사대대의 반격 to 1741 사제의 연 with no stop/start between events");
+    var travel415 = entry.GetField("travel",flags)!.GetValue(plugin)!;
+    travel415.GetType().GetMethod("Stop")!.Invoke(travel415,null);
+    Stub.Walks.Clear(); Stub.FailLong=true;
+    for(int i=0;i<35 && Stub.Walks.Count==0;i++)
+    {
+        Scan415(11000+100*i,slope415,0,student415);
+        if (Active415()!=1741 || Status415().Contains("돌발 대기")) throw new Exception("lost 1741 on slope");
+    }
+    if(Stub.Walks.Count!=1) throw new Exception("no return leg "+Status415());
+    var turn415 = Stub.Walks[0][^1];
+    if (Vector3.Distance(turn415,start415)>=Vector3.Distance(slope415,start415))
+        throw new Exception("return leg going the wrong way");
+    Stub.FailLong=false;
+    Scan415(15000,turn415,0,student415);
+    Scan415(15100,turn415,0,student415);
+    if (Active415()!=1741 || Stub.Walks.Count!=2 || Stub.Walks[1][^1]!=start415)
+        throw new Exception("did not resume to 1741");
+    Console.WriteLine("PASS harpy-slope path failure on return reaches a closer waypoint then resumes 1741");
+    command.Invoke(plugin,["stop"]);
+    Console.WriteLine("PASS named progress, time and exclusion diagnostics, one-time selection and fresh restart");
+
     var rotation = entry.GetField("rotation", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(plugin)!;
     var field = rotation.GetType().GetMethod("Field")!;
     for (int i = 0; i < 600; i++) field.Invoke(rotation, [i % 40 < 34, i * 100L]);
@@ -345,7 +457,7 @@ public class Stub : DispatchProxy
     public static bool LifestreamBusy;
     public static List<uint> Transfers = [];
     public static List<List<Vector3>> Walks = [];
-    public static bool NoGround;
+    public static bool NoGround, FailLong;
     public static uint Zone;
     public static string Busy = "";
     public static bool LoggedIn = true, NoPlayer;
@@ -367,6 +479,8 @@ public class Stub : DispatchProxy
             if (channel == "Lifestream.IsBusy") return LifestreamBusy;
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
             if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
+            if (channel == "vnavmesh.Nav.Pathfind" && FailLong && Vector3.Distance((Vector3)args![0]!, (Vector3)args[1]!) > 70)
+                return Task.FromResult(new List<Vector3>());
             if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });
         }
         if (m.Name == "InvokeAction" && channel == "vnavmesh.Path.MoveTo") Walks.Add((List<Vector3>)args![0]!);
