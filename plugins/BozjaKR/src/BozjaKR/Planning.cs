@@ -59,7 +59,7 @@ sealed class SkirmishLock
     }
 }
 
-record struct Candidate(ushort Id, float Distance, int Progress, int Seconds);
+record struct Candidate(ushort Id, float Distance, int Progress, int Seconds, float Adjustment = 0);
 sealed class Selection
 {
     readonly Dictionary<ushort, long> retryAt = [];
@@ -84,7 +84,7 @@ sealed class Selection
             if (e.Id == local) return local;
             if (Deferred(e.Id, now)) continue;
             if (e.Progress > maxProgress || (e.Seconds >= 0 && e.Seconds < minSeconds)) continue;
-            float score = e.Distance + e.Progress * 2.5f;
+            float score = e.Distance + e.Progress * 2.5f + e.Adjustment;
             if (score < best) { result = e.Id; best = score; }
         }
         return result;
@@ -240,11 +240,12 @@ sealed class RecruitmentWatch
     Offer row;
     long inspectAt, reopenAt;
     bool sent, missing;
+    string detail = "";
     public bool Confirmed { get; private set; }
     public bool Waiting => row.Register && (Confirmed || sent);
     public ushort Id => row.Id;
     public string Status => $"{row.Name} · {Phase} · {row.Seconds}초";
-    string Phase => Confirmed ? "신청 완료" : missing ? "버튼 확인 필요" :
+    string Phase => Confirmed ? "신청 완료" : missing ? detail :
         row.Enter ? (sent ? "입장 요청 중" : row.Ready ? "입장 버튼 확인 중" : "돌발 참여 중 · 10초 전 입장") : sent ? "신청 확인 중" : "모집";
     public void Reset()
     {
@@ -272,9 +273,9 @@ sealed class RecruitmentWatch
         sent = true; missing = false; inspectAt = now + 250;
         if (row.Enter) reopenAt = now + 3000;
     }
-    public void Unavailable(long now)
+    public void Unavailable(long now, string reason = "버튼 확인 필요")
     {
-        missing = true;
+        detail = reason; missing = true;
         inspectAt = now + (row.Enter ? 350 : 1000);
     }
     public bool Read(List<Offer> offers, List<Widget> labels, List<Widget> buttons)
@@ -380,7 +381,7 @@ internal sealed class EntryPlan
             return true;
         }
         alternate = null;
-        if (centerSafe && (Arrival.Horizontal(from, center) > extent + 55 || Clear(intended))) return true;
+        if (centerSafe && (Arrival.Horizontal(from, center) > extent + 75 || Clear(intended))) return true;
 
         // Prefer a clear line to a point well inside the skirmish. If a full
         // detour is needed, Travel must still validate every leg before moving.

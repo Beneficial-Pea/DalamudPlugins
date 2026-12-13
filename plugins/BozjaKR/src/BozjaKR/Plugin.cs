@@ -1,4 +1,5 @@
 using Dalamud.Plugin;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin.Services;
 using Dalamud.Game.Command;
 using Dalamud.Game.ClientState.Conditions;
@@ -48,6 +49,9 @@ public unsafe partial class Plugin : IDalamudPlugin
     readonly ReturnBudget transfers = new();
     readonly CampRoute campRoute = new();
     readonly Selection selection = new();
+    readonly Pace pace = new();
+    readonly RoutePreview preview = new(), ridePreview = new();
+    readonly ActionsLog journal = new();
     readonly SkirmishLock encounter = new();
     long retryApproach;
     Vector3? shortLeg;
@@ -75,6 +79,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         dirty = settings.UpgradeFarm();
         settings.ClampFarm();
         services = new(api); travel = new(services); ce = new(gui);
+        travel.Notice = (msg,ms) => journal.Add("경로",msg,ms);
         rotation = new(mode =>
         {
             if (mode is Mode.Manual or Mode.Henched && TankInterrupts) reserve.Update(Environment.TickCount64);
@@ -121,6 +126,8 @@ public unsafe partial class Plugin : IDalamudPlugin
         dodge.Release();
         ResetAdvance();
         reserve.Release();
+        if (run) journal.Add("실행","중지",Environment.TickCount64);
+        preview.Reset(); pace.Reset(); sites.Reset(); travel.ResetHistory();
         selection.Reset(); filtered = overrideOnce = 0;
         run = false; next = fastCheck = 0; ClearSelection(); ceLast = travelWait = confirmUntil = 0; returning = away = home = false; ce.Reset();
         chase.Reset(); approach.Reset(); transfers.Reset(); campRoute.Reset(); dismountStarted = emptySince = 0; mount.Reset();
@@ -170,6 +177,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             var me = objects.LocalPlayer;
             if (me == null || loading)
             {
+                ridePreview.Reset(); preview.Reset();
                 filtered = overrideOnce = 0;
                 if (rotation.Active == Mode.Auto || ce.Entering(now)) rotation.Set(Mode.Off);
                 patrols.Reset(); campRoute.Reset();
@@ -282,7 +290,14 @@ public unsafe partial class Plugin : IDalamudPlugin
             Field(pos, now);
         }
         catch (Exception e) { Stop(); state = "중단 · " + e.Message; Show(); }
+        finally
+        {
+            long stamp = Environment.TickCount64;
+            if (lastStatus != state) { lastStatus = state; journal.Add("상태",state.StartsWith("중단 ·") ? "오류로 중단" : state,stamp); }
+            if (lastCe != ce.Info) { lastCe = ce.Info; journal.Add("교전",ce.Info,stamp); }
+        }
     }
+    string lastStatus = "", lastCe = "";
     Vector3? blockedStep;
     bool Danger(Vector3 pos, Vector3? target = null, float hitbox = 0)
     {
@@ -388,6 +403,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     void ClearSelection()
     {
         selected = 0;
+        ridePreview.Reset();
         blockedStep = null;
         encounter.Reset();
         retryApproach = 0; shortLeg = null; legAttempts = 0;
@@ -482,7 +498,7 @@ public unsafe partial class Plugin : IDalamudPlugin
     }
     void ResetAdvance()
     {
-        advance.Reset(); entry.Reset(); blockedStep = null;
+        advance.Reset(); entry.Reset(); blockedStep = null; ridePreview.Reset();
         movingAhead = 0;
         upcomingName = "";
     }
@@ -559,7 +575,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             emptySince = 0;
             if (travel.Go(pos, goal, threats, radius, now, strict: remaining < extent + 30)) return;
             if (!encounter.Joined && remaining > extent + 12 && legAttempts < 2 && services.Ready &&
-                Detours.Step(pos, goal, threats, radius, legAttempts++, services.Snap) is Vector3 step)
+                Detours.Step(pos, goal, threats, radius, travel.PreferredSide(pos,goal,now,legAttempts++), services.Snap) is Vector3 step)
             {
                 shortLeg = step;
                 state = "진입 경로 변경 · " + state;
@@ -642,6 +658,8 @@ public unsafe partial class Plugin : IDalamudPlugin
         var chain = activeFarm;
         filtered = 0;
         rotation.Manual = settings.Manual;
+        foreach (var row in rows)
+            if (row.Live) pace.Observe(row.FateId,row.Progress,now);
         var list = rows.Where(f => f.Located).ToList();
         if (chain != null)
             list.RemoveAll(f => !FarmMode.Allows(chain, settings.JoinFarmChain, f.FateId, false));
@@ -675,7 +693,10 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (selected != 0 && settings.Blocked.Contains(selected)) { LeaveField(now, false); return; }
         if (selected != 0 && rows.Any(f => f.FateId == selected &&
             (f.Progress >= 100 || f.State is FateState.Ending or FateState.Ended or FateState.Failed)))
+        {
+            journal.Add("돌발",rows.First(f=>f.FateId==selected).Name + " 종료",now);
             LeaveField(now, false);
+        }
         if (selected == 0)
         {
             var live = list.Where(f => f.Live)
@@ -684,7 +705,43 @@ public unsafe partial class Plugin : IDalamudPlugin
                 live.Any(f => f.Id == overrideOnce && f.Seconds != 0) &&
                 !selection.Deferred(overrideOnce, now)) selected = overrideOnce;
             overrideOnce = 0;
+            bool compared = false;
+            if (selected == 0 && chain == null && !live.Any(c=>c.Id==local) && live.Count>1)
+            {
+                var options = live.Where(c=>!selection.Deferred(c.Id,now) && c.Progress<=settings.Limit &&
+                    (c.Seconds<0 || c.Seconds>=settings.MinTime)).OrderBy(c=>c.Distance+c.Progress*2.5f).ToList();
+                if (options.Count>1)
+                {
+                    var points = options.Select(c=>(c.Id,list.First(f=>f.FateId==c.Id).Position)).ToList();
+                    if (!preview.Ready(services,pos,points,now))
+                    { state = "돌발 경로 비교 중"; return; }
+                    var dangers = Threats(Hostiles(),pos,now);
+                    var players = objects.OfType<IPlayerCharacter>().Where(p=>!p.IsDead && p.Address!=objects.LocalPlayer?.Address)
+                        .Select(p=>p.Position).ToList();
+                    live = options.Select(c=>
+                    {
+                        var row = list.First(f=>f.FateId==c.Id);
+                        var path = preview.Path(c.Id,pos,row.Position,now) ?? [row.Position];
+                        float distance = Math.Max(c.Distance,RoutePreview.Length(pos,path));
+                        int near = players.Count(p=>Vector3.Distance(p,row.Position)<=row.Radius);
+                        int risks = dangers.Count(t=>Travel.FirstRisk(pos,row.Position,path,[t],radius)!=null);
+                        ushort follow = AdvancePlan.Successor(c.Id);
+                        var route = c with { Distance=distance };
+                        return route with { Adjustment=pace.Cost(route,near,risks,follow!=0 && !settings.Blocked.Contains(follow),now)
+                            + (preview.NoPath(c.Id) ? 350 : 0) };
+                    }).ToList();
+                    compared = true;
+                }
+            }
             if (selected == 0) selected = selection.Pick(live, local, settings.Limit, settings.MinTime, now);
+            if (selected != 0)
+            {
+                var choice = list.First(f=>f.FateId==selected);
+                journal.Add("돌발",choice.Name + (compared ? " 선택 · 경로와 진행 속도 비교" : " 선택"),now);
+                if (compared && preview.Path(selected,pos,choice.Position,now) is { } route)
+                    travel.Cache(pos,choice.Position,route,now);
+            }
+            preview.Reset();
             if (selected == 0 && chain != null && available && !ce.Imminent)
             {
                 Farm(chain, pos, now); return;
@@ -725,7 +782,18 @@ public unsafe partial class Plugin : IDalamudPlugin
         }
         if (now < retryApproach) { travel.Stop(); Guard(pos, now); return; }
         float distance = Arrival.Horizontal(pos, fate.Position);
-        if (!inside && !encounter.Joined && !rotation.InField && MountForTrip(distance, now)) return;
+        if (!inside && !encounter.Joined && !rotation.InField && MountForTrip(distance, now))
+        {
+            if (!ridePreview.Pending && services.Ready)
+                ridePreview.Ready(services,pos,[(selected,fate.Position)],now);
+            return;
+        }
+        if (ridePreview.Pending)
+        {
+            if (!inside && ridePreview.Path(selected,pos,fate.Position,now,4000) is { } ridePath)
+                travel.Cache(pos,fate.Position,ridePath,now);
+            ridePreview.Reset();
+        }
         if (inside && !cond[ConditionFlag.Mounted] && settings.Manual && !rotation.InField)
         {
             // Clear stale targets before enabling Manual, even between spawn waves.

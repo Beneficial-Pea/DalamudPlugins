@@ -73,6 +73,13 @@ internal sealed class FarmPull
         settled = true; settledAt = now; Reason = reason;
         seeking = 0; Limit = null; Approach = null; Planned.Clear();
     }
+    public PullLimit? RallyBounds(List<Quarry> mobs,int radius)
+    {
+        if (!settled || Count < 2 || first == 0) return null;
+        var leader = mobs.FirstOrDefault(m=>m.Mine && m.Id==first);
+        var bounds = new PullLimit(origin,leader.Position,Math.Clamp(radius,8,30));
+        return leader.Id!=0 && bounds.Allows(leader.Position) ? bounds : null;
+    }
     public bool WaitForGroup(long now) => settled && Count > 1 && now - settledAt < 1800;
     public static uint Ranged(uint job) => job switch
     {

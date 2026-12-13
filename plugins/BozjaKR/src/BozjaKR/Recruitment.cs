@@ -161,8 +161,12 @@ unsafe sealed class Recruitment(IGameGui gui)
         nint node = RecruitmentPlan.Pick(action, chosen, rows, labels, buttons);
         if (node == 0 || !Click((AtkResNode*)node))
         {
-            watch.Unavailable(now);
-            Info = watch.Status; return false;
+            string reason = node != 0 ? "클릭 이벤트 확인 불가" :
+                RecruitmentPlan.Pick(action,chosen,rows,labels,buttons.Select(b=>b with { Enabled=true }).ToList())!=0
+                ? "버튼 비활성" : "대상 버튼 식별 불가";
+            watch.Unavailable(now,(join ? "입장 " : "신청 ") + reason);
+            Info = watch.Status;
+            return false;
         }
         name = chosen.Name;
         selected = chosen.Id;

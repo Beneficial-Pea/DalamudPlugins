@@ -6,7 +6,7 @@ namespace BozjaKR;
 // across a teleport, a new spawn or a long gap in observations.
 internal sealed class Patrols
 {
-    readonly record struct Sample(Vector3 Position, float Facing, long Time, Vector3 Lead, float Turn);
+    readonly record struct Sample(Vector3 Position, float Facing, long Time, Vector3 Lead, float Turn, bool Steady = false);
     readonly Dictionary<ulong, Sample> seen = [];
     long sweep;
     public void Reset() { seen.Clear(); sweep = 0; }
@@ -41,12 +41,15 @@ internal sealed class Patrols
                 if (lead.LengthSquared() > 12.25f) lead = Vector3.Normalize(lead) * 3.5f;
                 float angle = MathF.IEEERemainder(facing - prev.Facing, MathF.Tau);
                 float turn = kind == Sense.Sight ? Math.Clamp(angle * (.35f / dt), -.65f, .65f) : 0;
-                sample = sample with { Lead = lead, Turn = turn };
+                sample = sample with { Lead = lead, Turn = turn, Steady = Vector3.Dot(lead,prev.Lead)>1 };
             }
         }
         seen[id] = sample;
         if (sample.Lead.LengthSquared() >= .25f || MathF.Abs(sample.Turn) > .1f)
             result.Add(current with { Position = position + sample.Lead, Facing = facing + sample.Turn });
+        // Give longer trips an extra look ahead once two samples agree on direction.
+        if (!engaging && sample.Lead.LengthSquared() > 1 && sample.Steady)
+            result.Add(current with { Position = position + sample.Lead*1.7f, Facing = facing + sample.Turn });
     }
 }
 

@@ -86,6 +86,15 @@ sealed class Presets(IDalamudPluginInterface api) : IPresets
     readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<int> zones = api.GetIpcSubscriber<int>("BossMod.Hints.ForbiddenZonesCount");
     readonly Dalamud.Plugin.Ipc.ICallGateSubscriber<Vector3, bool> safe = api.GetIpcSubscriber<Vector3, bool>("BossMod.Hints.IsPositionSafe");
     public bool HasHints => zones.HasFunction && safe.HasFunction;
+    public bool ClearRally(Vector3 pos,Vector3 goal)
+    {
+        try
+        {
+            if (!HasHints || zones.InvokeFunc()==0) return true;
+            return Footing.Hazard(pos,[goal],10,p=>safe.InvokeFunc(p))==null;
+        }
+        catch { return false; }
+    }
     public Vector3? Hazard(Vector3 pos, Travel travel, Vector3? step, float lookahead)
     {
         try

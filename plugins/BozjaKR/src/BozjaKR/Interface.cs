@@ -130,6 +130,7 @@ public unsafe partial class Plugin
         if (farm == null) settings.Remember(zone, camp.Name);
         else settings.SelectFarm(farm, true);
         dirty = true;
+        journal.Add("실행", $"{camp.Area}구역 · " + (farm == null ? "자동 모드 시작" : "몹팜 시작"),Environment.TickCount64);
         activeFarm = farm;
         pad = camp; map = zone; run = true; home = transfer;
         state = home ? "이동 준비" : farm == null ? "돌발 대기" : "밀집지 탐색";
@@ -194,8 +195,10 @@ public unsafe partial class Plugin
         if (activeFarm is { } farm)
         {
             ImGui.TextUnformatted($"{farm.Area}구역 · {EnemyName(farm)}");
-            if (settings.FarmSize > 1 && pull.Count > 0)
-                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{settings.FarmSize}마리 · 이동 {settings.FarmRadius}m");
+            if (sites.Index >= 0 && settings.FarmSpots.ContainsKey(farm.Ce))
+                ImGui.TextUnformatted($"저장 지점 {sites.Index+1} / {settings.Locations(farm.Ce).Count}");
+            if (farmGoal > 1 && pull.Count > 0)
+                ImGui.TextColored(OcelotTheme.GoldBright, $"몰이 {pull.Count}/{farmGoal}마리 · 이동 {settings.FarmRadius}m");
             if (circuit.Current is Pack pack && !settings.FarmSpots.ContainsKey(farm.Ce))
                 ImGui.TextColored(OcelotTheme.GoldBright, $"{pack.Lane} 순환 · X {pack.X:F1}  Y {pack.Y:F1}");
         }
@@ -253,6 +256,21 @@ public unsafe partial class Plugin
             if (tab) { TabUnderline(); DrawMainFarm(zone); }
         using (var tab = ImRaii.TabItem("월드"))
             if (tab) { TabUnderline(); World(zone); }
+        using (var tab = ImRaii.TabItem("기록"))
+            if (tab)
+            {
+                TabUnderline();
+                using (Card("최근 행동",true))
+                {
+                    if (ImGui.Button("기록 지우기")) journal.Clear();
+                    ImGui.TextDisabled("최근 60건 · 최신순");
+                    foreach (var line in journal.Lines)
+                    {
+                        ImGui.Separator();
+                        ImGui.TextUnformatted(line);
+                    }
+                }
+            }
     }
     void World(uint zone)
     {
@@ -434,7 +452,8 @@ public unsafe partial class Plugin
         ImGui.TextWrapped("저장한 지점이나 현재 밀집지를 중심으로 새 대상을 찾습니다.");
         SliderWidth("목표 마릿수");
         dirty |= ImGui.SliderInt("목표 마릿수", ref settings.FarmSize, 1, 20, "%d마리");
-        if (settings.FarmSize > 1)
+        if (settings.FarmSize > 1 || settings.FarmSpots.Values.Any(s=>s.TargetCount>1) ||
+            settings.ExtraSpots.Values.Any(spots=>spots.Any(s=>s.TargetCount>1)))
         {
             SliderWidth("이동 제한");
             dirty |= ImGui.SliderInt("이동 제한", ref settings.FarmRadius, 8, 30, "%dm");
@@ -443,7 +462,8 @@ public unsafe partial class Plugin
             SliderWidth("최소 HP");
             dirty |= ImGui.SliderInt("최소 HP", ref settings.FarmMinHp, 0, 100, "%d%%");
             dirty |= ImGui.Checkbox(ControlLabel("탱커 원거리 풀", "farmTag"), ref settings.FarmRanged);
-            ImGui.TextWrapped("첫 몹의 시작 위치와 현재 위치에서 이 거리까지만 이동합니다. HP가 기준보다 낮으면 추가 몰이를 멈춥니다.");
+            dirty |= ImGui.Checkbox(ControlLabel("몰이 후 자동 집결", "farmRally"), ref settings.FarmRally);
+            ImGui.TextWrapped("첫 몹의 이동 제한 안에서만 집결합니다. 이미 모였거나 HP가 낮으면 이동을 생략합니다.");
         }
         else ImGui.TextWrapped("한 마리씩 사냥합니다.");
         settings.ClampFarm();
@@ -471,8 +491,9 @@ public unsafe partial class Plugin
             }
             if (row != null)
             {
-                ImGui.TextWrapped(settings.FarmSpots.ContainsKey(row.Ce) ? "저장한 지점에서 사냥합니다." :
-                    "사냥 지점이 없어도 해당 구역의 밀집지를 순환합니다.");
+                int count = settings.Locations(row.Ce).Count;
+                ImGui.TextWrapped(count switch { 0 => "이 구역의 밀집지를 순환합니다.", 1 => "저장한 지점에서 사냥합니다.",
+                    _ => $"저장 지점 {count}곳 중 사냥할 몹이 많은 곳을 우선합니다." });
                 ImGui.TextWrapped("연계 · " + string.Join(" → ", row.Fates.Select(id => ActivityName(id, false))
                     .Append(ActivityName(row.Ce, true)).Concat(row.FollowCe == 0 ? [] : new[] {ActivityName(row.FollowCe, true)})));
             }
@@ -515,19 +536,44 @@ public unsafe partial class Plugin
                 if (settings.JoinFarmChain && (row.Fates.Any(settings.Blocked.Contains) || settings.BlockedCes.Contains(row.Ce)
                     || (row.FollowCe != 0 && settings.BlockedCes.Contains(row.FollowCe))))
                     ImGui.TextWrapped("이 연계에 자동 참가가 꺼진 교전이 있습니다.");
-                if (settings.FarmSpots.TryGetValue(row.Ce, out var spot))
+                var spots = settings.Locations(row.Ce);
+                if (spots.Count==0) ImGui.TextWrapped("지점을 저장하지 않으면 이 구역의 IV군단 밀집지를 순환합니다.");
+                else ImGui.TextWrapped("목표 0은 공통 설정을 따릅니다. 두 곳 이상 저장하면 빈 지점이나 다른 사람이 사냥 중인 지점을 건너뜁니다.");
+                for (int i=0;i<spots.Count;i++)
                 {
+                    var spot = spots[i];
                     float x = 21.5f + (spot.X - (row.Zone == 920 ? 127 : 0)) * 41 / 2048;
                     float y = 21.5f + (spot.Z - (row.Zone == 920 ? 424 : 0)) * 41 / 2048;
-                    ImGui.TextWrapped($"저장한 사냥 지점 · X {x:F1}  Y {y:F1} · 탐색 {settings.FarmSearchRadius}m");
-                    if (ImGui.Button($"지점 해제##clear{row.Ce}")) { settings.FarmSpots.Remove(row.Ce); dirty = true; }
+                    ImGui.TextColored(OcelotTheme.GoldBright,$"지점 {i+1}  ·  X {x:F1}  Y {y:F1}");
+                    SliderWidth("지점 목표");
+                    dirty |= ImGui.SliderInt($"지점 목표##count{row.Ce}.{i}",ref spot.TargetCount,0,20,"%d마리");
+                    spot.TargetCount = Math.Clamp(spot.TargetCount,0,20);
+                    if (ImGui.Button($"지점 해제##clear{row.Ce}.{i}"))
+                    { settings.RemoveSpot(row.Ce,i); dirty = true; break; }
                 }
-                else ImGui.TextWrapped("지점을 저장하지 않으면 이 구역의 IV군단 밀집지를 자동으로 순환합니다.");
-                if (client.TerritoryType == row.Zone && objects.LocalPlayer is { } me &&
-                    ImGui.Button($"현재 위치를 사냥 지점으로 저장##save{row.Ce}"))
+                if (client.TerritoryType == row.Zone && !cond[ConditionFlag.BetweenAreas] &&
+                    !cond[ConditionFlag.BetweenAreas51] && objects.LocalPlayer is { } me)
                 {
-                    settings.FarmSpots[row.Ce] = FarmSpot.At(me.Position);
-                    dirty = true;
+                    bool duplicate = spots.Any(s=>Vector3.Distance(s.Point(),me.Position)<5);
+                    var info = FFXIVClientStructs.FFXIV.Client.Game.UI.TerritoryInfo.Instance();
+                    var currentSector = Sector.Current(row.Zone,me.Position,info==null?0:info->AreaPlaceNameId,
+                        info==null?0:info->SubAreaPlaceNameId,CurrentFate());
+                    bool wrongArea = currentSector.HasValue && currentSector != row.Area;
+                    using var duplicateLock = ImRaii.Disabled(duplicate || wrongArea);
+                    if (ImGui.Button($"현재 위치를 사냥 지점으로 추가##save{row.Ce}"))
+                    {
+                        var added = FarmSpot.At(me.Position);
+                        if (spots.Count==0) settings.FarmSpots[row.Ce] = added;
+                        else
+                        {
+                            if (!settings.ExtraSpots.TryGetValue(row.Ce,out var extra))
+                                settings.ExtraSpots[row.Ce] = extra = [];
+                            extra.Add(added);
+                        }
+                        dirty = true;
+                    }
+                    if (wrongArea) ImGui.TextDisabled($"{row.Area}구역에서 지점을 추가해 주세요.");
+                    else if (duplicate) ImGui.TextDisabled("5m 안에 저장된 지점이 있습니다.");
                 }
             }
         }

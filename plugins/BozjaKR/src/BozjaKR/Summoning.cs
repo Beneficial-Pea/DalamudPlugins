@@ -61,6 +61,8 @@ internal sealed class FarmWindow
 public sealed class FarmSpot
 {
     public float X, Y, Z;
+    public int TargetCount;
+    public int Goal(int standard) => TargetCount is >= 1 and <= 20 ? TargetCount : standard;
     public Vector3 Point() => new(X, Y, Z);
     public static FarmSpot At(Vector3 p) => new() { X = p.X, Y = p.Y, Z = p.Z };
     public const int DefaultSearch = 50;

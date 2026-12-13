@@ -13,7 +13,22 @@ public sealed class Options : IPluginConfiguration
     public bool JoinFarmChain;
     public int FarmSearchRadius = FarmSpot.DefaultSearch;
     public int FarmSize = 5, FarmRadius = 30, FarmSeconds = 15, FarmMinHp = 80;
-    public bool FarmRanged = true;
+    public bool FarmRanged = true, FarmRally = true;
+    public Dictionary<ushort,List<FarmSpot>> ExtraSpots = new();
+    internal List<FarmSpot> Locations(ushort id)
+    {
+        if (!FarmSpots.TryGetValue(id,out var first)) return [];
+        return ExtraSpots.TryGetValue(id,out var extra) ? [first,..extra] : [first];
+    }
+    internal void RemoveSpot(ushort id,int index)
+    {
+        var spots = Locations(id);
+        spots.RemoveAt(index);
+        if (spots.Count==0) FarmSpots.Remove(id);
+        else FarmSpots[id] = spots[0];
+        if (spots.Count<2) ExtraSpots.Remove(id);
+        else ExtraSpots[id] = spots.Skip(1).ToList();
+    }
     internal void ResetFarmPull()
     {
         var defaults = new Options();
@@ -22,7 +37,7 @@ public sealed class Options : IPluginConfiguration
         FarmRadius = defaults.FarmRadius;
         FarmSeconds = defaults.FarmSeconds;
         FarmMinHp = defaults.FarmMinHp;
-        FarmRanged = defaults.FarmRanged;
+        FarmRanged = defaults.FarmRanged; FarmRally = defaults.FarmRally;
     }
     internal bool UpgradeFarm()
     {

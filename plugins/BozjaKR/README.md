@@ -54,6 +54,9 @@
 
 ### 몹팜 사용법
 
+몹을 여럿 당겼는데 제각각 떨어져 있어서 광역기가 한두 마리만 맞는 경우가 있었습니다. 0.5.0부터는 **몰이 후 자동 집결**이 기본으로 켜집니다. 몹들이 흩어져 있으면 첫 몹의 이동 제한 안에서 짧게 한 번 움직여 모으고, 이미 가까이 붙었으면 바로 싸웁니다. HP가 낮거나 다른 몹이 따라붙었을 때는 집결을 건너뜁니다. 보모리에서 위험 위치 정보를 받을 수 있으면 집결 경로도 확인합니다.
+
+
 0.4.16부터 **탐색 반경**과 **이동 제한**을 따로 조절할 수 있습니다. 기본 설정에서는 사냥 지점 주변 50m까지 살펴보고, 첫 몹이 붙은 뒤에는 30m 안에서 다음 몹을 당길 자리를 찾습니다. 탱커라면 멀리 있는 몹도 원거리 공격이 닿는 곳까지만 다가갑니다.
 
 이전 버전의 몰이 기본값을 그대로 쓰셨다면 업데이트할 때 새 기본값이 적용됩니다. 직접 바꾼 몰이 설정은 유지됩니다. 새 값으로 맞추려면 몹팜을 멈추고 **몹팜 탭 → 몹팜 설정 → 몰이 기본값 적용**을 눌러 주세요. 사냥 지점, 선택한 몹, 연계 교전 설정은 그대로 남습니다.
@@ -65,6 +68,7 @@
 | 이동 제한 | 30m | 첫 몹의 시작 위치와 현재 위치를 기준으로 이동 경로를 제한합니다. 8~30m까지 조절할 수 있습니다. |
 | 몰이 시간 | 15초 | 첫 몹이 붙은 뒤부터 계산합니다. 5~60초까지 조절할 수 있습니다. |
 | 최소 HP | 80% | 이보다 낮으면 추가 몰이를 멈춥니다. 0~100%까지 조절할 수 있습니다. |
+| 몰이 후 자동 집결 | 켜짐 | 집결 위치를 한 번 정하고 최대 2.2초 동안 이동을 시도합니다. |
 | 탱커 원거리 풀 | 켜짐 | 사거리와 사용 가능 여부를 확인해 탱커의 원거리 공격으로 끌어옵니다. |
 
 **몹은 모이는데 한 마리씩만 때린다면** RSR에서 광역기 설정(AoEType)이 Full인지 확인해 주세요. 몹팜은 Manual을 유지하며 RSR의 광역기 설정을 변경하지 않습니다. 광역기는 주변의 다른 몹도 맞힐 수 있습니다.
@@ -78,7 +82,13 @@
 3. **몹팜 시작**을 누르면 선택한 구역의 밀집지로 이동합니다. 이미 그 구역에 있다면 현재 위치에서 출발합니다. 자동 모드에 저장해 둔 거점은 그대로 남습니다.
 4. 교전까지 이어서 하려면 시작 전에 **선택한 연계 돌발·긴급 교전 참가**를 켜 주세요. 제외해 둔 교전은 계속 제외됩니다. 연계 교전이 사라지면 후속 교전을 90초간 기다립니다. 옵션을 끄면 선택한 몹만 사냥합니다.
 
-**한 곳에 계속 머무른다면** 설정 → 소환 몹 사냥에서 저장한 지점이 있는지 확인해 주세요. 저장한 지점이 있으면 그곳에서 탐색 반경 안의 대상을 기다립니다. **지점 해제**를 누르고 다시 시작하면 밀집지를 순환합니다.
+#### 자주 가는 사냥터 저장하기
+
+몹팜을 멈추고 **설정 → 소환 몹 사냥**에서 몹을 고른 다음, 원하는 자리에서 **현재 위치를 사냥 지점으로 추가**를 눌러 주세요. **지점 목표**를 0으로 두면 공통 마릿수를 따릅니다. 가령 좁은 곳은 3마리, 넓은 곳은 6마리로 따로 지정할 수 있습니다.
+
+- 한 곳만 저장하면 그 자리에서 재등장을 기다립니다. 예전에 저장한 지점도 그대로 쓸 수 있습니다.
+- 두 곳 이상 저장하면 화면에 잡힌 대상 중 다른 사람이 잡고 있지 않은 몹이 많은 곳을 우선합니다. 사냥할 대상이 없고 다른 사람이 잡고 있는 몹만 2.5초간 보이거나, 6초간 비어 있으면 다른 지점으로 이동합니다. 방금 떠난 곳은 25초 동안 우선순위를 낮춥니다.
+- **지점 해제**로 저장한 곳을 모두 지우면 기본 밀집지 순환으로 돌아갑니다.
 
 밀집지에 도착해서 6초 동안 대상이 보이지 않으면 다음 지점으로 이동합니다. 몹팜은 RSR Manual을 사용하며, 선택한 몹과 이름이 같아도 돌발에 속한 몹은 대상으로 잡지 않습니다. 서버의 누적 처치 수와 재등장 시각은 확인할 수 없어 교전이 바로 열리지 않을 수 있습니다.
 
@@ -92,6 +102,13 @@
 
 
 ### 이동과 참여 조건
+
+0.5.0에서는 같은 자리에서 앞뒤로 움직이거나 빙 돌면서 목적지에 가까워지지 않으면 다른 방향으로 진입을 시도합니다. 탑승 대기 중에 미리 찾은 길은 출발 전에 위치와 몹을 다시 확인한 뒤 사용합니다.
+
+돌발이 여러 개 떠 있을 때는 최대 세 곳의 실제 이동 경로를 비교합니다. 경로 응답이 늦으면 거리 추정치를 사용합니다. 최근 진행 속도, 도착 전에 끝날 가능성, 주변에 보이는 인원, 연계 여부와 길목의 몹도 고려합니다. 이미 참여한 돌발은 계속 진행합니다.
+
+**왜 멈췄는지 궁금할 때는** 메인 창의 **기록** 탭을 열어 주세요. 돌발 선택과 종료, 우회, 사냥 지점 변경, 비상 교전 신청과 입장 상태 등 최근 60건을 시간과 함께 표시합니다. 기록은 메모리에만 남고 **기록 지우기**로 비울 수 있습니다.
+
 
 몹 앞에서 우회 경로를 찾느라 오래 멈춰 서던 부분을 손봤습니다. 한 번의 우회 탐색은 반대쪽 길 확인과 재시도를 합쳐 **최대 1초**로 잡았습니다. 안전한 길이 있으면 지름길은 0.2초까지만 더 살펴봅니다. 길을 찾지 못했을 때는 몹 사이로 직진하지 않고 다른 진입 지점을 확인합니다. 게임 프레임이 멈추거나 지형을 불러오는 동안에는 실제 대기 시간이 더 길어질 수 있습니다.
 
@@ -158,7 +175,13 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.17** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.5.0** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.5.0
+
+The plugin detects repeated reversals without progress, previews routes during mounting and compares up to three ground paths when selecting a skirmish. It also considers observed progress, nearby players, obstacles and linked events. The **기록** tab shows the last 60 actions in memory.
+
+Mob farming can now group scattered enemies with one short movement after pulling. Turn off **몰이 후 자동 집결** to disable it. Save multiple locations for the same target with **현재 위치를 사냥 지점으로 추가** and set **지점 목표** for each location. Zero uses the global target count. A single saved location remains fixed. Multiple locations rotate when empty or occupied.
 
 ### Changes in 0.4.17
 
@@ -318,6 +341,10 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.5.0 검증 범위
+
+[로직 테스트 478개](verification/test0500.txt)와 [한국판 Dalamud 15.0.4.2 모의 점검 57개](verification/smoke0500.txt)를 통과했습니다. 왕복 감지, 경로 재사용 전 위험 확인, 돌발 선택, 집결과 취소, 저장 지점 두 곳 순환, 지점별 마릿수와 행동 기록을 검사했습니다. 비상 교전 입장 시점과 우회 탐색 제한도 다시 확인했습니다. 실제 게임에서의 이동과 몹 추적 거리, 창 표시와 한국어 버튼 동작은 아직 확인하지 못했습니다.
 
 ### 0.4.17 검증 범위
 

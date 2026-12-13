@@ -330,6 +330,25 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (Stub.Walks.Count != 1 || Stub.Walks[0][^1] != fixedSpot) throw new Exception("saved spot overridden");
     command.Invoke(plugin,["stop"]);
     Console.WriteLine("PASS a pinned location overrides automatic patrols and stays fixed when empty");
+    if (!(bool)farmSettings.GetField("FarmRally")!.GetValue(options)!) throw new Exception("rally not enabled");
+    var extra500=(System.Collections.IDictionary)farmSettings.GetField("ExtraSpots")!.GetValue(options)!;
+    var second500=fixedSpot+new Vector3(120,0,0);
+    var type500=assembly.GetType("BozjaKR.FarmSpot")!;
+    object marker500=type500.GetMethod("At")!.Invoke(null,[second500])!;
+    type500.GetField("TargetCount")!.SetValue(marker500,7);
+    var sparse500=(System.Collections.IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(type500))!;
+    sparse500.Add(marker500); extra500.Add((ushort)27,sparse500);
+    beginFarm.Invoke(plugin,[975u,row,3]);
+    Stub.Walks.Clear();
+    FarmStep(fixedSpot,22000); FarmStep(fixedSpot,28100);
+    FarmStep(fixedSpot,29400); FarmStep(fixedSpot,29500);
+    if (Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=second500 ||
+        (int)entry.GetField("farmGoal",flags)!.GetValue(plugin)! !=7) throw new Exception("saved spot rotation or group goal failed");
+    command.Invoke(plugin,["stop"]);
+    farmSettings.GetMethod("RemoveSpot",flags)!.Invoke(options,[(ushort)27,0]);
+    if (spots[(ushort)27]!=marker500 || extra500.Count!=0) throw new Exception("primary location removal");
+    Console.WriteLine("PASS two saved locations rotate after six seconds and load individual group sizes");
+    Console.WriteLine("PASS removing first saved location preserves second and rally defaults");
     start.Invoke(plugin,[975u,homeCamp,false]);
     if (session.GetValue(plugin) != null) throw new Exception("farm leaked into automatic");
     command.Invoke(plugin,["stop"]);
@@ -357,6 +376,31 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         for(int i=0;i<rows.Length;i++) array.SetValue(rows[i],i);
         run415.Invoke(plugin,[pos,now,local,array]);
     }
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Stub.Walks.Clear();
+    var near500=Event415(1734,"Running",10,360);
+    var far500=Event415(1738,"Running",10,360);
+    var depart500=start415+new Vector3(110,0,0);
+    Stub.Wide500=start415;
+    Scan415(30000,depart500,0,near500,far500);
+    Stub.Wide500=null;
+    if (Active415()!=1738 || Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=mages415)
+        throw new Exception("preview route ranking failed "+Status415());
+    var history500=entry.GetField("journal",flags)!.GetValue(plugin)!;
+    var lines500=(IEnumerable<string>)history500.GetType().GetProperty("Lines")!.GetValue(history500)!;
+    if(!lines500.Any(line=>line.Contains("술사대대의 반격 선택")) || !lines500.Any(line=>line.Contains("미리 확인한 경로")))
+        throw new Exception("journal did not report route choice");
+    Console.WriteLine("PASS compare mesh distance for two active skirmishes, reuse safe route and log decision");
+    Scan415(30100,depart500,0,near500,far500);
+    if (Active415()!=1738) throw new Exception("changed selection during travel");
+    command.Invoke(plugin,["stop"]);
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Stub.Walks.Clear();
+    Scan415(30200,depart500,0,near500,far500);
+    if (Active415()!=1734 || Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=start415)
+        throw new Exception("failed to choose closer route after reset");
+    command.Invoke(plugin,["stop"]);
+    Console.WriteLine("PASS new session uses fresh previews, single selected route held during travel");
     var ended415 = Event415(1734,"Ending",100,0);
     var active415 = Event415(1738,"Running",8,390);
     start.Invoke(plugin,[975u,zadnorCamp415,false]);
@@ -516,6 +560,7 @@ public class Stub : DispatchProxy
     public static List<uint> Transfers = [];
     public static List<List<Vector3>> Walks = [];
     public static bool NoGround, FailLong;
+    public static Vector3? Wide500;
     public static TaskCompletionSource<List<Vector3>>? Hold417;
     public static uint Zone;
     public static string Busy = "";
@@ -539,6 +584,8 @@ public class Stub : DispatchProxy
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
             if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
             if (channel == "vnavmesh.Nav.PathfindAvoid" && Hold417 != null) return Hold417.Task;
+            if (channel == "vnavmesh.Nav.Pathfind" && Wide500 is Vector3 wide && (Vector3)args![1]! == wide)
+                return Task.FromResult(new List<Vector3> { wide+Vector3.UnitZ*550,wide });
             if (channel == "vnavmesh.Nav.Pathfind" && FailLong && Vector3.Distance((Vector3)args![0]!, (Vector3)args[1]!) > 70)
                 return Task.FromResult(new List<Vector3>());
             if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });

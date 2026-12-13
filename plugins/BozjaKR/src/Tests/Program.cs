@@ -1245,6 +1245,130 @@ Check(CeAdmission.AtArena(975,27,2,27,false,center413,center413,25) &&
     !CeAdmission.AtArena(975,27,2,27,false,zero,center413,25) &&
     !CeAdmission.AtArena(975,27,2,28,false,center413,center413,25) && !In413(false,center413),
     "warmup arrival stops entry clicks but never enables RSR Auto");
+var watch500 = new RouteWatch();
+bool cycles500=false;
+for(int i=0;i<7;i++) cycles500 |= watch500.Loop(new(0,0,i%2==0?0:3),end,i*220);
+Check(cycles500,"repeated lateral reversals detected despite more than 1.5m displacement per tick");
+watch500.Reset();
+Check(Enumerable.Range(0,30).All(i=>!watch500.Loop(new(i*2,0,i%2==0?0:2),end,i*200)),
+    "steering corrections with genuine progress do not trigger recovery");
+watch500.Reset();
+Check(Enumerable.Range(0,25).All(i=>!watch500.Loop(zero,end,i*200)),"stationary pause is not a loop");
+watch500.Reset();
+Check(Enumerable.Range(0,8).All(i=>!watch500.Loop(new(0,0,i%2==0?0:3),i%2==0?end:-end,i*220)),
+    "new goals reset direction history");
+var mesh500 = new FakeNav {Ready=true};
+var travel500 = new Travel(mesh500);
+var hints500 = new List<string>();
+travel500.Notice=(s,_)=>hints500.Add(s);
+travel500.Go(zero,end,[],16,0);
+mesh500.Pending.SetResult([new(12,0,12),end]);
+travel500.Go(zero,end,[],16,50);
+bool moving500=true;
+for(int i=0;i<9 && moving500;i++)
+    moving500=travel500.Go(new(0,0,i%2==0?0:3),end,[],16,100+i*220);
+Check(!moving500 && mesh500.Stops==1 && travel500.Recoveries==1 && hints500.Any(s=>s.Contains("왕복")),
+    "loop stops stale movement and hands control to another entrance");
+Check(travel500.PreferredSide(zero,end,1800,0)==1 && travel500.PreferredSide(zero,end,10000,0)==0,
+    "temporarily prefer opposite side of failed approach");
+forecast.Reset();
+Scan(0,40,23,engage:false); Scan(200,40,22,engage:false);
+var ahead500=Scan(400,40,21,engage:false);
+Check(ahead500.Count==3 && Travel.FirstRisk(zero,end,[end],ahead500,16)!=null,
+    "continued patrol motion predicts an approaching obstacle before short forecast crosses");
+var preview500 = new RoutePreview();
+var path500 = new FakeNav{Ready=true};
+Check(!preview500.Ready(path500,zero,[(1,end)],0) && preview500.Ready(path500,zero,[(1,end)],150) && path500.Queries==1,
+    "slow previews fall back without a second query or blocking wait");
+path500.Pending.SetResult([new(10,0,10),end]);
+Check(preview500.Path(1,zero,end,200) is { } valid500 && RoutePreview.Length(zero,valid500)>100 &&
+    preview500.Path(1,new(4,0,0),end,200)==null && preview500.Path(1,zero,end,701)==null &&
+    preview500.Path(1,zero,end,2600,4000)!=null,"mesh distance, stale route and mount-time origin checks");
+preview500.Reset();
+preview500.Ready(path500,zero,[(2,end)],800);
+path500.Pending.SetResult([]);
+Check(preview500.NoPath(2) && preview500.Path(2,zero,end,850)==null,"empty path is penalized and cannot be reused");
+var cache500 = new Travel(path500);
+cache500.Cache(zero,end,[end],900);
+Check(cache500.Go(zero,end,[],16,950) && path500.Moves==1 && path500.Queries==2,"recent verified preview reused without another query");
+cache500.Stop();
+cache500.Cache(zero,end,[end],1000);
+cache500.Go(zero,end,single,16,1100);
+Check(path500.Moves==1 && path500.Queries==3 && path500.Avoid!=null,"mob on cached route forces fresh detour");
+cache500.Stop();
+var pace500 = new Pace();
+var score500 = new Candidate(1738,200,68,200);
+for(int i=0;i<=3;i++) pace500.Observe(1738,38+10*i,i*1000);
+Check(pace500.Cost(score500,0,0,false,3000)>300 && pace500.Cost(score500,0,0,false,9000)==0,
+    "rapid completion before ETA penalized only while the progress sample is fresh");
+Check(pace500.Cost(score500,3,0,true,9000)<0 && pace500.Cost(score500,0,2,false,9000)>0,
+    "crowd, linked skirmish and threat adjustments");
+Check(new Selection().Pick([score500 with { Adjustment=400 },new(1741,220,68,200)],0,85,60,1)==1741 &&
+    new Selection().Pick([score500 with { Adjustment=400 }],0,85,60,1)==1738,"late arrival is a preference, never a hidden exclusion");
+var routes500 = new FarmSites();
+var left500=FarmSpot.At(zero); var right500=FarmSpot.At(end); right500.TargetCount=7;
+List<FarmSpot> sites500=[left500,right500];
+Check(left500.Goal(5)==5 && right500.Goal(5)==7,"per-location group size or global default");
+Check(routes500.Choose(sites500,zero,[zero,end,end+Vector3.UnitZ],30,0)==1 &&
+    routes500.Choose(sites500,zero,[zero],30,100)==1,"prefer denser free spawns, no switching mid-trip");
+Check(!routes500.Empty(true,true,100) && !routes500.Empty(true,true,2599) && routes500.Empty(true,true,2600),
+    "require persistent occupation before switching");
+routes500.Leave(end,2600);
+Check(routes500.Choose(sites500,end,[end,end],30,2700)==0,"a depleted location rests for 25s");
+routes500.Leave(zero,9200);
+Check(routes500.Choose(sites500,zero,[],30,9400)==1,"prefer least recently visited when all locations are resting");
+routes500.Reset();
+Check(!routes500.Empty(true,false,0) && !routes500.Empty(true,false,5999) && routes500.Empty(true,false,6000),
+    "empty sites still wait six seconds");
+var rally500 = new Rally();
+List<Quarry> pack500 = [Ranged414(1,3,true),Ranged414(2,10,true),Ranged414(3,13,true),Ranged414(4,-20)];
+var leash500 = new PullLimit(zero,new(3,0,0),30);
+var groupPoint500 = rally500.Choose(zero,pack500,leash500,[],16,0,p=>p,_=>true);
+Check(groupPoint500 is Vector3 gp500 && gp500.X>2 && gp500.X<9 && leash500.Allows(gp500),
+    "one short gathering point follows own pack, excludes unclaimed mob");
+Check(rally500.Choose(Vector3.UnitX,pack500,leash500,[],16,300,p=>p,_=>true)==groupPoint500,
+    "hold rally point while pack moves");
+Check(rally500.Choose(Vector3.UnitX,pack500,leash500,[new(groupPoint500!.Value)],16,400,p=>p,_=>true)==null &&
+    rally500.Choose(Vector3.UnitX,pack500,leash500,[],16,500,p=>p,_=>true)==null,
+    "new threat cancels rally permanently for this group");
+rally500.Reset();
+Check(rally500.Choose(zero,pack500,leash500,[],16,0,p=>p,_=>false)==null,
+    "no rally through boss hints");
+rally500.Reset();
+Check(rally500.Choose(zero,pack500,leash500,[],16,0,p=>p+Vector3.UnitY*15,_=>true)==null,"reject another floor");
+rally500.Reset();
+Check(rally500.Choose(zero,[Ranged414(1,2,true),Ranged414(2,4,true)],leash500,[],16,0,p=>p,_=>true)==null,
+    "already grouped pack does not cause another move");
+rally500.Reset();
+Check(rally500.Choose(zero,pack500,leash500,[],16,0,p=>p,_=>true)!=null &&
+    rally500.Choose(zero,pack500,leash500,[],16,2200,p=>p,_=>true)==null,"bounded rally even if no progress");
+var log500=new ActionsLog();
+for(int i=60;i>0;i--) log500.Add("교전",$"시험 · 신청 완료 · {i}초",60000-i*1000);
+Check(log500.Lines.Count()==1,"CE countdown updates do not flood journal");
+for(int i=0;i<100;i++) log500.Add("경로",$"경로 {i}",60001+i);
+Check(log500.Lines.Count()==60 && log500.Lines.First().EndsWith("경로 99"),"journal is bounded and newest first");
+log500.Clear(); Check(!log500.Lines.Any(),"clear journal");
+var inspection500=new RecruitmentWatch(); inspection500.Observe(idle417);
+inspection500.Unavailable(200,"입장 버튼 비활성"); inspection500.Observe(idle417 with {Seconds=61});
+Check(inspection500.Status.Contains("입장 버튼 비활성") && !inspection500.Due(300),"CE failure reason stays visible between retries");
+forecast.Reset();
+Scan(0,40,23,engage:false); Scan(200,40,22,engage:false);
+Check(Scan(200,40,22,engage:false).Count==2,"route scoring and movement in one tick cannot manufacture a steady forecast");
+var group500=new FarmPull();
+group500.Select([Ranged414(1,0,true),Ranged414(2,14,true)],zero,true,false,2,30,15,0);
+Check(group500.RallyBounds([Ranged414(1,0,true),Ranged414(2,14,true)],30) is { } ready500 &&
+    !ready500.Allows(new(31,0,0)) && group500.RallyBounds([Ranged414(2,14,true)],30)==null,
+    "rally requires the original leader and preserves the leash after the pull settles");
+var crowd500=new FarmCircuit();
+var zone500=Pack.All.Where(p=>p.Zone==975 && p.Area==3).ToArray();
+var busy500=zone500.First().World(300);
+var other500=zone500.OrderByDescending(p=>Arrival.Horizontal(p.World(300),busy500)).First();
+var dense500=other500.World(300);
+Check(crowd500.Choose(helldiver411,busy500,[busy500,dense500,dense500+Vector3.UnitZ],1000,30)==other500,
+    "unclaimed live group outweighs closer isolated marker on first patrol");
+crowd500.Next(2000);
+Check(crowd500.Choose(helldiver411,busy500,[dense500,dense500+Vector3.UnitZ],3000,30)!=other500,
+    "patrol avoids immediate return to depleted group");
 class FakePresets : IPresets
 {
     public List<string> History = new();

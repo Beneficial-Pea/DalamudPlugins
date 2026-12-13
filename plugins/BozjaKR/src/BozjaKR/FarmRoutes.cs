@@ -55,6 +55,7 @@ internal sealed class FarmCircuit
     // A/B/C/D follow the southern front pack order in BozjaBuddy's PEBE
     // cluster guide. Visit the fallback packs only after an unproductive lap.
     readonly HashSet<string> tried = [];
+    readonly Dictionary<Pack,long> resting = [];
     Pack[] lap = [];
     int index, remaining;
     bool productive;
@@ -64,13 +65,14 @@ internal sealed class FarmCircuit
     long emptySince = -1;
     public void Reset()
     {
-        tried.Clear(); lap = []; index = remaining = 0; productive = false;
+        tried.Clear(); resting.Clear(); lap = []; index = remaining = 0; productive = false;
         Current = null; Ground = Observed = null; emptySince = -1;
     }
-    public void Next()
+    public void Next(long now = 0)
     {
         if (Current is Pack pack)
         {
+            if (now>0) resting[pack] = now+25000;
             index = (index + 1) % lap.Length;
             if (--remaining == 0)
             {
@@ -81,7 +83,7 @@ internal sealed class FarmCircuit
         }
         Current = null; Ground = Observed = null; emptySince = -1;
     }
-    public Pack Choose(SummonChain chain, Vector3 pos)
+    public Pack Choose(SummonChain chain, Vector3 pos, List<Vector3>? free = null, long now = 0, int range = 50)
     {
         if (Current is Pack current) return current;
         if (lap.Length == 0)
@@ -89,11 +91,21 @@ internal sealed class FarmCircuit
             var candidates = Pack.All.Where(p => p.Zone == chain.Zone && p.Area == chain.Area).ToList();
             if (candidates.All(p => tried.Contains(p.Lane))) tried.Clear();
             var first = candidates.Where(p => !tried.Contains(p.Lane))
-                .OrderBy(p => chain.Zone == 920 && p.Lane is not ("A" or "B" or "C" or "D"))
+                .OrderBy(p=>resting.GetValueOrDefault(p)>now)
+                .ThenByDescending(p=>free?.Count(m=>Arrival.Horizontal(m,p.World(pos.Y))<=Math.Min(85,range))??0)
+                .ThenBy(p => chain.Zone == 920 && p.Lane is not ("A" or "B" or "C" or "D"))
                 .ThenBy(p => Arrival.Horizontal(pos, p.World(pos.Y))).First();
             lap = candidates.Where(p => p.Lane == first.Lane).ToArray();
             index = Array.IndexOf(lap, first);
             remaining = lap.Length;
+        }
+        if (free != null && now>0)
+        {
+            int start = index;
+            index = Enumerable.Range(0,lap.Length).Select(i=>(start+i)%lap.Length)
+                .OrderBy(i=>resting.GetValueOrDefault(lap[i])>now)
+                .ThenByDescending(i=>free.Count(m=>Arrival.Horizontal(m,lap[i].World(pos.Y))<=Math.Min(85,range)))
+                .First();
         }
         Current = lap[index];
         return lap[index];
