@@ -24,10 +24,19 @@ sealed class Travel(INavigation nav)
     bool opposite;
     public bool PlanningDetour => pending != null && risk.HasValue;
     public bool AnswerReady => pending?.IsCompleted == true;
-    // The deadline belongs to the whole detour, including the opposite side.
-    // Never renew it per bend or when the requested point drifts.
-    const int AvoidWait = 900, PlanBudget = 2400, ShortenBudget = 700, StallBudget = 6000;
-    long planStart, fallbackAt, stalledSince = -1;
+    // Reserve one framework tick for handing control back within a second.
+    // Clearing a query, drifting goals and switching sides never buy more time.
+    const int AvoidWait = 200, PlanBudget = 950, ShortenBudget = 200, StallBudget = 6000;
+    long detourSince = -1, fallbackAt, stalledSince = -1;
+    public bool DetourDue(long now) => detourSince >= 0 &&
+        (now - detourSince >= PlanBudget ||
+         (pending != null && risk.HasValue && now - sentAt >= AvoidWait) ||
+         (fallback != null && now - fallbackAt >= ShortenBudget));
+    void BeginDetour(long now)
+    {
+        if (detourSince < 0) detourSince = now;
+        if (stalledSince < 0) stalledSince = now;
+    }
     public string? DetourStatus => !PlanningDetour ? null : fallback != null ? "안전 경로 확보 · 지름길 확인 중" :
         bends == null ? "일반 몹 우회 경로 탐색 중" :
         $"{(opposite ? "반대편" : "우회")} 경로 확인 중 · {leg + 1}/{bends.Count}";
@@ -52,7 +61,7 @@ sealed class Travel(INavigation nav)
     public void Stop()
     {
         ClearPlan();
-        since = loadingSince = stalledSince = -1;
+        since = loadingSince = stalledSince = detourSince = -1;
         lastCheck = failures = retries = interruptions = 0;
         Loading = false;
         if (active) { nav.Stop(); active = false; }
@@ -62,12 +71,12 @@ sealed class Travel(INavigation nav)
     {
         ClearPlan();
         if (active && !detour) { nav.Stop(); active = false; }
-        lastCheck = now + (risk.HasValue ? 250 : 900);
+        lastCheck = now + (detourSince >= 0 ? 100 : 900);
         return ++failures < 3 || Failed();
     }
     PullLimit? pullLimit;
     public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now,
-        bool strict = false, PullLimit? limit = null)
+        bool strict = false, PullLimit? limit = null, bool shortDetour = false)
     {
         pullLimit = limit;
         if (limit is PullLimit bounds && (!bounds.Allows(from) || !bounds.Allows(dest) ||
@@ -77,7 +86,7 @@ sealed class Travel(INavigation nav)
         if (!nav.Ready)
         {
             if (loadingSince < 0) loadingSince = now;
-            Loading = true; stalledSince = -1; ClearPlan();
+            Loading = true; stalledSince = detourSince = -1; ClearPlan();
             if (active) { nav.Stop(); active = false; }
             return now - loadingSince < 30000 || Failed();
         }
@@ -96,6 +105,49 @@ sealed class Travel(INavigation nav)
         // Repeatedly stopping for a moving pack or changing entry point must
         // not keep the same stationary approach alive for five minutes.
         if (stalledSince >= 0 && now - stalledSince >= StallBudget) return Failed();
+        if (detourSince >= 0 && now - detourSince >= PlanBudget)
+        {
+            // Never issue another retry at expiry, even if no query is in flight.
+            if (active && nav.Running && Vector3.Distance(dest, destination) < 4 &&
+                nav.Path is { Count: > 0 } current)
+            {
+                bool clear = FirstRisk(from, dest, current, mobs, radius) == null;
+                // A moving character can still have a safe prefix. Don't brake
+                // on a distant obstacle. The imminent check above runs every poll.
+                if (clear || (fallback == null && progressAt > detourSince))
+                {
+                    ClearPlan(); detourSince = -1; failures = 0; lastCheck = clear ? now + 250 : now;
+                    return true;
+                }
+            }
+            // A completed final leg can be consumed on the deadline tick.
+            // Never start another query or accept a partial route here.
+            if (now - detourSince <= 1000 && pending?.IsCompletedSuccessfully == true &&
+                bends != null && leg == bends.Count - 1 && Vector3.Distance(requested, dest) <= 6)
+            {
+                var tail = pending.Result;
+                if (tail.Count > 0 && tail.All(p => float.IsFinite(p.LengthSquared())) &&
+                    Arrival.Horizontal(tail[^1], requested) <= 1.5f)
+                {
+                    var full = new List<Vector3>(joined);
+                    full.AddRange(tail);
+                    Trim(full, from);
+                    if (FirstRisk(from, requested, full, mobs, radius) == null)
+                        return Finish(from, full, mobs, radius, now);
+                }
+            }
+            if (fallback == null || Vector3.Distance(requested, dest) > 6) return Failed();
+            Trim(fallback, from);
+            if (FirstRisk(from, requested, fallback, mobs, radius) != null) return Failed();
+            return Finish(from, fallback, mobs, radius, now);
+        }
+        // A pack can walk into a previously clear route during a slow ground query.
+        if (pending != null && !pending.IsCompleted && !risk.HasValue &&
+            FirstRisk(from, dest, [dest], mobs, radius) != null)
+        {
+            ClearPlan(); lastCheck = 0;
+            BeginDetour(now);
+        }
         if (pending != null) return Poll(from, dest, mobs, radius, now);
         if (now < lastCheck) return true;
         bool running = active && nav.Running;
@@ -108,13 +160,16 @@ sealed class Travel(INavigation nav)
             progressAt = now;
         }
         if (!running && active && now - progressAt < 6500 && ++interruptions >= 3) return Failed();
-        if (same && !recovery && (radius <= 0 || mobs.Count == 0)) { lastCheck = now + 300; return true; }
+        if (same && !recovery && (radius <= 0 || mobs.Count == 0))
+        {
+            detourSince = -1; failures = 0; lastCheck = now + 300; return true;
+        }
         var path = same ? nav.Path : [dest];
         risk = FirstRisk(from, dest, path, mobs, radius);
         detour = same && !recovery;
-        if (detour && risk == null) { lastCheck = now + 250; return true; }
-        sentAt = planStart = now;
-        if (risk.HasValue && stalledSince < 0) stalledSince = now;
+        if (detour && risk == null) { detourSince = -1; failures = 0; lastCheck = now + 250; return true; }
+        sentAt = now;
+        if (risk.HasValue || shortDetour) BeginDetour(now);
         requested = dest;
         origin = from;
         pending = nav.Query(from, dest, risk, radius);
@@ -141,7 +196,7 @@ sealed class Travel(INavigation nav)
         }
         if (risk.HasValue)
         {
-            if (now - planStart >= PlanBudget || (fallback != null && now - fallbackAt >= ShortenBudget))
+            if (fallback != null && now - fallbackAt >= ShortenBudget)
                 return Finish(from, fallback, mobs, radius, now);
             if (bends == null && !job.IsCompleted && now - sentAt >= AvoidWait &&
                 FirstRisk(from, requested, [requested], mobs, radius) == null)
@@ -162,7 +217,7 @@ sealed class Travel(INavigation nav)
         }
         if (detour && active && nav.Running && FirstRisk(from, dest, nav.Path, mobs, radius) == null)
         {
-            ClearPlan(); lastCheck = now + 250; return true;
+            ClearPlan(); detourSince = -1; failures = 0; lastCheck = now + 250; return true;
         }
         var path = new List<Vector3>(job.Result);
         var goal = bends == null ? requested : legEnd;
@@ -202,7 +257,7 @@ sealed class Travel(INavigation nav)
     }
     bool Plan(Vector3 from, List<Threat> mobs, float radius, long now, Vector3? rejected = null)
     {
-        if (stalledSince < 0) { stalledSince = now; planStart = now; }
+        BeginDetour(now);
         leg = 0; joined.Clear(); origin = from;
         bends = Detours.Find(from, requested, risk!.Value, mobs, radius, rejected);
         if (bends == null || (fallback != null && Length(from, bends) + 1.5f >= Length(from, fallback)))
@@ -231,6 +286,7 @@ sealed class Travel(INavigation nav)
         ClearPlan();
         if (route == null || route.Count == 0 || FirstRisk(from, requested, route, mobs, radius) != null)
             return Retry(now);
+        detourSince = -1;
         if (detour && active && nav.Running)
         {
             var current = nav.Path;

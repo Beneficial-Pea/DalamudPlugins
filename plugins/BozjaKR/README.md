@@ -27,9 +27,11 @@
 
 게임에서는 이미 신청이 끝났는데 메인 창에 ‘버튼 확인 필요’가 나타났다 사라지던 문제를 고쳤습니다. 0.4.13부터는 해당 교전의 **참가 취소** 버튼이 보이면 **신청 완료**로 표시합니다. 취소 버튼은 누르지 않습니다. 신청을 확인한 뒤에는 같은 모집에서 신청 버튼을 다시 찾지 않습니다.
 
-**입장은 시작 10초 전부터 시도합니다.** 신청을 마쳐도 입장이 확정된 건 아닙니다. 입장할 수 있는 상태에서 남은 시간이 10초 이하일 때 입장을 요청하며, 실제 도착 시각은 로딩에 따라 달라집니다.
+**일반 돌발에 참여 중이 아니면 입장 버튼이 활성화되는 대로 바로 누릅니다.** 돌발로 이동하거나 다음 돌발을 기다리는 중에도 마찬가지입니다.
 
-긴급 교전 입장을 기다릴 때는 RSR을 Off로 둡니다. 전장 안에 도착한 뒤에도 준비 중에는 기다립니다. 전투가 시작되고 내 교전 ID와 전장 안 위치가 확인돼야 Auto로 전환합니다. 위치 정보가 없으면 필드몹을 공격하지 않도록 Auto를 켜지 않습니다.
+일반 돌발에 참여 중이면 비상 교전 전투 시작 10초 전부터 입장을 시도합니다. 그 전에 돌발이 끝나면 곧바로 입장을 시도합니다. 모집 마감 시간과 전투 시작 시간은 따로 확인합니다. 입장 요청 후 3초가 지나도 전장에 도착하지 않았고 여전히 입장할 수 있다면 다시 시도합니다.
+
+입장을 요청한 뒤에는 RSR을 Off로 둡니다. 전장 안에 도착한 뒤에도 준비 중에는 기다립니다. 전투가 시작되고 내 교전 ID와 전장 안 위치가 확인돼야 Auto로 전환합니다. 위치 정보가 없으면 필드몹을 공격하지 않도록 Auto를 켜지 않습니다.
 
 ### 입장하면 메인 창이 열립니다
 
@@ -91,6 +93,8 @@
 
 ### 이동과 참여 조건
 
+몹 앞에서 우회 경로를 찾느라 오래 멈춰 서던 부분을 손봤습니다. 한 번의 우회 탐색은 반대쪽 길 확인과 재시도를 합쳐 **최대 1초**로 잡았습니다. 안전한 길이 있으면 지름길은 0.2초까지만 더 살펴봅니다. 길을 찾지 못했을 때는 몹 사이로 직진하지 않고 다른 진입 지점을 확인합니다. 게임 프레임이 멈추거나 지형을 불러오는 동안에는 실제 대기 시간이 더 길어질 수 있습니다.
+
 0.4.15에서 자트노르 3구역을 돌다가 다음 돌발이 떠 있는데도 **돌발 대기**로 돌아가던 문제를 손봤습니다. ‘화려한 첫선’에서 ‘술사대대의 반격’으로 갈 때와 ‘술사대대의 반격’에서 ‘사제의 연’으로 갈 때 모두 확인했습니다. 이전 돌발이 끝나면 그때 실제로 떠 있는 돌발 중 참여 조건에 맞는 곳을 바로 찾습니다.
 
 진행률이나 남은 시간 때문에 출발하지 않을 때는 돌발 이름 옆에 이유가 표시됩니다. 그래도 참여하고 싶다면 **이번 돌발로 이동**을 눌러 주세요. 이번 한 번만 해당 조건을 건너뛰며, 직접 제외한 돌발에는 적용되지 않습니다.
@@ -106,7 +110,7 @@
 | 기능 | 동작 |
 | --- | --- |
 | **일반 돌발** | 현재 참여 중인 돌발에 속한 적만 대상으로 고릅니다. 선택한 RSR 모드를 유지해 몹이 바뀔 때마다 껐다 켜지 않도록 했습니다. |
-| **긴급 교전** | 모집을 감지하면 바로 신청하고, 입장 시간이 10초 남았을 때 입장을 시도합니다. 전장 안에서 교전이 시작되면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
+| **긴급 교전** | 모집 즉시 신청합니다. 일반 돌발 중이면 전투 시작 10초 전부터, 그 외에는 입장이 열리면 바로 시도합니다. 전장 안에서 교전이 시작되면 RSR Auto로 전환합니다. 일기토와 공략전은 제외했습니다. |
 | **구역 복귀** | 다른 구역에서 긴급 교전을 마쳤을 때 작동합니다. 전투가 풀리면 데존을 쓰고 처음 지정한 에테라이트로 이동을 시도합니다. |
 | **일반 몹 우회** | 이동 경로에 있는 적을 돌아가는 기능입니다. 기본 반경은 16m입니다. 너무 멀리 돌아가면 값을 줄여 보세요. 0으로 설정하면 꺼집니다. |
 
@@ -154,7 +158,11 @@
 
 [Installation](#installation) · [Getting started](#getting-started) · [Commands](#commands) · [Support](#support)
 
-**BozjaKR 0.4.16** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+**BozjaKR 0.4.17** is an experimental Dalamud plugin for the Bozjan Southern Front and Zadnor. Choose a farming area and the plugin looks for nearby skirmishes. It can also register for Critical Engagements (CEs) in other areas and try to return you to your chosen camp afterward.
+
+### Changes in 0.4.17
+
+The plugin tries to enter a Critical Engagement as soon as admission opens unless you are in a live skirmish. In that case, it tries when the skirmish ends or the CE countdown reaches ten seconds, whichever comes first. Detour planning shares a one-second budget across turns, both sides and retries. If navigation times out, the plugin only uses a verified route. Loading and frame stalls can delay movement.
 
 ### Changes in 0.4.16
 
@@ -170,7 +178,7 @@ Mob farming now checks the distance to a reachable attack position. Tanks can ta
 
 ### Changes in 0.4.13
 
-The Korean withdrawal button confirms registration for the matching CE. The plugin stops scanning for signup once confirmed. It still attempts entry with 10 seconds left. RSR stays Off during CE warmup and switches to Auto only after battle starts and the local event ID and arena position match. If the arena marker is missing, Auto remains off.
+The Korean withdrawal button confirms registration for the matching CE. The plugin stops scanning for signup once confirmed. See 0.4.17 for current entry timing. RSR stays Off during CE warmup and switches to Auto only after battle starts and the local event ID and arena position match. If the arena marker is missing, Auto remains off.
 
 ### Changes in 0.4.12
 
@@ -251,7 +259,7 @@ Drag the gold grip at the bottom right to resize the main and settings windows. 
 | Feature | How it works |
 | --- | --- |
 | **Skirmishes** | The plugin checks skirmish ID and attack eligibility, then keeps the selected RSR mode active between targets. |
-| **Critical Engagements** | The plugin attempts to register as soon as it detects recruitment and enter with 10 seconds remaining. It switches to RSR Auto once the battle is active and the player is inside the arena. Duels and raids are excluded. |
+| **Critical Engagements** | Registration is immediate. The plugin tries to enter as soon as admission opens, waiting until the last ten seconds only during a live skirmish. It switches to RSR Auto once the battle is active and the player is inside the arena. Duels and raids are excluded. |
 | **Return to camp** | After a CE outside your chosen area, the plugin tries to use Return and travel back via the aethernet once combat ends. |
 | **Detours** | The avoidance radius defaults to 16 m. Set it to 0 to disable detours. Actual detection ranges vary. |
 
@@ -310,6 +318,10 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
 - [Botja f25c557](https://github.com/solenmingco/Botja/tree/f25c55721ffd2225a2cfb0d2a547c833ed6a5a1a/Botja/Services) · 구역별 활동 ID와 몹 감지 분류 참고. 이동 제어는 BozjaKR의 Travel.cs에서 처리합니다.
+
+### 0.4.17 검증 범위
+
+[로직 테스트 442개](verification/test0417.txt)와 [한국판 Dalamud 15.0.4.2 모의 점검 53개](verification/smoke0417.txt)를 통과했습니다. 일반 돌발 종료 시 즉시 입장, 돌발 참여 중 10초 전 입장, 요청 재시도와 전장 도착 전 Auto 차단을 검사했습니다. 모의 경로 응답이 없을 때 탐색은 950~1,000ms에 끝났습니다. 실제 게임에서의 버튼 동작과 이동 시간은 아직 확인하지 못했습니다.
 
 ### 0.4.16 검증 범위
 

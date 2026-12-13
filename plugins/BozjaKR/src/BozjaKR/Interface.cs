@@ -553,7 +553,7 @@ public unsafe partial class Plugin
             if (isCe)
             {
                 dirty |= ImGui.Checkbox(ControlLabel("긴급 교전 자동 신청 및 입장", "Ce"), ref settings.Ce);
-                ImGui.TextUnformatted("모집 즉시 신청하고 시작 10초 전부터 입장을 시도합니다.");
+                ImGui.TextWrapped("모집 즉시 신청합니다. 일반 돌발 중에는 시작 10초 전부터, 그 외에는 입장이 열리면 바로 들어갑니다.");
             }
             editZone = Switch("territory", editZone == 975 ? 1 : 0, "보즈야 남부전선", "자트노르 고원") == 0 ? 920u : 975u;
             area = Switch("area", area, "전체", "1구역", "2구역", "3구역");

@@ -159,7 +159,10 @@ sealed class ReturnBudget
     public void Sent() => attempts++;
 }
 
-record struct Offer(ushort Id, string Name, bool Register, bool Enter, uint Seconds);
+record struct Offer(ushort Id, string Name, bool Register, bool Enter, uint Seconds, bool InSkirmish = true)
+{
+    public bool Ready => Enter && Rules.Enter(Seconds, InSkirmish);
+}
 record struct Widget(string Text, nint Node, nint Group, bool Enabled = true);
 static class RecruitmentPlan
 {
@@ -167,7 +170,7 @@ static class RecruitmentPlan
     public static Offer Choose(uint map, List<Offer> offers, ushort selected, IReadOnlySet<ushort>? blocked = null, SummonChain? farm = null)
     {
         var eligible = offers.Where(o => FarmMode.Allows(farm, true, o.Id, true) && Rules.Regular(map, o.Id) && blocked?.Contains(o.Id) != true && (o.Register || o.Enter));
-        return eligible.OrderByDescending(o => o.Enter && Rules.Enter(o.Seconds))
+        return eligible.OrderByDescending(o => o.Ready)
             .ThenByDescending(o => o.Id == selected)
             .ThenByDescending(o => o.Enter)
             .ThenBy(o => o.Seconds).FirstOrDefault();
@@ -176,7 +179,7 @@ static class RecruitmentPlan
     {
         var possible = buttons.Where(b => b.Enabled).Where(b => action switch
         {
-            Request.Enter => Clean(b.Text) is "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "commence" or "enter",
+            Request.Enter => Clean(b.Text) is "입장" or "참가" or "돌입" or "이동" or "출격" or "참전" or "전장이동" or "전장입장" or "전투참가" or "commence" or "enter",
             Request.Register => Clean(b.Text) is "참가신청" or "신청" or "등록" or "참전신청" or "register" or "requestdeployment",
             _ => false
         }).ToList();
@@ -210,10 +213,20 @@ static class RecruitmentPlan
 // Require the player's live battle slot and arena position together.
 static class CeAdmission
 {
+    public static bool Fighting(ushort local, ushort selected, bool joined, bool? live)
+        => local != 0 && (live ?? (joined && selected == local));
+    public static uint Seconds(uint shown, uint warmup)
+    {
+        if (warmup is 0 or > 180) return shown;
+        return shown is 0 or > 180 ? warmup : Math.Min(shown, warmup);
+    }
     public static bool Inside(uint map, ushort id, int slot, ushort localId, bool battle, bool mounted,
         Vector3 position, Vector3 center, float radius)
+        => battle && AtArena(map, id, slot, localId, mounted, position, center, radius);
+    public static bool AtArena(uint map, ushort id, int slot, ushort localId, bool mounted,
+        Vector3 position, Vector3 center, float radius)
     {
-        if (!battle || mounted || !Rules.Regular(map, id) || slot is < 0 or >= 16 || localId != id ||
+        if (mounted || !Rules.Regular(map, id) || slot is < 0 or >= 16 || localId != id ||
             !float.IsFinite(center.LengthSquared()) || (center.X == 0 && center.Z == 0)) return false;
         // The radius may be zero. Account for corners of square arenas, but
         // never interpret a map-wide marker as proof of being inside.
@@ -232,7 +245,7 @@ sealed class RecruitmentWatch
     public ushort Id => row.Id;
     public string Status => $"{row.Name} · {Phase} · {row.Seconds}초";
     string Phase => Confirmed ? "신청 완료" : missing ? "버튼 확인 필요" :
-        row.Enter ? "입장 대기" : sent ? "신청 확인 중" : "모집";
+        row.Enter ? (sent ? "입장 요청 중" : row.Ready ? "입장 버튼 확인 중" : "돌발 참여 중 · 10초 전 입장") : sent ? "신청 확인 중" : "모집";
     public void Reset()
     {
         row = default; inspectAt = reopenAt = 0;
@@ -246,10 +259,10 @@ sealed class RecruitmentWatch
         row = current;
     }
     public bool Due(long now) => !Confirmed && now >= inspectAt &&
-        (row.Register || (row.Enter && Rules.Enter(row.Seconds)));
+        (row.Register || row.Ready);
     public bool OpenIfHidden(long now)
     {
-        if (Waiting || (row.Enter && sent) || now < reopenAt || !Due(now)) return false;
+        if (Waiting || now < reopenAt || !Due(now)) return false;
         reopenAt = now + (row.Enter ? 1200 : 2000);
         return true;
     }
@@ -257,6 +270,7 @@ sealed class RecruitmentWatch
     public void Sent(long now)
     {
         sent = true; missing = false; inspectAt = now + 250;
+        if (row.Enter) reopenAt = now + 3000;
     }
     public void Unavailable(long now)
     {

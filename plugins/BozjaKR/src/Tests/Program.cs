@@ -59,7 +59,7 @@ Check(nav.Running && nav.Path.Count == 2, "one continuous route");
 for (int i = 4; i < 101; i++) { start = new(i * 0.04f, 0, i * 0.025f); At(i * 100); }
 Check(nav.Moves == 1 && nav.Stops == 0 && nav.Queries == 1, "no restart during stable travel");
 At(10200, new Vector3(35, 0, 14));
-At(10400, new Vector3(35, 0, 14));
+At(10300, new Vector3(35, 0, 14));
 Check(nav.Running && nav.Queries == 2 && nav.Stops == 0, "keep moving while recalculating");
 nav.Pending.SetResult([start, new(23, 0, 16), end]);
 At(10600);
@@ -411,13 +411,13 @@ var splitTitle=Fit(titleName,65);
 Check(splitTitle.Replace("\n","")==titleName&&splitTitle.Split('\n').All(l=>l.Length<=5),"wrap an unbroken event label without losing characters");
 
 // Simulate a mesh that can walk straight between bends but cannot avoid a pack by itself.
-static FakeNav Walk(List<Threat> group, float radius, Func<Vector3, Vector3, bool>? blocked = null, Vector3? via = null)
+static FakeNav Walk(List<Threat> group, float radius, Func<Vector3, Vector3, bool>? blocked = null, Vector3? via = null, int interval = 100)
 {
     var n = new FakeNav { Ready = true };
     var t = new Travel(n);
     for (int i = 0; i < 80 && !n.Running; i++)
     {
-        if (!t.Go(Vector3.Zero, new(100, 0, 0), group, radius, i * 100)) break;
+        if (!t.Go(Vector3.Zero, new(100, 0, 0), group, radius, i * interval)) break;
         if (n.Queries == 0 || n.Pending.Task.IsCompleted) continue;
         n.Pending.SetResult(blocked?.Invoke(n.From, n.Goal) == true ? [] :
             via.HasValue && n.Avoid.HasValue ? [n.From, via.Value, n.Goal] : [n.From, n.Goal]);
@@ -437,7 +437,7 @@ double ideal = 2 * Math.Sqrt(50 * 50 - 16 * 16) + 32 * Math.Asin(16.0 / 50);
 Console.WriteLine($"Flat 100m route, centered 16m sound radius, exact {ideal:F2}m, planned {Total(tight.Path):F2}m");
 Check(tight.Moves == 1 && tight.Stops == 0 && tight.Path[^1] == end && Total(tight.Path) >= ideal && Total(tight.Path) < ideal + 1, "near-tangent path within one metre of optimum");
 Check(Travel.FirstRisk(zero,end,tight.Path,single,16) == null, "all legs clear configured detection radius");
-var tooLong = Walk(single,16,via:new(50,0,43));
+var tooLong = Walk(single,16,via:new(50,0,43),interval:33);
 Check(tooLong.Moves == 1 && Total(tooLong.Path) <= ideal + 1, "replace over-wide mesh detour");
 List<Threat> pack = [new(new(32,0,0)),new(new(48,0,7)),new(new(65,0,0))];
 var multi = Walk(pack,12,via:new(32,0,17));
@@ -724,7 +724,7 @@ for (int i = 0; i < 240; ++i)
     if (Travel.FirstRisk(origin410,spot410,[spot410],layout,16)==null) ++direct410;
     var mesh410 = new FakeNav { Ready = true };
     var route410 = new Travel(mesh410);
-    for (int tick = 0; tick < 70 && !mesh410.Running; tick++)
+    for (int tick = 0; tick <= 10 && !mesh410.Running; tick++)
     {
         if (!route410.Go(origin410,spot410,layout,16,tick * 100,strict:true)) break;
         if (mesh410.Queries > 0) mesh410.Pending.TrySetResult([mesh410.From,mesh410.Goal]);
@@ -735,7 +735,7 @@ for (int i = 0; i < 240; ++i)
     ++verified410;
 }
 Console.WriteLine($"Verified complete approaches: {verified410}/240");
-Check(verified410 >= 230, "no unsafe movement commands on five-mob approaches");
+Check(verified410 == 240, "all five-mob approaches finish within one second at 100ms polls");
 var wrapPull = PullRoute.Choose(zero,new(30,0,0),1,new(30,0,0),30,[new(new(19,0,0))],12);
 Check(wrapPull.Risk == 2 && wrapPull.Point.X > 30 && !Detours.Unsafe(wrapPull.Point,[new(new(19,0,0))],12),
     "use far side if neutral covers whole near half of melee ring");
@@ -811,13 +811,13 @@ var slowMesh = new FakeNav { Ready = true };
 var quick411 = new Travel(slowMesh);
 quick411.Go(zero,end,single,16,0);
 var staleAnswer = slowMesh.Pending;
-quick411.Go(zero,end,single,16,899);
+quick411.Go(zero,end,single,16,199);
 Check(slowMesh.Queries == 1 && quick411.PlanningDetour && !quick411.AnswerReady,"allow the initial avoid query a short window");
-quick411.Go(zero,end,single,16,900);
-Check(slowMesh.Queries == 2 && slowMesh.Avoid == null && quick411.DetourStatus!.Contains("1/"),"slow avoid switches to terrain-checked bends at 900ms");
+quick411.Go(zero,end,single,16,200);
+Check(slowMesh.Queries == 2 && slowMesh.Avoid == null && quick411.DetourStatus!.Contains("1/"),"slow avoid switches to terrain-checked bends at 200ms");
 staleAnswer.SetResult([end]);
 Check(!quick411.AnswerReady && !slowMesh.Running, "late unsafe avoid answer is ignored");
-int resumedAt = 900;
+int resumedAt = 200;
 while (!slowMesh.Running && resumedAt < 2000)
 {
     slowMesh.Pending.TrySetResult([slowMesh.From,slowMesh.Goal]);
@@ -825,7 +825,7 @@ while (!slowMesh.Running && resumedAt < 2000)
     resumedAt += 33;
     quick411.Go(zero,end,single,16,resumedAt);
 }
-Check(slowMesh.Moves == 1 && slowMesh.Path[^1]==end && resumedAt < 1300 &&
+Check(slowMesh.Moves == 1 && slowMesh.Path[^1]==end && resumedAt < 1000 &&
     Travel.FirstRisk(zero,end,slowMesh.Path,single,16) == null, $"safe single move at {resumedAt} ms with 33ms simulated leg polls");
 foreach (bool newMob in new[]{false,true})
 {
@@ -836,9 +836,9 @@ foreach (bool newMob in new[]{false,true})
     mesh.Pending.SetResult([corner411,end]);
     shortcut.Go(zero,end,single,16,100);
     Check(mesh.Moves==0 && shortcut.DetourStatus!.Contains("확보"), "shortening a verified mesh path");
-    shortcut.Go(zero,end,newMob ? [..single,new(corner411)] : single,16,800);
+    shortcut.Go(zero,end,newMob ? [..single,new(corner411)] : single,16,300);
     Check(!shortcut.PlanningDetour && (newMob ? mesh.Moves==0 : mesh.Moves==1 && mesh.Path[0]==corner411),
-        newMob ? "discard newly occupied fallback" : "use verified route after 700ms shortening limit");
+        newMob ? "discard newly occupied fallback" : "use verified route after 200ms shortening limit");
 }
 var slowLegs = new FakeNav {Ready=true};
 var limited = new Travel(slowLegs);
@@ -846,17 +846,17 @@ limited.Go(zero,end,single,16,0);
 for (int i=1;i<=3;++i)
 {
     slowLegs.Pending.SetResult([slowLegs.Goal]);
-    limited.Go(zero,end,single,16,i*750);
+    limited.Go(zero,end,single,16,i*300);
 }
 Check(limited.PlanningDetour && slowLegs.Moves==0,"slow legs still pending before total deadline");
-limited.Go(zero,end,single,16,2400);
-Check(!limited.PlanningDetour && slowLegs.Moves==0,"2.4s total limit across all bends, never move along a partial path");
+Check(!limited.Go(zero,end,single,16,950), "hand back control before one second");
+Check(!limited.PlanningDetour && slowLegs.Moves==0,"sub-second total limit across all bends, never move along a partial path");
 var oscillating = new FakeNav {Ready=true};
 var stationary = new Travel(oscillating);
 bool continuing = true;
-for (int t=0; t<=6000 && continuing; t+=100)
+for (int t=0; t<=1000 && continuing; t+=100)
     continuing = stationary.Go(zero,t%200==0 ? end : end+new Vector3(0,0,9),single,16,t);
-Check(!continuing && oscillating.Moves==0 && !stationary.PlanningDetour,"moving entry point cannot keep a stationary detour alive past 6s");
+Check(!continuing && oscillating.Moves==0 && !stationary.PlanningDetour,"moving entry point cannot keep a stationary detour alive past 1s");
 var retrySide = new EntryPlan();
 Check(retrySide.TrySafeGoal(zero,end,30,[new(end)],16,out var firstChoice) && retrySide.Retry() &&
     retrySide.TrySafeGoal(zero,end,30,[new(end)],16,out var nextChoice) && Arrival.Horizontal(firstChoice,nextChoice)>=5,
@@ -986,7 +986,8 @@ Check(watch413.Due(45000) && watch413.OpenIfHidden(45000) &&
     RecruitmentPlan.Pick(Request.Enter,open413,[open413],[],[new("입장",92,7)])==92,
     "entry at ten seconds works after registration was confirmed");
 watch413.Sent(45100);
-Check(!watch413.OpenIfHidden(48500),"entry request does not reopen a closed window");
+Check(!watch413.OpenIfHidden(48099) && watch413.OpenIfHidden(48100) &&
+    !watch413.OpenIfHidden(48200),"retry a failed entry after 3s, no immediate reopen or flicker");
 watch413.Observe(other413);
 watch413.Unavailable(49000);
 var msg413 = watch413.Status;
@@ -1150,6 +1151,100 @@ Check(Next416(8,0,0,20,60)==9 && Next416(9,29,21000,20,60)==10 &&
     Next416(10,29,60000,20,60)<=10 && gather416.Reason=="시간 제한", "20-enemy and 60s sliders work beyond previous runtime limits");
 gather416.Reset();
 Check(Next416(1,0,0,1)==1 && gather416.Settled,"one target still disables group pulls");
+foreach (var cadence in new[]{16,33,50,100})
+{
+    var fake417 = new FakeNav { Ready=true };
+    var trip417 = new Travel(fake417);
+    int ms417 = 0;
+    while (trip417.Go(zero,end,single,16,ms417) && ms417 < 1500) ms417 += cadence;
+    var abandoned417 = fake417.Pending;
+    abandoned417.TrySetResult([end]);
+    Check(ms417<=1000 && !trip417.PlanningDetour && !trip417.AnswerReady &&
+        fake417.Moves==0 && fake417.Queries>=3 && trip417.DetourStatus==null,
+        $"hung avoid, both sides and retry ended in {ms417} ms at {cadence} ms cadence, late reply ignored");
+}
+var plain417 = new FakeNav {Ready=true};
+var plainTrip417 = new Travel(plain417);
+plainTrip417.Go(zero,end,[],16,0);
+Check(plainTrip417.Go(zero,end,[],16,1100) && plain417.Queries==1 && !plainTrip417.DetourDue(1100),
+    "ordinary unobstructed ground query keeps existing timeout");
+var oldQuery417 = plain417.Pending;
+plainTrip417.Go(zero,end,single,16,1200);
+oldQuery417.SetResult([end]);
+Check(plain417.Queries==2 && plain417.Avoid.HasValue && !plainTrip417.AnswerReady &&
+    !plainTrip417.DetourDue(1399) && plainTrip417.DetourDue(1400),
+    "new mob promotes a slow ground query to timed avoidance and wakes framework polling");
+Check(!plainTrip417.Go(zero,end,single,16,2150) && plain417.Moves==0,
+    "new obstruction cannot inherit the long ground wait");
+var short417 = new FakeNav {Ready=true};
+var hop417 = new Travel(short417);
+hop417.Go(zero,end,[],16,0,shortDetour:true);
+Check(!hop417.Go(zero,end,[],16,950,shortDetour:true) && short417.Queries==1,
+    "short diagonal recovery does not wait 5.5 seconds");
+var retry417 = new FakeNav {Ready=true};
+var whole417 = new Travel(retry417);
+whole417.Go(zero,end,single,16,0);
+whole417.Go(zero,end,single,16,200);
+whole417.Go(zero,end,single,16,400);
+whole417.Go(zero,end,single,16,600);
+whole417.Go(zero,end,single,16,700);
+Check(retry417.Queries==4 && !whole417.Go(zero,end,single,16,950) && retry417.Moves==0,
+    "a retry after checking both directions inherits the original deadline");
+foreach (bool blocked417 in new[]{false,true})
+{
+    var route417 = new FakeNav {Ready=true};
+    var trip417 = new Travel(route417);
+    var via417 = new Vector3(50,0,43);
+    trip417.Go(zero,end,single,16,0);
+    route417.Pending.SetResult([via417,end]);
+    trip417.Go(zero,end,single,16,850);
+    bool result417 = trip417.Go(zero,end,blocked417 ? [..single,new(via417)] : single,16,950);
+    Check(!trip417.PlanningDetour && (blocked417 ? !result417 && route417.Moves==0 :
+        result417 && route417.Moves==1 && route417.Path[0]==via417),
+        blocked417 ? "do not walk a fallback occupied at expiry" : "send checked full route at expiry without waiting for shortcut");
+}
+var waiting417 = new RecruitmentWatch();
+var active417 = new Requests();
+var idle417 = open413 with { Seconds=62, InSkirmish=false };
+var field417 = idle417 with { InSkirmish=true };
+Request Act417(Offer row,long at) => active417.Decide(975,1,row.Id,row.Register,row.Enter,row.Seconds,at,row.InSkirmish);
+Check(!CeAdmission.Fighting(0,1738,false,null) && !CeAdmission.Fighting(0,0,false,null) &&
+    !CeAdmission.Fighting(1738,1738,true,false), "travelling, idle, or completed skirmish with stale ID allows immediate admission");
+Check(CeAdmission.Fighting(1738,0,false,true) && CeAdmission.Fighting(1738,1738,true,null),
+    "live local FATE even before target selection, or joined event during missing row, waits until 10s");
+waiting417.Observe(row413);
+Check(waiting417.Read([row413],[],[cancel413]), "signup confirmed before the early-entry sequence");
+waiting417.Observe(field417);
+Check(!waiting417.Due(500) && Act417(field417,500)==Request.None && waiting417.Status.Contains("돌발 참여 중"),
+    "field skirmish in progress continues during warmup");
+waiting417.Observe(idle417);
+Check(waiting417.Due(600) && waiting417.OpenIfHidden(600) && Act417(idle417,600)==Request.Enter &&
+    RecruitmentPlan.Pick(Request.Enter,idle417,[idle417],[],[new("입장",410,9)])==410,
+    "skirmish finished at 62s opens window and enters immediately on same offer");
+Check(RecruitmentPlan.Choose(975,[other413,idle417],other413.Id)==idle417 &&
+    RecruitmentPlan.Choose(975,[other413,idle417],other413.Id,new HashSet<ushort>{27})==other413,
+    "early admission wins over another signup, excluded CE stays excluded");
+Check(Act417(field417 with {Seconds=11},700)==Request.None && Act417(field417 with {Seconds=10},800)==Request.Enter &&
+    Act417(field417 with {Seconds=1},900)==Request.Enter && Act417(field417 with {Seconds=0},950)==Request.None,
+    "active field event uses 10 through 1 second window only");
+Check(CeAdmission.Seconds(36,10)==10 && CeAdmission.Seconds(9,11)==9 && CeAdmission.Seconds(0,8)==8 &&
+    CeAdmission.Seconds(11,0)==11 && CeAdmission.Seconds(32,2000)==32,
+    "stale window counter cannot hide last ten seconds of CE warmup");
+Check(Act417(row413 with { InSkirmish=false, Seconds=10 },1000)==Request.Register &&
+    Act417(idle417 with {Enter=false},1000)==Request.None,
+    "no early entry during registration or underway");
+Check(RecruitmentPlan.Pick(Request.Enter,idle417,[idle417],[],[new("전장 이동",99,8,false)])==0 &&
+    RecruitmentPlan.Pick(Request.Enter,idle417,[idle417],[],[new("전장 이동",99,8),cancel413])==99 &&
+    Requests.Matches(idle417.Name+"에 출격하시겠습니까?",idle417.Name,Request.Enter) &&
+    !Requests.Matches(idle417.Name+" 참전을 취소하시겠습니까?",idle417.Name,Request.Enter),
+    "KR deploy and confirmation only for enabled matching actions, never cancel");
+active417.Sent(idle417.Id,Request.Enter,1000);
+Check(Act417(idle417,3999)==Request.None && Act417(idle417,4000)==Request.Enter,
+    "no duplicate entry while waiting for transfer, failed entry can retry");
+Check(CeAdmission.AtArena(975,27,2,27,false,center413,center413,25) &&
+    !CeAdmission.AtArena(975,27,2,27,false,zero,center413,25) &&
+    !CeAdmission.AtArena(975,27,2,28,false,center413,center413,25) && !In413(false,center413),
+    "warmup arrival stops entry clicks but never enables RSR Auto");
 class FakePresets : IPresets
 {
     public List<string> History = new();

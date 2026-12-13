@@ -25,7 +25,7 @@ public static class Rules
         975 => id is >= 17 and <= 31 and not (19 or 23 or 31),
         _ => false
     };
-    public static bool Enter(uint seconds) => seconds is > 0 and <= 10;
+    public static bool Enter(uint seconds, bool inSkirmish = true) => !inSkirmish || seconds is > 0 and <= 10;
     public static bool Target(ushort selected, ushort current, ushort mob) => selected != 0 && current == selected && mob == selected;
     public static float Clearance(Vector3 a, Vector3 b, Vector3 mob)
     {
@@ -67,10 +67,10 @@ public sealed class Requests
     int previousId;
     Request previous;
     long sent;
-    public Request Decide(uint map, int count, int id, bool registering, bool canEnter, uint seconds, long now)
+    public Request Decide(uint map, int count, int id, bool registering, bool canEnter, uint seconds, long now, bool inSkirmish = true)
     {
         if (count is < 1 or > 3 || !Rules.Regular(map, id)) return Request.None;
-        Request want = canEnter && Rules.Enter(seconds) ? Request.Enter :
+        Request want = canEnter && Rules.Enter(seconds, inSkirmish) ? Request.Enter :
                         registering && !canEnter ? Request.Register : Request.None;
         if (previousId == id && previous == want && now - sent < 3000) return Request.None;
         return want;
@@ -86,7 +86,7 @@ public sealed class Requests
         return action switch
         {
             Request.Register => prompt.Contains("신청") || prompt.Contains("등록") || prompt.Contains("register", StringComparison.OrdinalIgnoreCase),
-            Request.Enter => !prompt.Contains("신청") && !prompt.Contains("등록") && (prompt.Contains("입장") || prompt.Contains("돌입") || prompt.Contains("이동") || prompt.Contains("참가") || prompt.Contains("commence", StringComparison.OrdinalIgnoreCase)),
+            Request.Enter => !prompt.Contains("신청") && !prompt.Contains("등록") && (prompt.Contains("입장") || prompt.Contains("참전") || prompt.Contains("출격") || prompt.Contains("돌입") || prompt.Contains("이동") || prompt.Contains("참가") || prompt.Contains("commence", StringComparison.OrdinalIgnoreCase)),
             _ => false
         };
     }

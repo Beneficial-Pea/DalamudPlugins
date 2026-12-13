@@ -63,7 +63,7 @@ unsafe sealed class Recruitment(IGameGui gui)
         }
         return false;
     }
-    public bool Poll(uint map, long now, IReadOnlySet<ushort> blocked, SummonChain? farm = null)
+    public bool Poll(uint map, long now, IReadOnlySet<ushort> blocked, SummonChain? farm, bool inSkirmish)
     {
         if (selected != 0 && blocked.Contains(selected)) Reset();
         Imminent = false;
@@ -98,10 +98,10 @@ unsafe sealed class Recruitment(IGameGui gui)
             foreach (ref var row in data->Array)
             {
                 if (row.Id == 0 || row.State == MycDynamicEventState.None) continue;
-                uint seconds = row.TimeLeft;
-                if (seconds is 0 or > 180 && timers.TryGetValue(row.Id, out var fallback)) seconds = fallback;
+                bool commence = row.State == MycDynamicEventState.Commence;
+                uint seconds = commence ? CeAdmission.Seconds(row.TimeLeft, timers.GetValueOrDefault(row.Id)) : row.TimeLeft;
                 rows.Add(new(row.Id, row.Name.ToString(), row.State == MycDynamicEventState.Register,
-                    row.State == MycDynamicEventState.Commence, seconds));
+                    commence, seconds, inSkirmish));
             }
             if (rows.Count != data->Count) rows.Clear();
         }
@@ -129,12 +129,12 @@ unsafe sealed class Recruitment(IGameGui gui)
             return false;
         }
         missingSince = 0;
-        bool join = chosen.Enter && Rules.Enter(chosen.Seconds);
-        Imminent = chosen.Enter && chosen.Seconds <= 20;
+        bool join = chosen.Ready;
+        Imminent = join;
         watch.Observe(chosen);
         Info = watch.Status;
         if (!watch.Due(now)) return false;
-        var action = requests.Decide(map, rows.Count, chosen.Id, chosen.Register, chosen.Enter, chosen.Seconds, now);
+        var action = requests.Decide(map, rows.Count, chosen.Id, chosen.Register, chosen.Enter, chosen.Seconds, now, chosen.InSkirmish);
         if (action == Request.None && !chosen.Register) return false;
         var dialog = gui.GetAddonByName<AddonSelectYesno>("SelectYesno");
         if (dialog != null && dialog->IsVisible) return false;

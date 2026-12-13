@@ -455,6 +455,33 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     if (!Equals(ipc.GetType().GetMethod("RequestDefense")!.Invoke(ipc, null), true) || !Stub.Defense) throw new Exception("missing defense");
     Console.WriteLine("PASS Manual override flags and separate 3-second DefenseSingle request");
     var set = rotation.GetType().GetMethod("Set")!;
+    var ceType417 = assembly.GetType("BozjaKR.Requests")!;
+    var ce417 = Activator.CreateInstance(ceType417)!;
+    string Decide417(uint seconds,bool fighting) =>
+        ceType417.GetMethod("Decide")!.Invoke(ce417,[975u,1,27,false,true,seconds,100L,fighting])!.ToString()!;
+    if (Decide417(62,false)!="Enter" || Decide417(11,true)!="None" || Decide417(10,true)!="Enter")
+        throw new Exception("shipped CE timings");
+    Console.WriteLine("PASS CE immediate outside skirmishes, 10s during an active skirmish");
+    var travelType417 = travel415.GetType();
+    var go417 = travelType417.GetMethod("Go")!;
+    var threatType417 = assembly.GetType("BozjaKR.Threat")!;
+    var group417 = (System.Collections.IList)Activator.CreateInstance(go417.GetParameters()[2].ParameterType)!;
+    group417.Add(Activator.CreateInstance(threatType417, new Vector3(50,0,0),
+        Enum.Parse(assembly.GetType("BozjaKR.Sense")!,"Sound"), 0f, 0f, 2f));
+    bool Tick417(long ms) => (bool)go417.Invoke(travel415,
+        [Vector3.Zero,new Vector3(100,0,0),group417,16f,ms,false,null,false])!;
+    Stub.Walks.Clear();
+    Stub.Hold417 = new();
+    long elapsed417=0;
+    for (;elapsed417<=1000 && Stub.Walks.Count==0;elapsed417+=33)
+        if (!Tick417(elapsed417)) throw new Exception("delayed avoid aborted");
+    if (Stub.Walks.Count!=1 || Stub.Walks[0].Count<2 || Stub.Walks[0][^1]!=new Vector3(100,0,0))
+        throw new Exception("timed detour not dispatched");
+    Stub.Hold417.SetResult([new Vector3(100,0,0)]);
+    Stub.Hold417=null;
+    if ((bool)travelType417.GetProperty("AnswerReady")!.GetValue(travel415)!) throw new Exception("late avoid still active");
+    travelType417.GetMethod("Stop")!.Invoke(travel415,null);
+    Console.WriteLine($"PASS delayed vnavmesh avoid, complete detour dispatched in {elapsed417-33} ms at 33ms polls");
     var gate413 = assembly.GetType("BozjaKR.CeAdmission")!.GetMethod("Inside")!;
     var arena413 = new Vector3(-200,0,-580);
     void Visit413(bool battle, Vector3 player)
@@ -489,6 +516,7 @@ public class Stub : DispatchProxy
     public static List<uint> Transfers = [];
     public static List<List<Vector3>> Walks = [];
     public static bool NoGround, FailLong;
+    public static TaskCompletionSource<List<Vector3>>? Hold417;
     public static uint Zone;
     public static string Busy = "";
     public static bool LoggedIn = true, NoPlayer;
@@ -510,6 +538,7 @@ public class Stub : DispatchProxy
             if (channel == "Lifestream.IsBusy") return LifestreamBusy;
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
             if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
+            if (channel == "vnavmesh.Nav.PathfindAvoid" && Hold417 != null) return Hold417.Task;
             if (channel == "vnavmesh.Nav.Pathfind" && FailLong && Vector3.Distance((Vector3)args![0]!, (Vector3)args[1]!) > 70)
                 return Task.FromResult(new List<Vector3>());
             if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });

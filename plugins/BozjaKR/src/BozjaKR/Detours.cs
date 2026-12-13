@@ -5,7 +5,6 @@ namespace BozjaKR;
 // Each leg still has to pass a ground path query and a fresh aggro check before MoveTo.
 static class Detours
 {
-    const int Samples = 16;
     const float Margin = .55f;
 
     public static bool Blocked(Vector3 a, Vector3 b, Threat mob, float radius)
@@ -53,6 +52,24 @@ static class Detours
     public static List<Vector3>? Find(Vector3 start, Vector3 end, Vector3 obstacle,
         List<Threat> mobs, float radius, Vector3? rejected = null)
     {
+        var path = Search(start, end, obstacle, mobs, radius, rejected, 16);
+        if (path is not { Count: > 9 }) return path;
+        // Every bend costs another ground query. For a long chain, try a
+        // coarser outer ring with the same clearance and full segment checks.
+        var shorter = Search(start, end, obstacle, mobs, radius, rejected, 8);
+        static float Length(Vector3 p, List<Vector3> route)
+        {
+            float distance = 0;
+            foreach (var q in route) { distance += Vector3.Distance(p, q); p = q; }
+            return distance;
+        }
+        return shorter != null && shorter.Count < path.Count && Length(start,shorter) <= Length(start,path) * 1.12f
+            ? shorter : path;
+    }
+
+    static List<Vector3>? Search(Vector3 start, Vector3 end, Vector3 obstacle,
+        List<Threat> mobs, float radius, Vector3? rejected, int samples)
+    {
         if (radius <= 0 || Unsafe(end, mobs, radius)) return null;
         var axis = end - start;
         axis.Y = 0;
@@ -72,12 +89,12 @@ static class Detours
         // sight mob needs only the small collision ring, not the full hearing radius.
         foreach (var m in nearby)
         {
-            float outer = (radius + m.Extra + Margin) / MathF.Cos(MathF.PI / Samples);
-            for (int i = 0; i < Samples; i++)
+            float outer = (radius + m.Extra + Margin) / MathF.Cos(MathF.PI / samples);
+            for (int i = 0; i < samples; i++)
             {
-                float angle = m.Facing + i * MathF.Tau / Samples;
+                float angle = m.Facing + i * MathF.Tau / samples;
                 var unit = new Vector3(MathF.Sin(angle), 0, MathF.Cos(angle));
-                if (m.Kind == Sense.Sight && i > 3 && i < Samples - 3)
+                if (m.Kind == Sense.Sight && i >= samples / 4 && i <= samples * 3 / 4)
                     Add(m.Position + unit * Math.Min(outer, m.Rear + .85f));
                 else Add(m.Position + unit * outer);
             }

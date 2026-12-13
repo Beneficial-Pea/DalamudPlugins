@@ -178,13 +178,14 @@ public unsafe partial class Plugin : IDalamudPlugin
                 return;
             }
             if (me.IsDead) { ResetProofs(); EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
-            if (now < fastCheck) return;
+            bool detourDue = travel.DetourDue(now);
+            if (now < fastCheck && !detourDue) return;
             // Wait at most one short poll when entering or replacing a dead target.
             // Keep idle scans and ordinary movement on the slower cadence.
             bool acquiring = selected != 0 && (dismountStarted != 0 ||
                 (!cond[ConditionFlag.Mounted] && (!rotation.InField ||
                 targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 })));
-            if (now < next && !travel.AnswerReady && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
+            if (now < next && !detourDue && !travel.AnswerReady && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
             filtered = 0;
             fastCheck = now + 33;
             next = now + 100;
@@ -234,15 +235,22 @@ public unsafe partial class Plugin : IDalamudPlugin
             }
             bool register = activeFarm == null ? settings.Ce : settings.JoinFarmChain;
             if (!register && (ce.Info.Length > 0 || ce.Pending)) ce.Reset();
-            // Keep polling during Warmup so a selected player can actually click
-            // Enter at ten seconds. Only the verified battle branch enables Auto.
-            bool entering = register && (ce.Poll(map, now, settings.BlockedCes, activeFarm) || ce.Entering(now));
-            bool waiting = localCe && current->State is (DynamicEventState.Warmup or DynamicEventState.Battle) &&
+            // A local warmup slot may be assigned before teleport. Keep polling
+            // until the local slot AND the player's position confirm arrival.
+            bool arrived = localCe && current->State == DynamicEventState.Warmup &&
+                CeAdmission.AtArena(map, current->DynamicEventId, container->CurrentEventIndex, container->CurrentEventId,
+                    cond[ConditionFlag.Mounted], pos, current->MapMarker.Position, current->MapMarker.Radius);
+            bool fighting = register && !arrived && InSkirmish();
+            bool entering = register && !arrived &&
+                (ce.Poll(map, now, settings.BlockedCes, activeFarm, fighting) || ce.Entering(now));
+            bool waiting = localCe && (current->State == DynamicEventState.Battle ||
+                (current->State == DynamicEventState.Warmup && (arrived || !fighting || ce.Imminent))) &&
                 !settings.BlockedCes.Contains(current->DynamicEventId) &&
                 FarmMode.Allows(activeFarm, settings.JoinFarmChain, current->DynamicEventId, true);
             if (entering || waiting)
             {
                 overrideOnce = 0;
+                if (arrived) ce.Info = "전장 도착 · 전투 시작 대기";
                 bool field = rotation.InField;
                 EndFarm(); ResetAdvance(); travel.Stop();
                 rotation.Set(Mode.Off);
@@ -523,7 +531,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         if (shortLeg is Vector3 via)
         {
             if (!encounter.Joined && remaining > extent + 8 && Arrival.Horizontal(pos, via) > 3 &&
-                !Detours.Unsafe(via, threats, radius) && travel.Go(pos, via, threats, radius, now, strict: true))
+                !Detours.Unsafe(via, threats, radius) && travel.Go(pos, via, threats, radius, now, strict: true, shortDetour: true))
             {
                 state = "짧은 우회 이동 · " + state;
                 return;
@@ -562,6 +570,16 @@ public unsafe partial class Plugin : IDalamudPlugin
         emptySince = 0;
         if (!entry.Retry()) LeaveField(now, true);
         else state = "돌발 안쪽 경로 재탐색";
+    }
+    bool InSkirmish()
+    {
+        // A chosen destination, mob farming and ordinary field aggro do not
+        // count as participating. A finished row overrides a stale local ID.
+        ushort local = CurrentFate();
+        if (local == 0) return false;
+        var row = fates.FirstOrDefault(f => f.FateId == local);
+        return CeAdmission.Fighting(local, selected, encounter.Joined, row == null ? null :
+            row.State == FateState.Running && row.Progress < 100);
     }
     static ushort CurrentFate()
     {
