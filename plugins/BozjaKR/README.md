@@ -16,13 +16,11 @@
 
 [설치](#설치) · [자동 모드](#자동-모드) · [사냥 모드](#사냥-모드) · [명령어](#명령어) · [문의](#문의)
 
-### 최신 변경 사항 · 0.5.2
+### 최신 변경 사항 · 0.6.0
 
-비상 교전을 신청한 뒤 보즈야 임무 찾기 창만 열어 둔 채 입장하지 않던 문제를 수정했습니다. 공략전과 비상 교전이 함께 표시돼도 선택한 교전의 **전투 입장** 버튼을 찾고, 확인창에 같은 교전 이름이 나오면 **예**를 누릅니다.
+돌발을 찾아 이동하다가 지나온 지점으로 되돌아가거나 입구에서 멈추는 문제를 줄였습니다. 이동 중에 새 경로가 도착하면 이미 지난 경유지를 건너뜁니다. 짧게 우회할 때는 다음 구간을 미리 확인하고, 주변 몬스터가 다가오면 진입 직전까지 경로를 다시 살핍니다.
 
-전장에 도착하면 준비 시간부터 RSR **Auto**로 전환하고 BossMod Reborn AI를 켜도록 요청합니다. 보스가 아직 선택되지 않는 상태라면 선택할 수 있을 때까지 기다립니다.
-
-다른 구역의 교전을 마치면 시작 지점 복귀를 확인한 뒤 선택한 거점으로 돌아옵니다. 선택한 구역에서 끝났다면 그 자리에서 다음 활동을 찾습니다.
+돌발에 속한 적이 보이면 여러 마리가 모인 곳과 주변 위험을 함께 살펴 하차 지점을 고릅니다. 사냥 모드에서도 다음 대상까지 이동할 거리를 미리 계산합니다. 설정은 그대로 사용하셔도 됩니다.
 
 ### 설치
 
@@ -50,6 +48,12 @@
 | 전과 2천만 달성 시 인증서 3장 교환 | 자트노르 고원의 시작 진지에서 의정관에게 전과 2천만을 사용하고 원래 구역으로 돌아옵니다. 계급 25와 교환 기능 해금이 필요합니다. |
 | 다음 돌발 위치로 미리 이동 | 참여할 돌발이 없을 때 준비 중인 돌발이나 다음 연계 돌발의 예상 위치로 이동합니다. |
 | 모든 구역의 비상 교전 자동 신청 및 입장 | 제외한 교전을 건너뛰고 모집이 시작되면 신청합니다. 다른 구역에서 교전을 마치면 데존을 거쳐 선택한 거점으로 돌아옵니다. |
+
+#### 이동 중 같은 자리에 머무를 때
+
+경로를 따라가는 중에 움직임이 없으면 **기록** 탭에서 복구 과정을 확인할 수 있습니다. 약 0.5초에 진행 상황을 확인하고 1초에 경로를 다시 요청합니다. 2초가 지나면 가까운 경유지를 찾고, 4초간 진전이 없으면 현재 경로를 중단합니다. 돌발로 이동 중이었다면 다른 방향으로 접근을 시도합니다. 전투, 시전, 로딩 중에는 이 시간을 세지 않습니다.
+
+실행 중 통과한 구간과 막힌 위치는 잠시 기억합니다. 다시 지나갈 때는 지형과 몬스터 위치를 새로 확인하며, 실행을 중지하면 기록한 경로 정보는 지워집니다.
 
 #### 돌발이 보이는데도 대기한다면
 
@@ -87,7 +91,7 @@
 | 유인 시간 | 15초 | 시간이 지나면 목표 마릿수에 도달하지 않아도 유인을 마칩니다. |
 | 최소 HP | 80% | HP가 기준 아래로 떨어지면 추가 유인을 멈춥니다. |
 
-**유인 후 자동 집결**을 켜면 유인한 몬스터가 모이도록 위치를 조정합니다. **유인 설정 초기화**를 누르면 기본값으로 돌아갑니다.
+첫 대상의 적개심을 확인한 뒤에는 다음 두 대상을 유인하는 데 필요한 이동 거리를 비교합니다. 미리 확인한 경로라도 이동 제한을 벗어나면 사용하지 않습니다. **유인 후 자동 집결**을 켜면 뒤처진 몬스터와의 거리도 고려해 집결 지점을 고릅니다. **유인 설정 초기화**를 누르면 기본값으로 돌아갑니다.
 
 #### 사냥 지점 저장하기
 
@@ -117,7 +121,7 @@
 
 BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the Southern Bozjan Front and Zadnor on the Korean client.
 
-**Latest update · 0.5.2** fixes the Korean **전투 입장** button and confirmation dialog when multiple events are listed. RSR Auto starts on verified arrival. The plugin selects the boss once targetable and returns to the preferred camp only after an engagement in another sector.
+**Latest update · 0.6.0** skips passed waypoints when routes change, checks for patrols on the final approach and chooses a landing point near skirmish enemies. When movement stalls, the plugin retries the route and looks for a nearby waypoint. It remembers recent passages and failures until the run ends. Hunting mode plans the next two pulls within the first enemy’s movement limit.
 
 ### Setup
 
@@ -166,6 +170,6 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 
 ### 검증 결과
 
-[로직 테스트 494개](verification/test0502.txt)와 [한국판 Dalamud 모의 점검 59개](verification/smoke0502.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
+[로직 테스트 517개](verification/test0600.txt)와 [한국판 Dalamud 모의 점검 60개](verification/smoke0600.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
 
 </details>

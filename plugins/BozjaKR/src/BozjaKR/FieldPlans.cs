@@ -179,9 +179,13 @@ internal sealed class Rally
             return saved;
         }
         // Choose a single point which reduces the spread. Don't chase a moving centroid.
-        float Score(Vector3 p) => ours.Sum(m => Math.Max(0, Arrival.Horizontal(p, m.Position) - 4)) + .35f * Arrival.Horizontal(p, pos);
+        float Score(Vector3 p) => ours.Sum(m => Math.Max(0, Arrival.Horizontal(p, m.Position) - 4)) +
+            .6f * ours.Max(m => Arrival.Horizontal(p,m.Position)) + .35f * Arrival.Horizontal(p, pos);
         float best = Score(pos) - 1;
         var candidates = new List<Vector3>();
+        var midpoint = ours.Aggregate(Vector3.Zero,(sum,m)=>sum+m.Position)/ours.Count;
+        midpoint.Y = pos.Y;
+        if (Arrival.Horizontal(midpoint,pos) is > 1.5f and <= 8) candidates.Add(midpoint);
         for (int i = 0; i < 12; i++)
         {
             float a = i * MathF.Tau / 12;

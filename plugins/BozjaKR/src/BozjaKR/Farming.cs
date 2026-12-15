@@ -28,9 +28,31 @@ public unsafe partial class Plugin
         int count = Math.Clamp(list.HaterCount, 0, list.Haters.Length);
         for (int i = 0; i < count; ++i) aggro.Add(list.Haters[i].EntityId);
     }
+    readonly RoutePreview pullPreview = new();
+    ulong previewTarget;
+    void PreviewPull(Vector3 pos, Vector3 goal, List<Threat> threats, long now)
+    {
+        if (previewTarget == farmTarget)
+        {
+            if (pullPreview.Path(1,pos,goal,now,3500) is { } path)
+                travel.Cache(pos,goal,path,now);
+            pullPreview.Reset(); previewTarget = 0;
+        }
+        if (pull.NextLeg is not { } leg || pull.Limit is not PullLimit bounds ||
+            !bounds.Allows(leg.From) || !bounds.Allows(leg.To) ||
+            Arrival.Horizontal(leg.From,leg.To)<3 ||
+            Travel.FirstRisk(leg.From,leg.To,[leg.To],threats,radius) != null)
+        {
+            pullPreview.Reset(); previewTarget = 0;
+            return;
+        }
+        if (leg.Id == previewTarget || !services.Ready) return;
+        pullPreview.Reset(); previewTarget = leg.Id;
+        pullPreview.Ready(services,leg.From,[(1,leg.To)],now);
+    }
     void ClearPull()
     {
-        pull.Reset(); rally.Reset(); rallyMoving = false; lastTag = 0; rangedAt = waitForTag = 0;
+        pullPreview.Reset(); previewTarget = 0; pull.Reset(); rally.Reset(); rallyMoving = false; lastTag = 0; rangedAt = waitForTag = 0;
     }
     bool Tag(IBattleNpc aim, uint job, float gap, long now)
     {
@@ -219,6 +241,7 @@ public unsafe partial class Plugin
         var route = pull.Approach is Vector3 approachPoint
             ? new PullRoute(approachPoint, 0)
             : PullRoute.Choose(pos, aim.Position, aim.HitboxRadius, aim.Position, 20, threats, radius);
+        PreviewPull(pos,route.Point,threats,now);
         if (route.Risk == 3 && gap > 2.9f && !combat)
         {
             travel.Stop(); rotation.Set(Mode.Off); avoidUntil[farmTarget] = now + 15000;

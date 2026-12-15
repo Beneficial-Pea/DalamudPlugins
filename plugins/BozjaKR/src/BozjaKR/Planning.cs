@@ -378,6 +378,7 @@ internal static class Summon
 internal sealed class EntryPlan
 {
     int attempt;
+    public bool Retried => attempt != 0;
     public static bool Dismount(float distance, float radius, bool close)
         => close || distance <= Math.Min(12f, Math.Max(5f, radius * 0.55f));
     public static bool CanLand(Vector3 pos, List<Threat> threats, float radius)

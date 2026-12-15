@@ -17,11 +17,28 @@ sealed class Travel(INavigation nav)
     Task<List<Vector3>>? pending;
     Vector3 destination, requested, origin, checkpoint;
     Vector3? risk;
+    Vector3 sideGoal;
+    int passSide;
+    long sideUntil;
     readonly RouteWatch motion = new();
     public Action<string,long>? Notice;
     Vector3 rejectedGoal, rejectedPoint, rejectedFrom;
     long avoidUntil;
-    public void ResetHistory() => avoidUntil = 0;
+    readonly Trail trail = new();
+    readonly ProgressWatch progress = new();
+    Vector3? via;
+    Vector3 onward;
+    long viaUntil;
+    public bool PauseRecovery { get; set; }
+    public void ResetHistory() { avoidUntil = 0; trail.Reset(); }
+    public void Pause() { progress.Reset(); trail.Break(); motion.Reset(); }
+    void RememberFailure(Vector3 pos, Vector3 goal, long now)
+    {
+        rejectedGoal = goal; rejectedFrom = pos;
+        rejectedPoint = nav.Running && nav.Path is { Count: > 0 } pathNow ? pathNow[0] : pos;
+        avoidUntil = now+8000;
+        trail.Reject(pos,goal,now);
+    }
     (Vector3 Start, Vector3 End, List<Vector3> Path,long Until)? preview;
     public void Cache(Vector3 from, Vector3 goal, List<Vector3> path, long now)
         => preview = (from,goal,new(path),now+3000);
@@ -57,7 +74,7 @@ sealed class Travel(INavigation nav)
         bends == null ? "일반 몬스터 우회 경로 탐색 중" :
         $"{(opposite ? "반대편" : "우회")} 경로 확인 중 · {leg + 1}/{bends.Count}";
     bool active, recovery, detour;
-    int failures, retries, interruptions;
+    int failures, interruptions;
     long since = -1, loadingSince = -1, lastCheck, sentAt, progressAt;
     public List<Vector3> Ahead() => active && nav.Running ? nav.Path : [];
 
@@ -77,9 +94,9 @@ sealed class Travel(INavigation nav)
     public void Stop()
     {
         ClearPlan();
-        motion.Reset(); preview = null;
+        Pause(); via = null; preview = null; sideUntil = 0;
         since = loadingSince = stalledSince = detourSince = -1;
-        lastCheck = failures = retries = interruptions = 0;
+        lastCheck = failures = interruptions = 0;
         Loading = false;
         if (active) { nav.Stop(); active = false; }
     }
@@ -103,23 +120,49 @@ sealed class Travel(INavigation nav)
         if (!nav.Ready)
         {
             if (loadingSince < 0) loadingSince = now;
-            Loading = true; stalledSince = detourSince = -1; ClearPlan();
+            Pause(); via = null; Loading = true; stalledSince = detourSince = -1; ClearPlan();
             if (active) { nav.Stop(); active = false; }
             return now - loadingSince < 30000 || Failed();
         }
         Loading = false; loadingSince = -1;
-        if (active && motion.Loop(from,dest,now))
+        bool monitor = !PauseRecovery && !limit.HasValue;
+        if (!monitor) { Pause(); via = null; }
+        bool walking = monitor && active && nav.Running;
+        if (walking) trail.Observe(from,now);
+        if (walking && motion.Loop(from,dest,now))
         {
-            rejectedGoal = dest; rejectedFrom = from;
-            rejectedPoint = nav.Running && nav.Path is { Count: > 0 } pathNow ? pathNow[0] : from;
-            avoidUntil = now+8000;
+            RememberFailure(from,dest,now);
             Notice?.Invoke("왕복 감지 · 다른 방향 탐색", now);
             Recoveries++;
             return Failed();
         }
+        int stage = progress.Observe(from,now,walking && Arrival.Horizontal(from,dest)>2);
+        if (stage == 1) Notice?.Invoke("이동 진행 확인 중",now);
+        if (stage == 4)
+        {
+            RememberFailure(from,dest,now);
+            Notice?.Invoke("정체 지속 · 접근 방향 변경", now);
+            return Failed();
+        }
+        if (via.HasValue && (now >= viaUntil || Vector3.Distance(onward,dest)>6 ||
+            Arrival.Horizontal(from,via.Value)<2 || Detours.Unsafe(via.Value,mobs,radius)))
+        {
+            via = null; ClearPlan(); lastCheck = 0;
+        }
+        if (stage is 2 or 3 && detourSince < 0)
+        {
+            ClearPlan(); lastCheck = 0; Recoveries++;
+            if (!shortDetour && (stage == 3 || trail.FailedHere(from,dest,now)))
+            {
+                via = trail.Waypoint(from,dest,mobs,radius,now,nav.Snap,stage == 3 ? -1 : 1);
+                onward = dest; viaUntil = now+2600;
+                if (via.HasValue) Notice?.Invoke("정체 감지 · 가까운 경유지로 이동",now);
+            }
+        }
+        if (via.HasValue) dest = via.Value;
         if (Vector3.DistanceSquared(checkpoint, from) > 2.25f)
         {
-            progressAt = now; checkpoint = from; retries = interruptions = 0; stalledSince = -1;
+            progressAt = now; checkpoint = from; interruptions = 0; stalledSince = -1;
         }
         // Keep moving while there is safe ground ahead. Never run into a mob
         // while IPC is busy or an earlier route is waiting for a retry.
@@ -179,17 +222,24 @@ sealed class Travel(INavigation nav)
             BeginDetour(now);
         }
         if (pending != null) return Poll(from, dest, mobs, radius, now);
-        if (now < lastCheck) return true;
         bool running = active && nav.Running;
-        bool same = running && Vector3.Distance(dest, destination) < 4;
-        recovery = active && now - progressAt >= 6500;
-        if (recovery)
+        // Inspect the next stretch between periodic checks. Start the mesh
+        // query before reaching the braking distance, keeping safe motion.
+        if (now < lastCheck && preview == null)
         {
-            if (++retries > 2) { Notice?.Invoke("정체 지속 · 접근 방향 변경",now); return Failed(); }
-            Recoveries++;
-            progressAt = now;
+            if (!running) return true;
+            bool newGoal = Vector3.Distance(dest,destination) >= 4;
+            bool closing = radius > 0 && mobs.Count > 0 && Imminent(from,nav.Path,mobs,radius,28);
+            if (!newGoal && !closing) return true;
         }
-        if (!running && active && now - progressAt < 6500 && ++interruptions >= 3) return Failed();
+        bool same = running && Vector3.Distance(dest, destination) < 4;
+        recovery = stage is 2 or 3;
+        if (!running && active && ++interruptions >= 3) return Failed();
+        if (running && !same && nav.Path is {Count: > 0} old &&
+            Vector3.Dot(old[0]-from,dest-from) < 0)
+        {
+            nav.Stop(); active = running = false;
+        }
         if (same && !recovery && (radius <= 0 || mobs.Count == 0))
         {
             detourSince = -1; failures = 0; lastCheck = now + 300; return true;
@@ -207,8 +257,10 @@ sealed class Travel(INavigation nav)
         if (!recovery && reusable is { } cached && now <= cached.Until &&
             Vector3.Distance(from,cached.Start)<2 && Vector3.Distance(dest,cached.End)<1 &&
             cached.Path.Count>0 && Vector3.Distance(cached.Path[^1],dest)<2 &&
+            (!limit.HasValue || cached.Path.All(limit.Value.Allows)) &&
             FirstRisk(from,dest,cached.Path,mobs,radius)==null)
         {
+            origin = cached.Start;
             Trim(cached.Path,from);
             Notice?.Invoke("미리 확인한 경로 사용",now);
             return Finish(from,cached.Path,mobs,radius,now);
@@ -248,7 +300,7 @@ sealed class Travel(INavigation nav)
                 ClearPlan(); lastCheck = 0; return true;
             }
         }
-        if (!job.IsCompleted && now - sentAt < (risk.HasValue ? AvoidWait : 5500)) return true;
+        if (!job.IsCompleted && now - sentAt < (risk.HasValue ? AvoidWait : 1500)) return true;
         pending = null;
         if (!job.IsCompletedSuccessfully)
         {
@@ -293,16 +345,35 @@ sealed class Travel(INavigation nav)
     }
     void Trim(List<Vector3> path, Vector3 from)
     {
-        while (path.Count > 1 && (Vector3.Distance(from, path[0]) < .35f ||
-            (Vector3.Distance(origin, path[0]) < .35f && Vector3.Distance(from, path[1]) < Vector3.Distance(origin, path[1]))))
-            path.RemoveAt(0);
+        // Project onto the first few metres actually covered while awaiting
+        // the query. Never skip a corner just because its endpoint is closer.
+        float budget = Math.Min(32, Vector3.Distance(origin,from)*1.25f + 1);
+        float walked = 0;
+        var prev = origin;
+        int skip = 0;
+        for (int i = 0; i < path.Count && walked <= budget; ++i)
+        {
+            var point = path[i];
+            var edge = point-prev;
+            float length = edge.Length();
+            if (length > .01f)
+            {
+                float t = Math.Clamp(Vector3.Dot(from-prev,edge)/(length*length),0,1);
+                if (walked+t*length <= budget && Vector3.DistanceSquared(prev+t*edge,from) <= .64f)
+                    skip = i + (Vector3.DistanceSquared(point,from) < .25f ? 1 : 0);
+            }
+            else if (Vector3.DistanceSquared(point,from)<.25f) skip = i+1;
+            walked += length; prev = point;
+        }
+        if (skip > 0) path.RemoveRange(0,Math.Min(skip,path.Count-1));
     }
     bool Plan(Vector3 from, List<Threat> mobs, float radius, long now, Vector3? rejected = null)
     {
         BeginDetour(now);
         leg = 0; joined.Clear(); origin = from;
         if (rejected == null && Rejected(from,requested,now)) rejected = rejectedPoint;
-        bends = Detours.Find(from, requested, risk!.Value, mobs, radius, rejected);
+        bends = Detours.Find(from, requested, risk!.Value, mobs, radius, rejected,
+            now < sideUntil && Vector3.Distance(requested,sideGoal)<8 ? passSide : 0);
         if (bends == null || (fallback != null && Length(from, bends) + 1.5f >= Length(from, fallback)))
             return Finish(from, fallback, mobs, radius, now);
         return NextLeg(from, mobs, radius, now);
@@ -327,8 +398,9 @@ sealed class Travel(INavigation nav)
     bool Finish(Vector3 from, List<Vector3>? route, List<Threat> mobs, float radius, long now)
     {
         ClearPlan();
-        if (route == null || route.Count == 0 || FirstRisk(from, requested, route, mobs, radius) != null)
-            return Retry(now);
+        if (route == null || route.Count == 0) return Retry(now);
+        Trim(route,from);
+        if (FirstRisk(from, requested, route, mobs, radius) != null) return Retry(now);
         detourSince = -1;
         if (detour && active && nav.Running)
         {
@@ -340,10 +412,17 @@ sealed class Travel(INavigation nav)
         // A ground path can go around a hill well outside both valid endpoints.
         if (pullLimit is PullLimit bounds && !route.All(bounds.Allows)) return Failed();
         nav.Move(route);
-        if (risk.HasValue) Notice?.Invoke("우회 이동 시작",now);
+        if (risk.HasValue)
+        {
+            var axis = requested-from;
+            passSide = Math.Sign(Vector3.Dot(route[0]-from,new Vector3(-axis.Z,0,axis.X)));
+            sideGoal = requested; sideUntil = now+3500;
+            Notice?.Invoke("우회 이동 시작",now);
+        }
         else if (recovery) Notice?.Invoke("정체 감지 · 경로 다시 요청",now);
         else Notice?.Invoke("이동 시작",now);
         Moves++;
+        if (!active && !PauseRecovery && !pullLimit.HasValue) progress.Observe(from,now,true);
         if (!active || recovery) { checkpoint = from; progressAt = now; }
         active = true;
         destination = requested;

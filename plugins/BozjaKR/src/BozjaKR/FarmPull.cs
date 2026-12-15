@@ -39,6 +39,7 @@ internal sealed class FarmPull
     Vector3 origin, seen;
     long began, seekAt, settledAt, missingAt = -1, emptyAt = -1;
     readonly HashSet<ulong> skipped = [];
+    public (ulong Id, Vector3 From, Vector3 To)? NextLeg { get; private set; }
     public Vector3? Approach { get; private set; }
     public bool PendingAggro => missingAt >= 0 && !settled && first != 0;
     public static bool LowHp(uint hp, uint maximum, int threshold) =>
@@ -59,19 +60,19 @@ internal sealed class FarmPull
         first = seeking = focus = 0;
         Count = Available = 0; within = settled = false; Limit = null; Reason = "";
         missingAt = emptyAt = -1; skipped.Clear(); Approach = null;
-        Planned.Clear();
+        NextLeg = null; Planned.Clear();
     }
     public void Skip()
     {
         if (!Gathering) return;
         skipped.Add(seeking);
-        seeking = 0; Approach = null; Planned.Clear();
+        seeking = 0; Approach = null; NextLeg = null; Planned.Clear();
     }
     public void Finish(long now, string reason)
     {
         if (first == 0 || settled) return;
         settled = true; settledAt = now; Reason = reason;
-        seeking = 0; Limit = null; Approach = null; Planned.Clear();
+        seeking = 0; Limit = null; Approach = null; NextLeg = null; Planned.Clear();
     }
     public PullLimit? RallyBounds(List<Quarry> mobs,int radius)
     {
@@ -97,7 +98,7 @@ internal sealed class FarmPull
         wanted = Math.Clamp(wanted, 1, 20);
         radius = Math.Clamp(radius, 8, 30);
         seconds = Math.Clamp(seconds, 5, 60);
-        Planned.Clear();
+        NextLeg = null; Planned.Clear();
         Approach = null;
         Available = 0;
         var ours = nearby.Where(m => m.Mine).ToList();
@@ -174,10 +175,40 @@ internal sealed class FarmPull
                 if (options.Count > 0)
                 {
                     emptyAt = -1;
+                    // Compare the travel needed for two tags. Do not switch
+                    // away from a pending hit or give up a shot already in range.
                     var next = options[0];
+                    if (Count+1 < wanted && options.Count > 1)
+                    {
+                        float best = float.PositiveInfinity;
+                        bool pinned = next.Mob.Id == seeking;
+                        bool inRange = Arrival.Horizontal(pos,next.Point!.Value) < .1f;
+                        foreach (var candidate in options.Take(pinned ? 1 : 8))
+                        {
+                            var point = candidate.Point!.Value;
+                            float walk = Arrival.Horizontal(pos,point);
+                            if (inRange && walk >= .1f) continue;
+                            var after = options.Take(12).Where(q => q.Mob.Id != candidate.Mob.Id)
+                                .Select(q => (q.Mob.Id, Goal:limit.Approach(point,q.Mob)))
+                                .Where(q => q.Goal.HasValue)
+                                .MinBy(q => Arrival.Horizontal(point,q.Goal!.Value));
+                            if (after.Goal is not Vector3 to) continue;
+                            float cost = walk + .65f*Arrival.Horizontal(point,to);
+                            if (cost >= best) continue;
+                            best = cost;
+                            NextLeg = (after.Id,point,to);
+                            next = candidate;
+                        }
+                    }
                     if (seeking != next.Mob.Id) { seeking = next.Mob.Id; seekAt = now; }
                     Approach = next.Point;
-                    foreach (var q in options.Take(wanted - Count)) Planned.Add(q.Mob.Id);
+                    Planned.Add(seeking);
+                    if (NextLeg is { } leg) Planned.Add(leg.Id);
+                    foreach (var q in options)
+                    {
+                        if (Planned.Count >= wanted-Count) break;
+                        Planned.Add(q.Mob.Id);
+                    }
                     return seeking;
                 }
                 if (skipped.Count > 0) Finish(now, "추가 접근 종료");

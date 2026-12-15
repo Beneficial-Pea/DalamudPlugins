@@ -50,13 +50,13 @@ static class Detours
     }
 
     public static List<Vector3>? Find(Vector3 start, Vector3 end, Vector3 obstacle,
-        List<Threat> mobs, float radius, Vector3? rejected = null)
+        List<Threat> mobs, float radius, Vector3? rejected = null, int preferred = 0)
     {
-        var path = Search(start, end, obstacle, mobs, radius, rejected, 16);
+        var path = Search(start, end, obstacle, mobs, radius, rejected, 16, preferred);
         if (path is not { Count: > 9 }) return path;
         // Every bend costs another ground query. For a long chain, try a
         // coarser outer ring with the same clearance and full segment checks.
-        var shorter = Search(start, end, obstacle, mobs, radius, rejected, 8);
+        var shorter = Search(start, end, obstacle, mobs, radius, rejected, 8, preferred);
         static float Length(Vector3 p, List<Vector3> route)
         {
             float distance = 0;
@@ -68,7 +68,7 @@ static class Detours
     }
 
     static List<Vector3>? Search(Vector3 start, Vector3 end, Vector3 obstacle,
-        List<Threat> mobs, float radius, Vector3? rejected, int samples)
+        List<Threat> mobs, float radius, Vector3? rejected, int samples, int preferred)
     {
         if (radius <= 0 || Unsafe(end, mobs, radius)) return null;
         var axis = end - start;
@@ -132,6 +132,9 @@ static class Detours
                 var a = nodes[i]; var b = nodes[j];
                 if (i == 0 && exclude != 0 && Vector3.Dot(b - start, side) * exclude >= 0) continue;
                 float next = cost[i] + Vector3.Distance(a, b) + .08f;
+                // Keep the last safe passing side on a near tie. The penalty is
+                // bounded so a materially shorter route can still win.
+                if (i == 0 && preferred != 0 && Vector3.Dot(b-start,side)*preferred < 0) next += 2;
                 if (next >= cost[j]) continue;
                 bool blocked = false;
                 foreach (var m in mobs)

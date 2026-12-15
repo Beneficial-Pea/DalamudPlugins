@@ -428,7 +428,14 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
         throw new Exception("no short leg "+Status415());
     var reached415 = Stub.Walks[0][^1];
     Stub.FailLong=false;
+    var beforeTurn600 = Vector3.Lerp(reached415,slope415,.25f);
+    Scan415(4700,beforeTurn600,0,active415);
+    int prefetch600 = Stub.GroundQueries;
+    if (Stub.Walks.Count != 1) throw new Exception("restart during preview");
     Scan415(5000,reached415,0,active415);
+    if (Stub.GroundQueries != prefetch600 || Stub.Walks.Count != 2 || Stub.Walks[1][^1] != mages415)
+        throw new Exception("preview not dispatched on reaching short leg");
+    Console.WriteLine("PASS 1738 harpy slope prefetch hands off at waypoint without waiting for another query");
     Scan415(5100,reached415,0,active415);
     if (Active415()!=1738 || Stub.Walks.Count!=2 || Stub.Walks[1][^1]!=mages415)
         throw new Exception("did not resume to 1738");
@@ -567,6 +574,7 @@ public class Stub : DispatchProxy
     public static List<uint> Transfers = [];
     public static List<List<Vector3>> Walks = [];
     public static bool NoGround, FailLong;
+    public static int GroundQueries;
     public static Vector3? Wide500;
     public static TaskCompletionSource<List<Vector3>>? Hold417;
     public static uint Zone;
@@ -591,6 +599,7 @@ public class Stub : DispatchProxy
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
             if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
             if (channel == "vnavmesh.Nav.PathfindAvoid" && Hold417 != null) return Hold417.Task;
+            if (channel == "vnavmesh.Nav.Pathfind") ++GroundQueries;
             if (channel == "vnavmesh.Nav.Pathfind" && Wide500 is Vector3 wide && (Vector3)args![1]! == wide)
                 return Task.FromResult(new List<Vector3> { wide+Vector3.UnitZ*550,wide });
             if (channel == "vnavmesh.Nav.Pathfind" && FailLong && Vector3.Distance((Vector3)args![0]!, (Vector3)args[1]!) > 70)

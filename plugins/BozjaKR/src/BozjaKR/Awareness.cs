@@ -48,8 +48,8 @@ internal sealed class Patrols
         if (sample.Lead.LengthSquared() >= .25f || MathF.Abs(sample.Turn) > .1f)
             result.Add(current with { Position = position + sample.Lead, Facing = facing + sample.Turn });
         // Give longer trips an extra look ahead once two samples agree on direction.
-        if (!engaging && sample.Lead.LengthSquared() > 1 && sample.Steady)
-            result.Add(current with { Position = position + sample.Lead*1.7f, Facing = facing + sample.Turn });
+        if (sample.Lead.LengthSquared() > 1 && sample.Steady)
+            result.Add(current with { Position = position + sample.Lead*(engaging ? 1.35f : 1.7f), Facing = facing + sample.Turn });
     }
 }
 

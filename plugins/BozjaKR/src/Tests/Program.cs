@@ -1429,6 +1429,107 @@ Check(route502.Next(975,camp502,Rules.Pads(975)[2].Position,CampRoute.AwayAfterC
     route502.Next(975,camp502,base502.Position+Vector3.UnitX*3,false,2500).Step==CampStep.Transfer &&
     route502.Next(975,camp502,camp502.Position,false,5000).Step==CampStep.Arrived,
     "Belias in sector 2 returns via the starting point to selected sector 3");
+var watch600 = new FakeNav {Ready=true};
+var trip600 = new Travel(watch600);
+var alerts600 = new List<string>();
+trip600.Notice = (msg,t) => alerts600.Add(msg);
+for (int ms=0; ms<=4100; ms+=100)
+{
+    bool go600=trip600.Go(zero,end,[],12,ms);
+    watch600.Pending.TrySetResult([watch600.Goal]);
+    if (ms==600) Check(alerts600.Contains("이동 진행 확인 중") && watch600.Queries==1,"0.5s pause observes without restarting");
+    if (ms==1100) Check(watch600.Queries==2 && trip600.Recoveries==1,"1s stall requests fresh mesh path");
+    if (ms==2100) Check(watch600.Queries==3 && trip600.Recoveries==2 && Math.Abs(watch600.Goal.Z)>2,
+        "2s stall tries a mesh-checked lateral waypoint");
+    Check600(go600, ms);
+}
+void Check600(bool ok600, int ms600)
+{
+    if (!ok600 && ms600<4100) throw new Exception("early recovery timeout");
+    if (ms600==4100) Check(!ok600 && !watch600.Running && trip600.Recoveries==2,
+        "4s hard stop is measured from last progress, not last steering command");
+}
+var inactive600 = new FakeNav{Ready=true};
+var deliberate600 = new Travel(inactive600){PauseRecovery=true};
+for(int t=0;t<8000;t+=100)
+{
+    deliberate600.Go(zero,end,[],16,t);
+    inactive600.Pending.TrySetResult([end]);
+}
+Check(deliberate600.Recoveries==0 && inactive600.Queries==1,"combat or casting does not trigger stationary recovery");
+var hand600 = new FakeNav {Ready=true};
+var swap600 = new Travel(hand600);
+swap600.Go(zero,end,[],12,0); hand600.Pending.SetResult([end]); swap600.Go(zero,end,[],12,100);
+var goal600 = end + Vector3.UnitZ * 15;
+swap600.Go(zero,goal600,[],12,400);
+hand600.Pending.SetResult([zero,new(2,0,0),new(10,0,0),goal600]);
+swap600.Go(new(5,0,0),goal600,[],12,850);
+Check(hand600.Path.First().X==10 && hand600.Stops==0 && hand600.Moves==2,
+    "rolling handoff at 5m skips passed 0m and 2m points without braking");
+var corner600 = new FakeNav {Ready=true};
+var keep600 = new Travel(corner600);
+keep600.Go(zero,end,[],0,0);
+corner600.Pending.SetResult([zero,new(2,0,5),new(6,0,5),end]);
+keep600.Go(zero,end,[],0,100);
+Check(corner600.Path.First()==new Vector3(2,0,5),"keep necessary mesh corners");
+var early600 = new FakeNav{Ready=true};
+var earlyTrip600 = new Travel(early600);
+earlyTrip600.Go(zero,end,[],10,0); early600.Pending.SetResult([end]); earlyTrip600.Go(zero,end,[],10,100);
+earlyTrip600.Go(Vector3.UnitX,end,[new(new(31,0,0))],10,150);
+Check(early600.Running && early600.Queries==2 && early600.Stops==0 && early600.Avoid.HasValue,
+    "patrol in lookahead triggers early avoid while safe prefix is still running");
+earlyTrip600.Go(new(16,0,0),end,[new(new(31,0,0))],10,200);
+Check(!early600.Running && early600.Stops==1,"brake if the prefix is no longer safe");
+var trail600 = new Trail();
+var walked600 = new Vector3(7,0,4);
+trail600.Observe(zero,0); trail600.Observe(walked600,900);
+Check(trail600.Waypoint(zero,end,[],10,1000,p=>p,-1)==walked600,"recovery prefers locally traversed ground");
+Check(trail600.Waypoint(zero,end,[new(walked600)],4,2000,p=>p,-1)!=walked600 &&
+    trail600.Waypoint(zero,end,[],10,2000,p=>p+Vector3.UnitY*10,1)==null,
+    "learned path cannot override threats or floor validation");
+trail600.Reject(zero,end,100);
+Check(trail600.FailedHere(zero,end,5000) && !trail600.FailedHere(zero,end,91000) &&
+    !trail600.FailedHere(zero+Vector3.UnitY*12,end,5000),"local failed approaches age out and do not cross floors");
+trail600.Reset();
+Check(!trail600.FailedHere(zero,end,5000) && trail600.Waypoint(zero,end,[],10,5000,p=>p,-1)!=walked600,
+    "no movement history leaks across runs");
+var approach600 = new Landing();
+List<EntryEnemy> wave600 = [new(1,new(91,0,0),1),new(2,new(95,0,12),2),
+    new(3,new(96,0,12),1),new(4,new(96,0,13),1),new(5,new(96,0,14),1)];
+var point600 = approach600.Pick(zero,end,30,wave600,[],12,0);
+Check(point600.HasValue && point600.Value.Z>8 && Arrival.Horizontal(point600.Value,end)<=27,
+    "entry favors a nearby cluster over an isolated enemy and stays inside");
+Check(approach600.Pick(Vector3.UnitX,end,30,wave600,[],12,400)==point600,
+    "minor target motion does not trigger steering churn");
+var alternate600=approach600.Pick(zero,end,30,wave600,[new(point600!.Value)],6,450);
+Check(alternate600.HasValue && alternate600.Value.Z==0,"new neutral threat immediately overrides previous landing");
+Check(approach600.Pick(zero,end,30,[],[],12,500)==null &&
+    approach600.Pick(zero,end,30,[new(7,new(50,0,0),1)],[],12,550)==null,"empty or unrelated wave falls back to field entry");
+forecast.Reset();
+Scan(0,40,23); Scan(200,40,22);
+var near600=Scan(400,40,21);
+Check(near600.Count==3 && near600[^1].Position.Z<near600[1].Position.Z,
+    "stable patrol forecast extends through final approach");
+var look600 = new FarmPull();
+var group600 = new List<Quarry>{Mob412(1,0,true),Mob412(2,-5),Mob412(3,7),Mob412(4,10)};
+Check(look600.Select(group600,zero,true,false,3,25,15,0)==3 && look600.NextLeg is { Id:4 } &&
+    look600.Planned.SetEquals([3UL,4UL]),"two-tag lookahead avoids doubling back to an isolated second enemy");
+Check(look600.Select(group600,zero,true,true,3,25,15,200)==1 && look600.NextLeg==null,
+    "low HP or other risk immediately drops the next planned tag");
+var bias600 = Detours.Find(zero,end,new(50,0,0),[new(new(50,0,0))],12,preferred:-1);
+Check(bias600!=null && bias600[0].Z<0 && Travel.FirstRisk(zero,end,bias600,[new(new(50,0,0))],12)==null,
+    "matching safe passing side wins near ties");
+
+var bounded600 = new FakeNav{Ready=true};
+var limitTrip600 = new Travel(bounded600);
+var bound600 = new PullLimit(zero,zero,20);
+var step600 = new Vector3(10,0,0);
+limitTrip600.Cache(zero,step600,[new(22,0,0),step600],0);
+Check(limitTrip600.Go(zero,step600,[],12,100,limit:bound600) &&
+    bounded600.Moves==0 && bounded600.Queries==1,"ignore preplanned route beyond the current first-enemy leash");
+bounded600.Pending.SetResult([step600]);
+limitTrip600.Go(zero,step600,[],12,200,limit:bound600);
+Check(bounded600.Moves==1 && bounded600.Path.All(bound600.Allows),"live path replaces stale farming preview");
 class FakePresets : IPresets
 {
     public List<string> History = new();
