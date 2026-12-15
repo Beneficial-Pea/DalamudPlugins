@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.5.2.0",
+    "AssemblyVersion": "0.6.0.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.5.2 · 보즈야와 자트노르 돌발 및 비상 교전",
+    "Punchline": "BozjaKR 0.6.0 · 보즈야와 자트노르 돌발 및 비상 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 범위 공격 자동 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.2.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.5.2.zip",
-    "LastUpdate": 1797166109,
-    "Changelog": "한국판 전투 입장 버튼과 확인창 인식을 수정했습니다. 전장 도착 시 RSR Auto와 BossMod Reborn AI를 요청하고, 선택 가능한 보스를 지정합니다. 다른 구역에서 교전이 끝나면 시작 지점 복귀를 확인하고 원래 거점으로 돌아갑니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.0.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.0.zip",
+    "LastUpdate": 1797378906,
+    "Changelog": "이동 중 지나온 경유지로 되돌아가는 문제를 줄이고, 정체 시 더 빨리 경로를 다시 찾습니다. 돌발 진입 직전까지 주변 몬스터의 움직임을 확인하며, 돌발 대상이 모인 곳과 다음 사냥 대상에 맞춰 이동합니다."
   }
 ]
