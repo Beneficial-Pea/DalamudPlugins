@@ -194,17 +194,17 @@ public unsafe partial class Plugin : IDalamudPlugin
                 return;
             }
             if (me.IsDead) { ceAi.Update(false, now); ResetProofs(); EndFarm(); ResetAdvance(); approach.Reset(); dodge.Update(settings.Dodge, float.PositiveInfinity, false, now); dismountStarted = emptySince = 0; travel.Stop(); rotation.Set(Mode.Off); state = "부활 대기"; return; }
-            bool detourDue = travel.DetourDue(now);
-            if (now < fastCheck && !detourDue) return;
+            bool routeDue = travel.Urgent(now) || preview.DecisionReady(now);
+            if (now < fastCheck && !routeDue) return;
             // Wait at most one short poll when entering or replacing a dead target.
             // Keep idle scans and ordinary movement on the slower cadence.
             bool acquiring = selected != 0 && (dismountStarted != 0 ||
                 (!cond[ConditionFlag.Mounted] && (!rotation.InField ||
                 targets.Target is not IBattleNpc { IsDead: false, IsTargetable: true, CurrentHp: > 0 })));
-            if (now < next && !detourDue && !travel.AnswerReady && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
+            if (now < next && !routeDue && !acquiring && !(encounter.Joined && selected is 1738 or 1736 or 1728 or 1720)) return;
             filtered = 0;
             fastCheck = now + 33;
-            next = now + 100;
+            next = now + (travel.Moving ? 50 : 100);
             if (rotation.InField)
             {
                 if (TankInterrupts) reserve.Update(now);
@@ -611,15 +611,20 @@ public unsafe partial class Plugin : IDalamudPlugin
             if (!encounter.Joined && remaining > extent + 8 && distance > 1.6f &&
                 !Detours.Unsafe(via, threats, radius) && travel.Go(pos, via, threats, radius, now, strict: true, shortDetour: true))
             {
-                if (distance < 16 && !continuation.Pending && services.Ready &&
+                if (distance < 22 && !continuation.Pending && services.Ready &&
                     Travel.FirstRisk(via,goal,[goal],threats,radius) == null)
                     continuation.Ready(services,via,[(selected,goal)],now);
+                if (distance < 12 && continuation.Path(selected,via,goal,now,4000) is { } nextPath &&
+                    travel.Extend(pos,via,goal,nextPath,threats,radius,now))
+                {
+                    shortLeg = null; continuation.Reset();
+                    return;
+                }
                 state = "짧은 우회 이동 · " + state;
                 return;
             }
-            if (distance <= 1.6f && continuation.Path(selected,pos,goal,now,3000) is { } path)
-                travel.Cache(via,goal,path,now);
-            else if (distance > 1.6f) travel.Stop();
+            if (distance <= 1.6f) continuation.Handoff(travel,selected,pos,goal,now,4000);
+            else travel.Stop();
             shortLeg = null; continuation.Reset();
         }
         if (Vector3.Distance(pos, goal) <= 2.5f && EntryPlan.CanLand(pos, threats, radius))
@@ -798,8 +803,8 @@ public unsafe partial class Plugin : IDalamudPlugin
             {
                 var choice = list.First(f=>f.FateId==selected);
                 journal.Add("돌발",choice.Name + (compared ? " 선택 · 경로와 진행 속도 비교" : " 선택"),now);
-                if (compared && preview.Path(selected,pos,choice.Position,now) is { } route)
-                    travel.Cache(pos,choice.Position,route,now);
+                if (movingAhead != 0 && movingAhead != selected) { travel.Stop(); mount.Reset(); }
+                if (compared) preview.Handoff(travel,selected,pos,choice.Position,now);
             }
             preview.Reset();
             if (selected == 0 && chain != null && available && !ce.Imminent)
@@ -816,7 +821,6 @@ public unsafe partial class Plugin : IDalamudPlugin
                 return;
             }
             entry.Reset(); landing.Reset(); continuation.Reset();
-            if (movingAhead != 0 && movingAhead != selected) { travel.Stop(); mount.Reset(); }
             movingAhead = 0;
         }
         var fate = list.FirstOrDefault(f => f.FateId == selected);
@@ -850,8 +854,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         }
         if (ridePreview.Pending)
         {
-            if (!inside && ridePreview.Path(selected,pos,fate.Position,now,4000) is { } ridePath)
-                travel.Cache(pos,fate.Position,ridePath,now);
+            if (!inside) ridePreview.Handoff(travel,selected,pos,fate.Position,now,4000);
             ridePreview.Reset();
         }
         if (inside && !cond[ConditionFlag.Mounted] && settings.Manual && !rotation.InField)

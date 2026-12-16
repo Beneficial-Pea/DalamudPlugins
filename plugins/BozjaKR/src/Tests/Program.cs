@@ -811,13 +811,13 @@ var slowMesh = new FakeNav { Ready = true };
 var quick411 = new Travel(slowMesh);
 quick411.Go(zero,end,single,16,0);
 var staleAnswer = slowMesh.Pending;
-quick411.Go(zero,end,single,16,199);
+quick411.Go(zero,end,single,16,65);
 Check(slowMesh.Queries == 1 && quick411.PlanningDetour && !quick411.AnswerReady,"allow the initial avoid query a short window");
-quick411.Go(zero,end,single,16,200);
-Check(slowMesh.Queries == 2 && slowMesh.Avoid == null && quick411.DetourStatus!.Contains("1/"),"slow avoid switches to terrain-checked bends at 200ms");
+quick411.Go(zero,end,single,16,66);
+Check(slowMesh.Queries == 2 && slowMesh.Avoid == null && quick411.DetourStatus!.Contains("1/"),"slow avoid switches to terrain-checked bends at 66ms");
 staleAnswer.SetResult([end]);
 Check(!quick411.AnswerReady && !slowMesh.Running, "late unsafe avoid answer is ignored");
-int resumedAt = 200;
+int resumedAt = 66;
 while (!slowMesh.Running && resumedAt < 2000)
 {
     slowMesh.Pending.TrySetResult([slowMesh.From,slowMesh.Goal]);
@@ -836,9 +836,9 @@ foreach (bool newMob in new[]{false,true})
     mesh.Pending.SetResult([corner411,end]);
     shortcut.Go(zero,end,single,16,100);
     Check(mesh.Moves==0 && shortcut.DetourStatus!.Contains("확보"), "shortening a verified mesh path");
-    shortcut.Go(zero,end,newMob ? [..single,new(corner411)] : single,16,300);
+    shortcut.Go(zero,end,newMob ? [..single,new(corner411)] : single,16,250);
     Check(!shortcut.PlanningDetour && (newMob ? mesh.Moves==0 : mesh.Moves==1 && mesh.Path[0]==corner411),
-        newMob ? "discard newly occupied fallback" : "use verified route after 200ms shortening limit");
+        newMob ? "discard newly occupied fallback" : "use verified route after 150ms shortening limit");
 }
 var slowLegs = new FakeNav {Ready=true};
 var limited = new Travel(slowLegs);
@@ -1172,7 +1172,7 @@ var oldQuery417 = plain417.Pending;
 plainTrip417.Go(zero,end,single,16,1200);
 oldQuery417.SetResult([end]);
 Check(plain417.Queries==2 && plain417.Avoid.HasValue && !plainTrip417.AnswerReady &&
-    !plainTrip417.DetourDue(1399) && plainTrip417.DetourDue(1400),
+    !plainTrip417.DetourDue(1265) && plainTrip417.DetourDue(1266),
     "new mob promotes a slow ground query to timed avoidance and wakes framework polling");
 Check(!plainTrip417.Go(zero,end,single,16,2150) && plain417.Moves==0,
     "new obstruction cannot inherit the long ground wait");
@@ -1530,6 +1530,106 @@ Check(limitTrip600.Go(zero,step600,[],12,100,limit:bound600) &&
 bounded600.Pending.SetResult([step600]);
 limitTrip600.Go(zero,step600,[],12,200,limit:bound600);
 Check(bounded600.Moves==1 && bounded600.Path.All(bound600.Allows),"live path replaces stale farming preview");
+// A simulated vnavmesh can finish in the caller's frame. Do not sleep for
+// another framework interval between already completed ground segments.
+var ready601 = new FakeNav {Ready=true, Immediate=true};
+var direct601 = new Travel(ready601);
+int launch601=0;
+while(!ready601.Running && launch601 < 500) {
+    direct601.Go(zero,end,[],16,launch601);
+    if (!ready601.Running) launch601+=33;
+}
+Console.WriteLine($"Direct path dispatch delay: {launch601} ms");
+var mesh601 = new FakeNav {Ready=true, Immediate=true, SlowAvoid=true};
+var run601 = new Travel(mesh601);
+int elapsed601=0;
+while(!mesh601.Running && elapsed601<1000) {
+    if(!run601.Go(zero,end,single,16,elapsed601)) break;
+    if (!mesh601.Running) elapsed601+=33;
+}
+Console.WriteLine($"Delayed avoid, instant ground segments: {elapsed601} ms, {mesh601.Moves} move");
+var swapNav601 = new FakeNav {Ready=true};
+var swapTrip601 = new Travel(swapNav601);
+swapTrip601.Go(zero,end,[],10,0);
+swapNav601.Pending.SetResult([end]);
+swapTrip601.Go(zero,end,[],10,50);
+var new601 = new Vector3(100,0,17);
+swapTrip601.Go(new(3,0,0),new601,[],10,350);
+swapNav601.Pending.SetResult([new(10,0,0),new601]);
+swapTrip601.Go(new(4,0,0),new601,[],10,400);
+var failed601 = new FakeNav {Ready=true};
+var retryTrip601 = new Travel(failed601);
+retryTrip601.Go(zero,end,[],10,0);
+failed601.Pending.SetResult([end]);
+retryTrip601.Go(zero,end,[],10,50);
+retryTrip601.Go(new(3,0,0),new601,[],10,350);
+failed601.Pending.SetResult([]);
+retryTrip601.Go(new(4,0,0),new601,[],10,400);
+Console.WriteLine($"Empty replacement, hard stops: {failed601.Stops}");
+
+Check(launch601==0 && ready601.Moves==1 && !direct601.AnswerReady, "completed direct reply is dispatched on the caller tick");
+Check(elapsed601<=99 && mesh601.Moves==1 && mesh601.Path.Count>1 && Travel.FirstRisk(zero,end,mesh601.Path,single,16)==null,
+    "slow native avoid with ready terrain legs dispatches a single verified detour within three 33ms polls");
+Check(swapNav601.Stops==0 && swapNav601.Moves==2,"moving to a new nearby destination keeps a forward route alive");
+Check(failed601.Stops==0 && failed601.Running && !retryTrip601.Urgent(499) && retryTrip601.Urgent(500),
+    "empty replacement leaves safe forward motion intact and schedules prompt retry");
+retryTrip601.Go(new(5,0,0),new601,[],10,500);
+failed601.Pending.SetResult([new601]);
+retryTrip601.Go(new(6,0,0),new601,[],10,516);
+Check(failed601.Moves==2 && failed601.Stops==0 && failed601.Path[^1]==new601,"retry replaces route without stop/start");
+var shift601 = new FakeNav {Ready=true};
+var replace601 = new Travel(shift601);
+replace601.Go(zero,end,[],10,0);
+var obsolete601=shift601.Pending;
+replace601.Go(zero,new601,[],10,16);
+Check(shift601.Queries==2 && shift601.Goal==new601,"new destination resubmitted in same tick");
+obsolete601.SetResult([end]);
+Check(!replace601.Urgent(20),"discarded query cannot wake the current route");
+shift601.Pending.SetResult([new601]);
+Check(replace601.Urgent(21),"completed query bypasses the regular polling interval");
+var handoff601 = new FakeNav {Ready=true};
+var choice601 = new RoutePreview();
+var traveler601 = new Travel(handoff601);
+choice601.Ready(handoff601,zero,[(7,end)],0);
+Check(!choice601.DecisionReady(65) && choice601.DecisionReady(66),"route comparison wakes on its deadline");
+choice601.Handoff(traveler601,7,zero,end,66);
+choice601.Reset(); traveler601.Go(zero,end,[],10,66);
+handoff601.Pending.SetResult([end]);
+traveler601.Go(zero,end,[],10,75);
+Check(handoff601.Queries==1 && handoff601.Moves==1 && handoff601.Path[^1]==end,
+    "unfinished route comparison reused without duplicate query");
+var splice601 = new FakeNav{Ready=true, Immediate=true};
+var extend601 = new Travel(splice601);
+Vector3 turn601 = new(20,0,8);
+extend601.Go(zero,turn601,[],10,0,shortDetour:true);
+var here601 = turn601*.7f;
+Check(!extend601.Extend(here601,turn601,end,[end],single,16,100) && splice601.Moves==1 &&
+    !extend601.Extend(here601,turn601,end,[new(98,0,8)],[],16,100),"reject occupied or mismatched continuation");
+Check(extend601.Extend(here601,turn601,end,[turn601,end],[],16,100) &&
+    splice601.Path.SequenceEqual([turn601,end]) && splice601.Stops==0,
+    "join checked continuation before reaching the turn and preserve the mesh corner");
+extend601.Go(turn601,end,[],16,200);
+Check(splice601.Moves==2 && splice601.Queries==1,"no extra request at the old waypoint");
+var hot601 = new FakeNav{Ready=true};
+var smooth601 = new Travel(hot601);
+smooth601.Go(zero,end,[],10,0); hot601.Pending.SetResult([end]);
+smooth601.Go(zero,end,[],10,16);
+List<Threat> incoming601=[new(new(25,0,0))];
+smooth601.Go(new(5,0,0),end,incoming601,10,66);
+hot601.Pending.SetResult([new(11,0,25),new(30,0,25),end]);
+smooth601.Go(new(10,0,0),end,incoming601,10,82);
+Check(hot601.Running && hot601.Moves==2 && hot601.Stops==0 &&
+    Travel.FirstRisk(new(10,0,0),end,hot601.Path,incoming601,10)==null,
+    "safe replacement ready on braking tick takes over without a stop");
+var hazard601 = new FakeNav {Ready=true};
+var unsafe601 = new Travel(hazard601);
+unsafe601.Go(zero,end,[],10,0); hazard601.Pending.SetResult([end]);
+unsafe601.Go(zero,end,[],10,16); unsafe601.Go(new(5,0,0),end,incoming601,10,66);
+hazard601.Pending.SetResult([end]);
+unsafe601.Go(new(10,0,0),end,incoming601,10,82);
+Check(!hazard601.Running && hazard601.Stops==1 && hazard601.Moves==1,
+    "unsafe replacement still brakes on that same tick");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();
@@ -1547,11 +1647,14 @@ class FakeNav : INavigation
     public bool Running { get; private set; }
     public List<Vector3> Path { get; private set; } = [];
     public int Queries, Moves, Stops;
+    public bool Immediate, SlowAvoid;
     public Vector3 From, Goal;
     public Vector3? Avoid;
     public TaskCompletionSource<List<Vector3>> Pending = new();
     public void Move(List<Vector3> route) { Running = true; Path = route; Moves++; }
     public void Stop() { Running = false; Stops++; }
     public Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius)
-    { Queries++; From = from; Goal = dest; Avoid = avoid; Pending = new(); return Pending.Task; }
+    { Queries++; From = from; Goal = dest; Avoid = avoid; Pending = new();
+        if (Immediate && !(SlowAvoid && avoid.HasValue)) Pending.SetResult([from,dest]);
+        return Pending.Task; }
 }

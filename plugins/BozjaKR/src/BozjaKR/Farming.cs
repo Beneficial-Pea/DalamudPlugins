@@ -34,8 +34,7 @@ public unsafe partial class Plugin
     {
         if (previewTarget == farmTarget)
         {
-            if (pullPreview.Path(1,pos,goal,now,3500) is { } path)
-                travel.Cache(pos,goal,path,now);
+            pullPreview.Handoff(travel,1,pos,goal,now,3500);
             pullPreview.Reset(); previewTarget = 0;
         }
         if (pull.NextLeg is not { } leg || pull.Limit is not PullLimit bounds ||

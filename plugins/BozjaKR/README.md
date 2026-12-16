@@ -16,11 +16,11 @@
 
 [설치](#설치) · [자동 모드](#자동-모드) · [사냥 모드](#사냥-모드) · [명령어](#명령어) · [문의](#문의)
 
-### 최신 변경 사항 · 0.6.0
+### 최신 변경 사항 · 0.6.1
 
-돌발을 찾아 이동하다가 지나온 지점으로 되돌아가거나 입구에서 멈추는 문제를 줄였습니다. 이동 중에 새 경로가 도착하면 이미 지난 경유지를 건너뜁니다. 짧게 우회할 때는 다음 구간을 미리 확인하고, 주변 몬스터가 다가오면 진입 직전까지 경로를 다시 살핍니다.
+이동 중 경로를 다시 찾을 때 자주 멈추는 문제를 줄였습니다. 계산이 끝난 경로는 바로 반영하고, 짧게 우회할 때는 경유지에 도착하기 전에 다음 구간까지 이어서 이동합니다.
 
-돌발에 속한 적이 보이면 여러 마리가 모인 곳과 주변 위험을 함께 살펴 하차 지점을 고릅니다. 사냥 모드에서도 다음 대상까지 이동할 거리를 미리 계산합니다. 설정은 그대로 사용하셔도 됩니다.
+새 경로를 바로 찾지 못해도 진행 방향이 맞고 앞이 안전하면 기존 경로를 따라가며 다시 시도합니다. 몬스터가 가까워졌는데 안전한 우회로가 준비되지 않았다면 잠시 멈춥니다. 별도로 바꿀 설정은 없습니다.
 
 ### 설치
 
@@ -121,7 +121,7 @@
 
 BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the Southern Bozjan Front and Zadnor on the Korean client.
 
-**Latest update · 0.6.0** skips passed waypoints when routes change, checks for patrols on the final approach and chooses a landing point near skirmish enemies. When movement stalls, the plugin retries the route and looks for a nearby waypoint. It remembers recent passages and failures until the run ends. Hunting mode plans the next two pulls within the first enemy’s movement limit.
+**Latest update · 0.6.1** uses completed navigation results immediately and connects short detours to the next route before reaching the turn. A failed route update can keep the player moving along a safe forward path. Movement still stops if the next stretch becomes unsafe.
 
 ### Setup
 
@@ -170,6 +170,6 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 
 ### 검증 결과
 
-[로직 테스트 517개](verification/test0600.txt)와 [한국판 Dalamud 모의 점검 60개](verification/smoke0600.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
+[로직 테스트 532개](verification/test0601.txt)와 [한국판 Dalamud 모의 점검 61개](verification/smoke0601.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
 
 </details>

@@ -412,6 +412,8 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     selected.SetValue(plugin,(ushort)1734);
     lockState.GetType().GetMethod("Keep")!.Invoke(lockState,[true,true,false,50L]);
     Scan415(100,start415,1734,ended415,active415);
+    if (Stub.Walks.Count != 1 || Stub.Walks[0][^1] != mages415) throw new Exception("ready route was not dispatched immediately");
+    Console.WriteLine("PASS 1734 to 1738 movement starts on the first scan with a ready mesh answer");
     Scan415(200,start415,1734,active415);
     if (Active415()!=1738 || Stub.Walks.Count!=1 || Stub.Walks[0][^1]!=mages415 ||
         !Status415().Contains("술사대대의 반격")) throw new Exception("handoff failed "+Status415());
@@ -530,7 +532,7 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     long elapsed417=0;
     for (;elapsed417<=1000 && Stub.Walks.Count==0;elapsed417+=33)
         if (!Tick417(elapsed417)) throw new Exception("delayed avoid aborted");
-    if (Stub.Walks.Count!=1 || Stub.Walks[0].Count<2 || Stub.Walks[0][^1]!=new Vector3(100,0,0))
+    if (elapsed417-33 > 99 || Stub.Walks.Count!=1 || Stub.Walks[0].Count<2 || Stub.Walks[0][^1]!=new Vector3(100,0,0))
         throw new Exception("timed detour not dispatched");
     Stub.Hold417.SetResult([new Vector3(100,0,0)]);
     Stub.Hold417=null;

@@ -95,6 +95,7 @@ internal sealed class RoutePreview
         jobs.Clear();
     }
     public bool Pending => jobs.Count != 0;
+    public bool DecisionReady(long now) => Pending && (now - started >= 66 || jobs.Values.All(x => x.Work.IsCompleted));
     public bool NoPath(ushort id) => jobs.TryGetValue(id, out var j) &&
         j.Work.IsCompletedSuccessfully && j.Work.Result is { Count: 0 };
     public bool Ready(INavigation nav, Vector3 pos, List<(ushort Id, Vector3 End)> points, long now)
@@ -107,7 +108,17 @@ internal sealed class RoutePreview
                 try { jobs[p.Id] = (p.End, nav.Query(pos, p.End, null, 0)); }
                 catch { break; }
         }
-        return now - started >= 150 || jobs.Values.All(x => x.Work.IsCompleted);
+        return !Pending || DecisionReady(now);
+    }
+    // A timed-out comparison can still supply the chosen query. The caller
+    // resets the preview immediately, observing any discarded async faults.
+    public void Handoff(Travel travel, ushort id, Vector3 pos, Vector3 end, long now, int age=600)
+    {
+        if (Path(id,pos,end,now,age) is { } route)
+            travel.Cache(origin,end,route,now);
+        else if (jobs.TryGetValue(id,out var job) && !job.Work.IsCompleted &&
+            now-started <= age && Vector3.DistanceSquared(pos,origin)<4 && Vector3.DistanceSquared(end,job.End)<1)
+            travel.Adopt(origin,end,job.Work,started);
     }
     public List<Vector3>? Path(ushort id, Vector3 pos, Vector3 end, long now, int age = 600)
     {

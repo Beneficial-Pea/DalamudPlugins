@@ -1,0 +1,539 @@
+PASS 1 60s, 600 updates, 15 ID gaps, no repeated commands
+PASS 2 brief dropout
+PASS 3 4-second dropout preserves Henched
+PASS 4 confirmed exit
+PASS 5 direct CE switch
+PASS 6 strict FATE IDs
+PASS 7 CE timing
+PASS 8 exclude raids and duels
+PASS 9 territory isolation
+PASS 10 route clearance
+PASS 11 immediate registration
+PASS 12 no duplicate registration
+PASS 13 wait until last ten seconds
+PASS 14 switch to entry despite registration cooldown
+PASS 15 multiple offers require row match
+PASS 16 raid blocked
+PASS 17 dialog checks
+PASS 18 navmesh load wait
+PASS 19 nearest risk on the segment
+PASS 20 one continuous route
+PASS 21 no restart during stable travel
+PASS 22 keep moving while recalculating
+PASS 23 do not send identical route
+PASS 24 replace route without stopping
+PASS 25 ignore canceled movement
+PASS 26 do not turn back when leaving detection range
+PASS 27 outside radius
+PASS 28 foreign CE by ID 920
+PASS 29 base and destination recognition 920
+PASS 30 foreign CE by ID 975
+PASS 31 base and destination recognition 975
+PASS 32 920 sector 1 event catalog
+PASS 33 920 sector 2 event catalog
+PASS 34 920 sector 3 event catalog
+PASS 35 975 sector 1 event catalog
+PASS 36 975 sector 2 event catalog
+PASS 37 975 sector 3 event catalog
+PASS 38 unknown and duel excluded
+PASS 39 avoid almost finished and expiring FATEs
+PASS 40 finish active FATE
+PASS 41 three second approach retry
+PASS 42 8s without local ID, event still listed
+PASS 43 confirmed completion ends rotation immediately
+PASS 44 no melee threshold oscillation
+PASS 45 120s uninterrupted travel behind sight mobs, one move
+PASS 46 stationary recovery twice then abandon
+PASS 47 unresponsive replacement stops old path with limited retries
+PASS 48 mesh timeout
+PASS 49 front vs rear
+PASS 50 sound and magic travel
+PASS 51 notice risk close to destination
+PASS 52 10s CE entry takes priority over signup
+PASS 53 match multi-row button by group not array order
+PASS 54 no ambiguous CE clicks
+PASS 55 reject signup prompt while entering
+PASS 56 four transfer limit
+PASS 57 return timeout
+PASS 58 reject late detour pointing backwards
+PASS 59 ignore reroute after obstacle leaves
+PASS 60 empty routes capped
+PASS 61 Manual remains active through target changes and ID gaps
+PASS 62 Manual to Henched and CE changes never insert Off
+PASS 63 RSR mode constants
+PASS 64 no defense request outside eligibility
+PASS 65 one defense request in 15 seconds
+PASS 66 low HP defense re-arms without mode toggle
+PASS 67 optional RSR error contained
+PASS 68 vnavmesh retained for approach
+PASS 69 no preset churn near approach boundary
+PASS 70 two overlapping hazards, 700ms gap, no chase or preset reversal
+PASS 71 still holding after last unsafe frame
+PASS 72 resume only after 1.2s of safety
+PASS 73 restore pre-combat preset
+PASS 74 release owned preset when none existed
+PASS 75 preserve manual preset change
+PASS 76 honor BMR force disable
+PASS 77 fallback without BossMod
+PASS 78 movement preset has no target override
+PASS 79 movement preset has no target override
+PASS 80 avoidance removes return-to-hitbox goal
+PASS 81 all skirmishes listed
+PASS 82 all eligible CEs listed
+PASS 83 select none affects only filtered area and name
+PASS 84 enable only visible IDs, preserve old exclusions
+PASS 85 remember camps, skip base
+PASS 86 exclude previously selected CE even when admission opens
+PASS 87 all CEs disabled
+PASS 88 use planar distance on sloped terrain
+PASS 89 use current FATE context if primary ID missing, never replace other ID
+PASS 90 continue to center after dismount, stop once near center
+PASS 91 no center search while dodging or entering CE
+PASS 92 stationary preset switches to approach after 4.5s
+PASS 93 fallback stays active until hazard
+PASS 94 normal movement resets approach timeout
+PASS 95 advance to preparation before Running
+PASS 96 no advance during real target, combat, CE admission
+PASS 97 one missing preparation frame does not reverse course
+PASS 98 vanished event expires
+PASS 99 nearest preparation first
+PASS 100 stable destination despite distance change
+PASS 101 unchecked event releases its route
+PASS 102 real start hands off to normal selection
+PASS 103 ignore other sectors, other zones and zero position
+PASS 104 do not forecast too early
+PASS 105 forecast near completion, same arena
+PASS 106 failed predecessor cancels forecast
+PASS 107 forecast retained through a brief wait for successor
+PASS 108 repeated completion does not extend 45 second forecast indefinitely
+PASS 109 stuck preparation capped at 90 seconds
+PASS 110 confirmed preparation takes priority over prediction
+PASS 111 live successor location replaces any estimate
+PASS 112 disabled successor skipped
+PASS 113 temporary avoidance applies to advance too
+PASS 114 Zadnor zone 3 linked skirmish
+PASS 115 distinct arena uses floor-resolved position
+PASS 116 unresolved height skips speculative move
+PASS 117 same-instance observation takes priority over map estimate
+PASS 118 prediction failure never blocks a real start
+PASS 119 14 same-sector pairs without CE or duel IDs
+PASS 120 30s of travel and waiting, one ambient preset activation
+PASS 121 ambient hazard pauses route outside skirmish
+PASS 122 safe movement resumes without deactivating evasion
+PASS 123 combat movement when clear
+PASS 124 neutral mob detour or CE releases pursuit only
+PASS 125 reactivate if BMR clears preset
+PASS 126 restore original preset after full run
+PASS 127 roulette only for explicit default
+PASS 128 unlocked mount uses selected ID
+PASS 129 locked mount never becomes roulette
+PASS 130 ride through perimeter, dismount near center or actual enemy
+PASS 131 two alternate in-zone entry points then bounded exit
+PASS 132 reset alternate points per skirmish
+PASS 133 detour instead of BMR straight chase through neutral aggro
+PASS 134 zero radius disables extra detour
+PASS 135 no melee endpoint when entire hitbox is unsafe
+PASS 136 behind a sight mob remains traversable
+PASS 137 reject returned combat path that still enters aggro
+PASS 138 safe detour accepted after rejected path
+PASS 139 main window can shrink below old minimum
+PASS 140 manual drag survives next frame
+PASS 141 compact mode is independently resizable
+PASS 142 restore previous full size after compact
+PASS 143 restore manually resized compact size
+PASS 144 same mode never forces a size on the next frame
+PASS 145 lower settings minimum
+PASS 146 wide controls preserve layout
+PASS 147 checkbox fits the narrowest main panel
+PASS 148 wrap an unbroken event label without losing characters
+Flat 100m route, centered 16m sound radius, exact 105.17m, planned 105.67m
+PASS 149 near-tangent path within one metre of optimum
+PASS 150 all legs clear configured detection radius
+PASS 151 replace over-wide mesh detour
+PASS 152 reject first mesh path crossing second mob, skirt cluster once
+PASS 153 one metre open lane stays straight
+PASS 154 slip behind sight mob
+PASS 155 blocked terrain switches side
+PASS 156 no unsafe fallback on total obstruction
+PASS 157 disabled avoidance leaves mesh alone
+PASS 158 no ordinary movement detour for magic
+PASS 159 outward escape cannot authorize later re-entry
+PASS 160 centre occupied but alternate exists
+PASS 161 enter arena on safe side of occupied centre
+PASS 162 safe prefix remains active
+PASS 163 stop before entering range during delayed query
+PASS 164 discard delayed detour after cancellation
+PASS 165 10 southern front and 12 Zadnor chains
+PASS 166 all 24 ordinary CEs exactly once, no duels or raids
+PASS 167 all linked skirmish and CE sectors consistent
+PASS 168 Scorpion > For Absent Friends > Of Steel and Flame > Metal Fox Chaos
+PASS 169 Rearguard > Hypertuned Havoc > Attack of the Supersoldiers > Feeling the Burn
+PASS 170 second CE in linked pair pauses farming
+PASS 171 reject wrong species and matching enemy inside FATE
+PASS 172 skip other players' battles and keep own
+PASS 173 independent farm selection by zone and area
+PASS 174 replace only one sector's summon
+PASS 175 pause through skirmish and follow-up gap
+PASS 176 CE restarts grace window, resume without permanent block
+PASS 177 changing chain clears stale hold
+PASS 178 custom search radius keeps 65m boundary
+PASS 179 short alternating gaps in one continuous move
+Flat seeded packs passed 120/120
+PASS 180 120 four-mob layouts, one safe move each
+PASS 181 recover only when waiting at wrong base 920
+PASS 182 walk to crystal edge without object table 920
+PASS 183 settle before transfer 920
+PASS 184 verify destination coordinates after transfer 920
+PASS 185 walk toward nearby destination without self-teleport 920
+PASS 186 return from foreign CE before using source crystal 920
+PASS 187 recover only when waiting at wrong base 975
+PASS 188 walk to crystal edge without object table 975
+PASS 189 settle before transfer 975
+PASS 190 verify destination coordinates after transfer 975
+PASS 191 walk toward nearby destination without self-teleport 975
+PASS 192 return from foreign CE before using source crystal 975
+PASS 193 click active area again except pending transfer or CE
+PASS 194 exchange at or above 20 million mettle
+PASS 195 reject invalid mettle above game cap
+PASS 196 no councilor trip outside Zadnor
+PASS 197 exchange requires opt-in and honors unlock
+PASS 198 defer during combat, skirmish, CE, or transfer
+PASS 199 reject quest NPC and missing actor
+PASS 200 only exchange councilor starts dialogue
+PASS 201 no approval without menu selection
+PASS 202 no guessing missing or ambiguous entry
+PASS 203 exact localized menu once regardless of order
+PASS 204 reject honor spend and unrelated confirmation
+PASS 205 reject mismatched cost, quantity or changed balance
+PASS 206 submit exactly once
+PASS 207 no success on missing data, stale value or unrelated loss
+PASS 208 verify exact mettle delta
+PASS 209 stop clears pending exchange
+PASS 210 bound the camp trip
+PASS 211 dialogue timeout
+PASS 212 20 million to zero is a valid confirmed exchange
+PASS 213 field sector 920/1 far from crystal
+PASS 214 subarea sector 920/1
+PASS 215 local event fallback 920/1
+PASS 216 field sector 920/2 far from crystal
+PASS 217 subarea sector 920/2
+PASS 218 local event fallback 920/2
+PASS 219 field sector 920/3 far from crystal
+PASS 220 subarea sector 920/3
+PASS 221 local event fallback 920/3
+PASS 222 camp beats stale area 3529
+PASS 223 camp beats stale area 3530
+PASS 224 camp beats stale area 3531
+PASS 225 camp beats stale area 3575
+PASS 226 unknown location 920
+PASS 227 field sector 975/1 far from crystal
+PASS 228 subarea sector 975/1
+PASS 229 local event fallback 975/1
+PASS 230 field sector 975/2 far from crystal
+PASS 231 subarea sector 975/2
+PASS 232 local event fallback 975/2
+PASS 233 field sector 975/3 far from crystal
+PASS 234 subarea sector 975/3
+PASS 235 local event fallback 975/3
+PASS 236 camp beats stale area 3664
+PASS 237 camp beats stale area 3665
+PASS 238 camp beats stale area 3666
+PASS 239 camp beats stale area 3667
+PASS 240 unknown location 975
+PASS 241 20m travel threshold
+PASS 242 respect opt out, combat, imminent CE
+PASS 243 retry transient mount lock
+PASS 244 no movement during summon
+PASS 245 no remount loop after dismount
+PASS 246 walk after bounded retries
+PASS 247 fresh trip can mount
+PASS 248 join locks before first enemy
+PASS 249 no timeout while still listed
+PASS 250 brief table dropout
+PASS 251 finish releases lock
+PASS 252 missing for 15s permits next event
+PASS 253 Zadnor encounter 1720 only
+PASS 254 either tether direction 1720
+PASS 255 no cross-event or unrelated link 1720
+PASS 256 Zadnor encounter 1728 only
+PASS 257 either tether direction 1728
+PASS 258 no cross-event or unrelated link 1728
+PASS 259 Zadnor encounter 1736 only
+PASS 260 either tether direction 1736
+PASS 261 no cross-event or unrelated link 1736
+PASS 262 specific Koja only
+PASS 263 Koja on tether, boss on release
+PASS 264 only rock familiar in When Mages Rage
+PASS 265 Interject first, Low Blow only on cooldown
+PASS 266 skip transient lock and unavailable stun
+PASS 267 no double use on a single cast
+PASS 268 new cast or caster
+PASS 269 immediate Manual on first joined tick
+PASS 270 no repeated Manual on fast polls
+PASS 271 incoming patrol recognized before current footprint crosses path
+PASS 272 single safe detour around current and projected footprints
+PASS 273 short polling interval retains estimate
+PASS 274 no forecast across spawns or teleport
+PASS 275 observation gap discards motion
+PASS 276 angle wrapping does not produce a false turn
+PASS 277 turning mob keeps current and approaching cones
+PASS 278 magic detection guarded near combat without changing ordinary travel
+PASS 279 clear rear lane is not treated as a full circle
+PASS 280 clear centre behind patrol selects reachable flank inside event
+PASS 281 keep safe entry instead of flipping as patrol moves away
+PASS 282 invalidated flank replanned immediately
+PASS 283 no blind rush into fully covered skirmish
+PASS 284 zero radius still disables aggro avoidance
+PASS 285 no dismount where a patrol is about to walk
+PASS 286 recheck active route through dismount
+PASS 287 brake before entering forecast footprint during approach
+PASS 288 narrow hazard after waypoint detected
+PASS 289 bounded hazard checks
+PASS 290 thin hazard missed by endpoint and midpoint probes
+PASS 291 current position tested while idle
+Verified complete approaches: 240/240
+PASS 292 all five-mob approaches finish within one second at 100ms polls
+PASS 293 use far side if neutral covers whole near half of melee ring
+Entry simulation: 240/240 safe destinations, 161 clear approaches
+PASS 294 mixed five-mob arena entrances retain safe landing options
+PASS 295 330 IVth Legion markers grouped into 34 destinations
+PASS 296 patrols for both zones, sectors 1-3
+PASS 297 scan all packs then wrap without repeating 920/1 9522
+PASS 298 scan all packs then wrap without repeating 920/1 9523
+PASS 299 scan all packs then wrap without repeating 920/1 9519
+PASS 300 scan all packs then wrap without repeating 920/1 9517
+PASS 301 scan all packs then wrap without repeating 920/2 9547
+PASS 302 scan all packs then wrap without repeating 920/2 9544
+PASS 303 scan all packs then wrap without repeating 920/2 9539
+PASS 304 scan all packs then wrap without repeating 920/3 9430
+PASS 305 scan all packs then wrap without repeating 920/3 9564
+PASS 306 scan all packs then wrap without repeating 920/3 9559
+PASS 307 scan all packs then wrap without repeating 975/1 10122
+PASS 308 scan all packs then wrap without repeating 975/1 10124
+PASS 309 scan all packs then wrap without repeating 975/1 10132
+PASS 310 scan all packs then wrap without repeating 975/1 10131
+PASS 311 scan all packs then wrap without repeating 975/2 10145
+PASS 312 scan all packs then wrap without repeating 975/2 10146
+PASS 313 scan all packs then wrap without repeating 975/2 10143
+PASS 314 scan all packs then wrap without repeating 975/2 10138
+PASS 315 scan all packs then wrap without repeating 975/3 10163
+PASS 316 scan all packs then wrap without repeating 975/3 10162
+PASS 317 scan all packs then wrap without repeating 975/3 10155
+PASS 318 scan all packs then wrap without repeating 975/3 10160
+PASS 319 productive southern circuit A repeats
+PASS 320 productive southern circuit B repeats
+PASS 321 productive southern circuit C repeats
+PASS 322 productive southern circuit D repeats
+PASS 323 unavailable, invalid and distant mesh results are never used for navigation
+PASS 324 ignore a stray outside the current pack
+PASS 325 prefer actual local group over nearer isolated enemy
+PASS 326 allow six seconds for spawn data
+PASS 327 do not rotate during approach or combat
+PASS 328 clear old observations and projection between packs
+PASS 329 last selected monster independent of automatic camp and territory
+PASS 330 farm only or explicit linked skirmishes, never unrelated events
+PASS 331 farm CE filters and auto priority independent
+PASS 332 second CE eligible in linked mode
+PASS 333 allow the initial avoid query a short window
+PASS 334 slow avoid switches to terrain-checked bends at 66ms
+PASS 335 late unsafe avoid answer is ignored
+PASS 336 safe single move at 198 ms with 33ms simulated leg polls
+PASS 337 shortening a verified mesh path
+PASS 338 use verified route after 150ms shortening limit
+PASS 339 shortening a verified mesh path
+PASS 340 discard newly occupied fallback
+PASS 341 slow legs still pending before total deadline
+PASS 342 hand back control before one second
+PASS 343 sub-second total limit across all bends, never move along a partial path
+PASS 344 moving entry point cannot keep a stationary detour alive past 1s
+PASS 345 avoid selecting the same blocked staging point on approach retry
+PASS 346 Zadnor 1734 completion releases selection for the next live event
+PASS 347 plan four matching enemies on the initial approach
+PASS 348 hold unconfirmed target even if another walks closer
+PASS 349 first confirmed aggro selects second enemy
+PASS 350 hold second pending pull
+PASS 351 successive tags gather three then four
+PASS 352 four confirmed mobs stop pulling and allow followers to converge
+PASS 353 no replacement pulling as pack dies
+PASS 354 next group only after combat ends
+PASS 355 prefer a slightly farther opener with more neighbours
+PASS 356 ignore busy and out-of-radius additional enemies
+PASS 357 first origin never slides forward with the leader
+PASS 358 stop gathering if the live first mob falls behind
+PASS 359 loss of first monster never rebases an active pack
+PASS 360 low HP, other aggro or pending CE ends pulling
+PASS 361 unresponsive second monster times out
+PASS 362 overall time cap applies even after a successful additional tag
+PASS 363 size one keeps single-target farming
+PASS 364 no idle pull while waiting for combat to end
+PASS 365 exclude another player's target even before combat flag
+PASS 366 tank ranged tags, no direct cast on other jobs
+PASS 367 reject other floors and respect exact horizontal pull radius
+PASS 368 reject wide mesh detour even with legal pull endpoints
+PASS 369 allow safe gathering route
+PASS 370 stop active navigation as leader falls behind
+PASS 371 open recruitment once and inspect immediately when visible
+PASS 372 KR signup button remains actionable
+PASS 373 KR cancel button confirms signup during click cooldown without reopening
+PASS 374 43s at 100ms polls: no scan, reopening or error flicker after confirmation
+PASS 375 never click withdrawal or disabled buttons
+PASS 376 read disabled signup status but ignore unrelated cancel text
+PASS 377 multiple offers require an unambiguous matching row for signup status
+PASS 378 warmup discards old status and waits at eleven seconds
+PASS 379 entry at ten seconds works after registration was confirmed
+PASS 380 retry a failed entry after 3s, no immediate reopen or flicker
+PASS 381 unrecognized button message stable across polling frames
+PASS 382 new registration period for same event can sign up again
+PASS 383 stop clears signup state
+PASS 384 warmup enables Auto only at verified arena
+PASS 385 battle outside arena, invalid slot, mismatched event or mount cannot enable Auto
+PASS 386 missing or invalid markers and oversized ranges do not authorize field combat
+PASS 387 battle inside matching CE enables combat in both zones
+PASS 388 one Auto after verified entry and immediate Off on exit
+PASS 389 31m enemy reachable with 12m walk and tank ranged attack
+PASS 390 hold firing position while waiting for the next GCD
+PASS 391 four confirmed pulls across 38m without exceeding 22m of movement
+PASS 392 no tank shot when the player would have to break leash
+PASS 393 melee approach uses hitbox reach without claiming tank range
+PASS 394 no ranged shortcut to another floor
+PASS 395 do not settle on a single empty scan at the first aggro update
+PASS 396 temporary loss of enemy target does not permanently end gathering
+PASS 397 blocked second route selects a different reachable enemy
+PASS 398 timed-out second cast moves to another candidate
+PASS 399 alternative candidates do not renew the gathering deadline
+PASS 400 use player target, resolved address or personal enmity, never a different player
+PASS 401 dismount on first aggro even after selecting a distant second target
+PASS 402 3000 seeded tank approaches, 1704 firing points in both leash circles and attack range
+PASS 403 a large opener's hitbox does not prematurely close gathering before the first approach
+PASS 404 Zadnor pack spacing only, same 22m radius: 18 centre pairs vs 38 possible shot pairs before terrain and species checks
+PASS 405 distinguish missing, valid short and expired skirmish timers
+PASS 406 actual arrival bypasses a stale movement retry
+PASS 407 session restart clears failed approaches
+PASS 408 Zadnor 3 seven harpy marker simulation: safe progress toward When Mages Rage
+PASS 409 Zadnor 3 seven harpy marker simulation: safe progress back toward The Student Becalms the Master
+PASS 410 do not use missing, malformed or wrong-floor recovery points
+PASS 411 no short approach through a blocked forward arc
+PASS 412 50m horizontal scan around fixed spot, including edge
+PASS 413 custom scan boundaries 10m and 100m
+PASS 414 HP stops extra pulls below threshold, including 0 and 100 settings
+PASS 415 48m tank target with 29m movement and 30m leash
+PASS 416 five tagged enemies stop gathering even with a sixth nearby
+PASS 417 15s gather limit from first confirmed aggro
+PASS 418 20-enemy and 60s sliders work beyond previous runtime limits
+PASS 419 one target still disables group pulls
+PASS 420 hung avoid, both sides and retry ended in 960 ms at 16 ms cadence, late reply ignored
+PASS 421 hung avoid, both sides and retry ended in 957 ms at 33 ms cadence, late reply ignored
+PASS 422 hung avoid, both sides and retry ended in 950 ms at 50 ms cadence, late reply ignored
+PASS 423 hung avoid, both sides and retry ended in 1000 ms at 100 ms cadence, late reply ignored
+PASS 424 ordinary unobstructed ground query keeps existing timeout
+PASS 425 new mob promotes a slow ground query to timed avoidance and wakes framework polling
+PASS 426 new obstruction cannot inherit the long ground wait
+PASS 427 short diagonal recovery does not wait 5.5 seconds
+PASS 428 a retry after checking both directions inherits the original deadline
+PASS 429 send checked full route at expiry without waiting for shortcut
+PASS 430 do not walk a fallback occupied at expiry
+PASS 431 travelling, idle, or completed skirmish with stale ID allows immediate admission
+PASS 432 live local FATE even before target selection, or joined event during missing row, waits until 10s
+PASS 433 signup confirmed before the early-entry sequence
+PASS 434 field skirmish in progress continues during warmup
+PASS 435 skirmish finished at 62s opens window and enters immediately on same offer
+PASS 436 early admission wins over another signup, excluded CE stays excluded
+PASS 437 active field event uses 10 through 1 second window only
+PASS 438 stale window counter cannot hide last ten seconds of CE warmup
+PASS 439 no early entry during registration or underway
+PASS 440 KR deploy and confirmation only for enabled matching actions, never cancel
+PASS 441 no duplicate entry while waiting for transfer, failed entry can retry
+PASS 442 warmup arrival stops entry clicks and enables Auto
+PASS 443 repeated lateral reversals detected despite more than 1.5m displacement per tick
+PASS 444 steering corrections with genuine progress do not trigger recovery
+PASS 445 stationary pause is not a loop
+PASS 446 new goals reset direction history
+PASS 447 loop stops stale movement and hands control to another entrance
+PASS 448 temporarily prefer opposite side of failed approach
+PASS 449 continued patrol motion predicts an approaching obstacle before short forecast crosses
+PASS 450 slow previews fall back without a second query or blocking wait
+PASS 451 mesh distance, stale route and mount-time origin checks
+PASS 452 empty path is penalized and cannot be reused
+PASS 453 recent verified preview reused without another query
+PASS 454 mob on cached route forces fresh detour
+PASS 455 rapid completion before ETA penalized only while the progress sample is fresh
+PASS 456 crowd, linked skirmish and threat adjustments
+PASS 457 late arrival is a preference, never a hidden exclusion
+PASS 458 per-location group size or global default
+PASS 459 prefer denser free spawns, no switching mid-trip
+PASS 460 require persistent occupation before switching
+PASS 461 a depleted location rests for 25s
+PASS 462 prefer least recently visited when all locations are resting
+PASS 463 empty sites still wait six seconds
+PASS 464 one short gathering point follows own pack, excludes unclaimed mob
+PASS 465 hold rally point while pack moves
+PASS 466 new threat cancels rally permanently for this group
+PASS 467 no rally through boss hints
+PASS 468 reject another floor
+PASS 469 already grouped pack does not cause another move
+PASS 470 bounded rally even if no progress
+PASS 471 CE countdown updates do not flood journal
+PASS 472 journal is bounded and newest first
+PASS 473 clear journal
+PASS 474 CE failure reason stays visible between retries
+PASS 475 route scoring and movement in one tick cannot manufacture a steady forecast
+PASS 476 rally requires the original leader and preserves the leash after the pull settles
+PASS 477 unclaimed live group outweighs closer isolated marker on first patrol
+PASS 478 patrol avoids immediate return to depleted group
+PASS 479 KR Belias at 84s, below a raid in progress, shared UI parent
+PASS 480 layout independent of data order, wrapped Korean button
+PASS 481 ignore unrelated entry button above Belias
+PASS 482 disabled own button cannot redirect to another engagement
+PASS 483 ambiguous buttons in same entry refused
+PASS 484 no guessing from a missing title
+PASS 485 confirm KR entry, including wrapped or already-open exact prompt
+PASS 486 reject wrong event, partial names and cancellations
+PASS 487 registration, wrong slot and mounted warmup never start Auto
+PASS 488 select Belias in arena, reject field enemies and other bosses
+PASS 489 wave target requires combat and enmity
+PASS 490 one AI start after arrival, no toggle at pull, one stop after exit
+PASS 491 failed AI request backs off before retry
+PASS 492 only exact current zone return prompts
+PASS 493 return only from a different sector
+PASS 494 Belias in sector 2 returns via the starting point to selected sector 3
+PASS 495 0.5s pause observes without restarting
+PASS 496 1s stall requests fresh mesh path
+PASS 497 2s stall tries a mesh-checked lateral waypoint
+PASS 498 4s hard stop is measured from last progress, not last steering command
+PASS 499 combat or casting does not trigger stationary recovery
+PASS 500 rolling handoff at 5m skips passed 0m and 2m points without braking
+PASS 501 keep necessary mesh corners
+PASS 502 patrol in lookahead triggers early avoid while safe prefix is still running
+PASS 503 brake if the prefix is no longer safe
+PASS 504 recovery prefers locally traversed ground
+PASS 505 learned path cannot override threats or floor validation
+PASS 506 local failed approaches age out and do not cross floors
+PASS 507 no movement history leaks across runs
+PASS 508 entry favors a nearby cluster over an isolated enemy and stays inside
+PASS 509 minor target motion does not trigger steering churn
+PASS 510 new neutral threat immediately overrides previous landing
+PASS 511 empty or unrelated wave falls back to field entry
+PASS 512 stable patrol forecast extends through final approach
+PASS 513 two-tag lookahead avoids doubling back to an isolated second enemy
+PASS 514 low HP or other risk immediately drops the next planned tag
+PASS 515 matching safe passing side wins near ties
+PASS 516 ignore preplanned route beyond the current first-enemy leash
+PASS 517 live path replaces stale farming preview
+Direct path dispatch delay: 0 ms
+Delayed avoid, instant ground segments: 66 ms, 1 move
+Empty replacement, hard stops: 0
+PASS 518 completed direct reply is dispatched on the caller tick
+PASS 519 slow native avoid with ready terrain legs dispatches a single verified detour within three 33ms polls
+PASS 520 moving to a new nearby destination keeps a forward route alive
+PASS 521 empty replacement leaves safe forward motion intact and schedules prompt retry
+PASS 522 retry replaces route without stop/start
+PASS 523 new destination resubmitted in same tick
+PASS 524 discarded query cannot wake the current route
+PASS 525 completed query bypasses the regular polling interval
+PASS 526 route comparison wakes on its deadline
+PASS 527 unfinished route comparison reused without duplicate query
+PASS 528 reject occupied or mismatched continuation
+PASS 529 join checked continuation before reaching the turn and preserve the mesh corner
+PASS 530 no extra request at the old waypoint
+PASS 531 safe replacement ready on braking tick takes over without a stop
+PASS 532 unsafe replacement still brakes on that same tick
