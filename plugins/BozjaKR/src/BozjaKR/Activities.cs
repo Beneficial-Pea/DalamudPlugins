@@ -35,3 +35,26 @@ internal static class Activities
         return valid.FirstOrDefault(p => p.Name == stored) ?? valid.FirstOrDefault();
     }
 }
+
+// A zero stored mask means an older configuration with just a return camp.
+internal readonly record struct Sectors(int Mask)
+{
+    static int Bit(int area) => area is >= 1 and <= 3 ? 1 << (area - 1) : 0;
+    public static Sectors One(int area) => new(Bit(area));
+    public static Sectors ForCamp(int saved, int area)
+    {
+        int mask = saved & 7;
+        // Preserve single-camp switching. A multi-sector list expands on camp click.
+        return (mask & (mask - 1)) == 0 ? One(area) : new(mask | Bit(area));
+    }
+    public bool Contains(int area) => (Mask & Bit(area)) != 0;
+    public Sectors Toggle(int area, bool enabled)
+    {
+        int next = enabled ? Mask | Bit(area) : Mask & ~Bit(area);
+        return next == 0 ? this : new(next);
+    }
+    public string Label => Mask switch
+    {
+        1 => "1", 2 => "2", 4 => "3", 3 => "1·2", 5 => "1·3", 6 => "2·3", 7 => "1·2·3", _ => ""
+    };
+}

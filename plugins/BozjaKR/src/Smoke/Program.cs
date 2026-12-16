@@ -385,6 +385,40 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     var near500=Event415(1734,"Running",10,360);
     var far500=Event415(1738,"Running",10,360);
     var depart500=start415+new Vector3(110,0,0);
+    var setArea602=entry.GetMethod("SetArea",flags)!;
+    void Area602(int area,bool enabled) => setArea602.Invoke(plugin,[975u,area,enabled]);
+    var south602=Get416(options,"SouthernAreas");
+    Area602(2,true);
+    startInSector.Invoke(plugin,[975u,zadnorCamp415,2]);
+    if (Going() || Get416(options,"ZadnorAreas")!=6 || (uint)where.GetValue(options)! != 3667u)
+        throw new Exception("checked sector made an unnecessary return");
+    Console.WriteLine("PASS 2+3 starts locally in sector 2 and keeps camp 3667");
+    object Live602(ushort id,Vector3 pos) => Activator.CreateInstance(row415,
+        [id,Enum.Parse(phase415,"Running"),pos,35f,10,360,"sector test "+id])!;
+    var first602=Live602(1717,depart500+new Vector3(45,0,0));
+    var second602=Live602(1725,start415);
+    Scan415(28000,depart500,0,first602,second602,far500);
+    if(Active415()!=1725) throw new Exception("secondary sector not selected "+Status415());
+    Console.WriteLine("PASS sector 2 wins over distant sector 3 and unchecked sector 1 is ignored");
+    Area602(2,false);
+    Scan415(28100,depart500,0,first602,second602,far500);
+    if(Active415()!=1738) throw new Exception("unjoined destination not replaced "+Status415());
+    Console.WriteLine("PASS removing a sector en route selects a checked event immediately");
+    var lock602=entry.GetField("encounter",flags)!.GetValue(plugin)!;
+    lock602.GetType().GetMethod("Keep")!.Invoke(lock602,[true,true,false,28150L]);
+    Area602(2,true);
+    Area602(3,false);
+    Scan415(28200,depart500,0,second602,far500);
+    if (Active415()!=1738) throw new Exception("abandoned joined sector 3");
+    Scan415(28300,depart500,0,second602,Event415(1738,"Ending",100,0));
+    if (Active415()!=1725) throw new Exception("failed to switch after 1738 ended");
+    Console.WriteLine("PASS finish joined sector 3 before switching to newly selected sector 2");
+    Area602(2,false);
+    if(Going() || Get416(options,"ZadnorAreas")!=2 || (uint)where.GetValue(options)! != 3666u ||
+        Get416(options,"SouthernAreas")!=south602) throw new Exception("return sector selection");
+    Console.WriteLine("PASS removing the home sector changes camp without teleporting, preserves other map");
+    start.Invoke(plugin,[975u,zadnorCamp415,false]);
+    Stub.Walks.Clear();
     Stub.Wide500=start415;
     Scan415(30000,depart500,0,near500,far500);
     Stub.Wide500=null;

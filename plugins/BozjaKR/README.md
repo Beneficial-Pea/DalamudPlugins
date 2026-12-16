@@ -16,11 +16,11 @@
 
 [설치](#설치) · [자동 모드](#자동-모드) · [사냥 모드](#사냥-모드) · [명령어](#명령어) · [문의](#문의)
 
-### 최신 변경 사항 · 0.6.1
+### 최신 변경 사항 · 0.6.2
 
-이동 중 경로를 다시 찾을 때 자주 멈추는 문제를 줄였습니다. 계산이 끝난 경로는 바로 반영하고, 짧게 우회할 때는 경유지에 도착하기 전에 다음 구간까지 이어서 이동합니다.
+자동 모드에서 여러 구역을 함께 선택할 수 있습니다. 예를 들어 2구역과 3구역을 체크하면 두 구역의 돌발을 함께 비교합니다. 이미 참여한 돌발은 도중에 체크를 바꿔도 끝까지 진행합니다.
 
-새 경로를 바로 찾지 못해도 진행 방향이 맞고 앞이 안전하면 기존 경로를 따라가며 다시 시도합니다. 몬스터가 가까워졌는데 안전한 우회로가 준비되지 않았다면 잠시 멈춥니다. 별도로 바꿀 설정은 없습니다.
+돌발 앞에서 우회로를 찾다가 멈추고 같은 곳으로 다시 출발하는 문제도 손봤습니다. 처음 요청한 경로가 조금 늦게 도착해도 지금 통과할 수 있으면 바로 사용합니다. 안쪽으로 가는 길이 막히면 돌발 범위 안에서 가까운 가장자리로 진입을 시도합니다.
 
 ### 설치
 
@@ -38,7 +38,11 @@
 
 ### 자동 모드
 
-기본 설정에서는 두 지역에 입장하면 메인 창이 열립니다. **자동 모드 시작**을 누르면 선택한 구역에서 돌발을 찾습니다. 이미 해당 구역에 있다면 현재 위치에서 출발합니다. 거점으로 바로 이동하려면 **활동 구역**에서 해금한 에테라이트를 눌러 주세요.
+기본 설정에서는 두 지역에 입장하면 메인 창이 열립니다. **자동 모드 → 활동 구역**에서 원하는 구역을 체크하고 **자동 모드 시작**을 눌러 주세요.
+
+- **돌발 탐색**은 한 곳 이상 선택할 수 있습니다. 선택한 구역 중 한 곳에 있다면 현재 위치에서 출발합니다. 다음 돌발 미리 이동에도 같은 범위를 사용합니다. 남부전선과 자트노르의 선택은 따로 저장합니다.
+- **복귀 거점**은 한 곳입니다. 거점 이름을 누르면 바로 이동합니다. 탐색 구역만 바꾸려면 위쪽 체크박스를 사용하세요. 복귀 거점이 있는 구역을 해제하면 남은 구역 중 번호가 가장 낮은 곳으로 복귀 거점이 바뀝니다.
+- 처음 업데이트하면 기존에 저장한 거점의 구역만 체크되어 있습니다. 비상 교전 신청 범위와 사냥 모드의 대상은 기존 설정을 따릅니다.
 
 **빠른 설정**에서는 다음 네 가지를 켜거나 끌 수 있습니다.
 
@@ -68,7 +72,7 @@
 - 입장 대기 중에는 필드에서 RSR **Auto**를 켜지 않습니다. 캐릭터의 교전 참가 정보와 전장 내 위치를 함께 확인하면 준비 시간에도 바로 켭니다.
 - **설정 → 전투 → 비상 교전 입장 시 BossMod Reborn AI 켜기**는 기본으로 켜져 있습니다. 자동 회피 및 전투 이동을 사용하면 입장 시 `/bmrai on`을 보내고 요청이 접수되면 교전 종료나 중지 시 `/bmrai off`를 보냅니다. 기존 AI 사용 여부는 확인할 수 없으므로 직접 관리하는 분은 이 옵션을 꺼 주세요.
 - 보스를 지정할 수 있는 교전은 대상이 나타나면 선택합니다. 여러 무리가 등장하는 일부 교전은 전투 시작 후 적개심 목록에서 전장 안의 적을 찾습니다.
-- 예를 들어 3구역을 선택하고 2구역의 벨리아스를 마치면 **시작 지점으로 돌아가시겠습니까?**에 **예**를 누른 뒤 3구역 에테라이트로 이동합니다. 3구역 교전을 마치면 복귀하지 않습니다.
+- 예를 들어 복귀 거점을 3구역으로 정하고 2구역의 벨리아스를 마치면 **시작 지점으로 돌아가시겠습니까?**에 **예**를 누른 뒤 3구역 에테라이트로 이동합니다. 3구역 교전을 마치면 복귀하지 않습니다.
 
 모집창이나 확인창에서 교전 이름과 버튼을 구분할 수 없으면 직접 신청하거나 입장해야 할 수 있습니다. 자동 회피는 BossMod Reborn이 인식하는 공격에 한해 작동합니다. 돌발의 NPC 대화와 물자 납품은 지원하지 않습니다.
 
@@ -121,7 +125,7 @@
 
 BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the Southern Bozjan Front and Zadnor on the Korean client.
 
-**Latest update · 0.6.1** uses completed navigation results immediately and connects short detours to the next route before reaching the turn. A failed route update can keep the player moving along a safe forward path. Movement still stops if the next stretch becomes unsafe.
+**Latest update · 0.6.2** lets you search several sectors at once. Changing the selection during a skirmish takes effect after the fight. The plugin rechecks delayed navigation results and can try a closer point inside the skirmish when the central approach is blocked.
 
 ### Setup
 
@@ -131,7 +135,7 @@ BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the So
 
 ### Using the plugin
 
-- **Auto mode (자동 모드)** searches your selected sector for skirmishes. Selecting an unlocked camp travels there immediately. The optional proof exchange spends 20 million mettle for three proofs in Zadnor.
+- **Auto mode (자동 모드)** searches all checked sectors for skirmishes and upcoming events. Each map saves its own selection. Starting in a checked sector keeps you there. Click a camp to travel there immediately and set it as your return point. The optional proof exchange spends 20 million mettle for three proofs in Zadnor.
 - **Critical Engagements** are joined as soon as entry opens unless a skirmish is in progress. In that case the plugin waits until the skirmish ends or about 10 seconds remain before the engagement begins, whichever comes first. RSR Auto starts once the local event slot and arena position match, including during warmup. BossMod Reborn AI control sends `/bmrai on` on arrival and `/bmrai off` on exit. Disable **비상 교전 입장 시 BossMod Reborn AI 켜기** under **전투** if you manage AI yourself.
 - **Hunting mode (사냥 모드)** runs separately. Stop Auto mode, select a sector and target, then press **사냥 시작**. The default pull target is five enemies. Set **목표 마릿수** to one for single targets.
 - **`/bzkr`** toggles the main window. Use **`/bzkr stop`** to stop automation. Closing the window leaves it running. Submitted applications and travel requests may still complete.
@@ -170,6 +174,6 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 
 ### 검증 결과
 
-[로직 테스트 532개](verification/test0601.txt)와 [한국판 Dalamud 모의 점검 61개](verification/smoke0601.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
+[로직 테스트 549개](verification/test0602.txt)와 [한국판 Dalamud 모의 점검 66개](verification/smoke0602.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
 
 </details>

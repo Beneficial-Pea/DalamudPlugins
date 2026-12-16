@@ -1630,6 +1630,69 @@ unsafe601.Go(new(10,0,0),end,incoming601,10,82);
 Check(!hazard601.Running && hazard601.Stops==1 && hazard601.Moves==1,
     "unsafe replacement still brakes on that same tick");
 
+var areas602 = Sectors.ForCamp(0,3);
+Check(areas602.Label=="3" && !areas602.Contains(0) && !areas602.Contains(2) && areas602.Contains(3),
+    "old settings start with only the saved camp sector");
+Check(areas602.Toggle(3,false)==areas602 && areas602.Toggle(4,true)==areas602,
+    "cannot uncheck the last sector or add an unknown sector");
+areas602=areas602.Toggle(2,true);
+Check(areas602.Label=="2·3" && Sectors.ForCamp(areas602.Mask,1).Label=="1·2·3" &&
+    Sectors.ForCamp(4,2).Label=="2","camp click expands multi-selection or replaces a single sector");
+var forecast602 = new AdvancePlan();
+Sight[] waiting602=[new(1717,near,Phase.Preparing,0),new(1725,far,Phase.Preparing,0),new(1734,end,Phase.Preparing,0)];
+forecast602.ObserveSelected(975,areas602,zero,waiting602,new HashSet<ushort>(),new Selection(),100,()=>null);
+Check(forecast602.Next.Id==1725,"pre-position only in checked sectors including the secondary one");
+forecast602.ObserveSelected(975,Sectors.One(3),zero,waiting602,new HashSet<ushort>(),new Selection(),200,()=>null);
+Check(forecast602.Next.Id==1734,"removed sector no longer owns a pending forecast");
+forecast602.ObserveSelected(975,Sectors.One(2),zero,[waiting602[1]],new HashSet<ushort>(),new Selection(),300,()=>null);
+Check(forecast602.Next.Id==1725,"rechecking a sector restores its preparing event immediately");
+foreach (var delay602 in new[]{120,950})
+{
+    var mesh602=new FakeNav{Ready=true};
+    var move602=new Travel(mesh602);
+    move602.Go(zero,end,single,16,0);
+    var first602=mesh602.Pending;
+    move602.Go(zero,end,single,16,66);
+    first602.SetResult([new(50,0,43),end]);
+    Check(move602.Urgent(delay602) && move602.Go(zero,end,single,16,delay602) &&
+        mesh602.Moves==1 && mesh602.Queries==2 && mesh602.Path[^1]==end &&
+        Travel.FirstRisk(zero,end,mesh602.Path,single,16)==null,
+        $"original safe avoid answer takes over stalled bend checks at {delay602} ms");
+}
+foreach(string reason602 in new[]{"occupied","incomplete","stopped","retarget","expired"})
+{
+    var mesh602=new FakeNav{Ready=true};
+    var move602=new Travel(mesh602);
+    move602.Go(zero,end,single,16,0);
+    var first602=mesh602.Pending;
+    move602.Go(zero,end,single,16,66);
+    if (reason602=="stopped") move602.Stop();
+    Vector3 via602=new(50,0,43);
+    first602.SetResult(reason602=="incomplete" ? [via602] : [via602,end]);
+    move602.Go(zero,reason602=="retarget"? -end : end,
+        reason602=="occupied" ? [..single,new(via602)] : single,16,reason602=="expired"?1001:120);
+    Check(mesh602.Moves==0,"discard original avoid after "+reason602);
+}
+var final602=new FakeNav{Ready=true};
+var deadline602=new Travel(final602);
+deadline602.Go(zero,end,single,16,0);
+final602.Pending.SetResult([new(50,0,43),end]);
+Check(deadline602.Go(zero,end,single,16,950) && final602.Moves==1 && final602.Queries==1,
+    "accept a complete safe first reply on the deadline tick");
+var entry602=new EntryPlan();
+Vector3 approach602=new(41,0,0);
+List<Threat> pack602=[new(zero)];
+Check(entry602.TryRim(approach602,zero,35,zero,pack602,16,p=>p,out var rim602) &&
+    entry602.Retried && rim602.Length()<=32 && EntryPlan.CanLand(rim602,pack602,16) &&
+    Travel.FirstRisk(approach602,rim602,[rim602],pack602,16)==null,
+    "blocked centre can switch to a safe short approach inside the event");
+Check(entry602.TrySafeGoal(approach602,zero,35,[],16,out var same602) && same602==rim602,
+    "a patrol disappearing does not pull an active approach back to the centre");
+Check(!entry602.TryRim(approach602,zero,35,rim602,pack602,16,_=>null,out _) &&
+    !entry602.TryRim(approach602,zero,35,rim602,pack602,16,_=>zero,out _) &&
+    !entry602.TryRim(approach602,zero,35,rim602,pack602,16,_=>approach602,out _),
+    "no rim fallback on missing, occupied or outside mesh points");
+
 class FakePresets : IPresets
 {
     public List<string> History = new();

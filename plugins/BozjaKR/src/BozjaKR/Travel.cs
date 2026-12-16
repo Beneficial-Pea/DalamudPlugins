@@ -15,6 +15,7 @@ interface INavigation
 sealed class Travel(INavigation nav)
 {
     Task<List<Vector3>>? pending;
+    (Task<List<Vector3>> Task, Vector3 From)? nativeAvoid;
     Vector3 destination, requested, origin, checkpoint;
     Vector3? risk;
     Vector3 sideGoal;
@@ -89,7 +90,7 @@ sealed class Travel(INavigation nav)
     const int InitialAvoidWait = 66, LegWait = 200, PlanBudget = 950, ShortenBudget = 150, StallBudget = 6000;
     int AvoidWait => bends == null ? InitialAvoidWait : LegWait;
     bool brake;
-    public bool Urgent(long now) => AnswerReady || DetourDue(now) ||
+    public bool Urgent(long now) => AnswerReady || nativeAvoid?.Task.IsCompleted == true || DetourDue(now) ||
         (failures > 0 && pending == null && now >= lastCheck);
     long detourSince = -1, fallbackAt, stalledSince = -1;
     public bool DetourDue(long now) => detourSince >= 0 &&
@@ -237,6 +238,28 @@ sealed class Travel(INavigation nav)
         // Repeatedly stopping for a moving pack or changing entry point must
         // not keep the same stationary approach alive for five minutes.
         if (stalledSince >= 0 && now - stalledSince >= StallBudget) return Failed();
+        // The 66 ms head start is not a reason to throw away a usable path.
+        // Only the current plan owns this reply. Recheck it against this frame.
+        if (nativeAvoid is { } original && original.Task.IsCompleted)
+        {
+            nativeAvoid = null;
+            if (original.Task.IsCompletedSuccessfully && now - detourSince <= 1000 &&
+                Vector3.DistanceSquared(requested, dest) <= 1 && Vector3.DistanceSquared(from, original.From) <= 4)
+            {
+                var route = new List<Vector3>(original.Task.Result);
+                if (route.Count > 0 && route.All(p => float.IsFinite(p.LengthSquared())) &&
+                    Vector3.DistanceSquared(route[^1], requested) <= 2.25f &&
+                    (!limit.HasValue || route.All(limit.Value.Allows)))
+                {
+                    var legOrigin = origin;
+                    origin = original.From;
+                    Trim(route, from);
+                    if (FirstRisk(from, requested, route, mobs, radius) == null)
+                        return Finish(from, route, mobs, radius, now);
+                    origin = legOrigin;
+                }
+            }
+        }
         if (detourSince >= 0 && now - detourSince >= PlanBudget)
         {
             // Never issue another retry at expiry, even if no query is in flight.
@@ -255,13 +278,13 @@ sealed class Travel(INavigation nav)
             // A completed final leg can be consumed on the deadline tick.
             // Never start another query or accept a partial route here.
             if (now - detourSince <= 1000 && pending?.IsCompletedSuccessfully == true &&
-                bends != null && leg == bends.Count - 1 && Vector3.Distance(requested, dest) <= 6)
+                (bends == null || leg == bends.Count - 1) && Vector3.Distance(requested, dest) <= 1)
             {
                 var tail = pending.Result;
                 if (tail.Count > 0 && tail.All(p => float.IsFinite(p.LengthSquared())) &&
-                    Arrival.Horizontal(tail[^1], requested) <= 1.5f)
+                    Vector3.DistanceSquared(tail[^1], requested) <= 2.25f)
                 {
-                    var full = new List<Vector3>(joined);
+                    var full = bends == null ? new List<Vector3>() : new List<Vector3>(joined);
                     full.AddRange(tail);
                     Trim(full, from);
                     if (FirstRisk(from, requested, full, mobs, radius) == null)
@@ -348,7 +371,7 @@ sealed class Travel(INavigation nav)
     void ClearPlan()
     {
         if (pending != null) ObserveFault(pending);
-        pending = null; fallback = bends = null; joined.Clear(); opposite = false;
+        nativeAvoid = null; pending = null; fallback = bends = null; joined.Clear(); opposite = false;
     }
     // PathfindAvoid has no per-request cancellation. Only observe a late
     // error. A discarded response can never move the player or stop other clients.
@@ -378,7 +401,11 @@ sealed class Travel(INavigation nav)
         {
             ObserveFault(job);
             if (bends != null) return OtherSide(from, mobs, radius, now);
-            if (risk.HasValue) return Plan(from, mobs, radius, now);
+            if (risk.HasValue)
+            {
+                if (!job.IsCanceled && !job.IsFaulted) nativeAvoid = (job, origin);
+                return Plan(from, mobs, radius, now);
+            }
             return Retry(from,mobs,radius,now);
         }
         if (detour && active && nav.Running && FirstRisk(from, dest, nav.Path, mobs, radius) == null)

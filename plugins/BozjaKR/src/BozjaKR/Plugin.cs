@@ -302,7 +302,8 @@ public unsafe partial class Plugin : IDalamudPlugin
             // Returning to the entrance (including after revival) must not leave
             // an idle runner waiting at the wrong camp.
             if (!home && selected == 0 && farming == 0 && movingAhead == 0 &&
-                !cond[ConditionFlag.InCombat] && CampRoute.NeedsTransferFromBase(map, pad!, pos))
+                !cond[ConditionFlag.InCombat] && CampRoute.NeedsTransferFromBase(map, pad!, pos) &&
+                !(activeFarm == null && map == 920 && settings.Areas(map, pad!.Area).Contains(1)))
             {
                 home = true;
                 transfers.Reset(); campRoute.Reset();
@@ -638,8 +639,17 @@ public unsafe partial class Plugin : IDalamudPlugin
         {
             emptySince = 0;
             if (travel.Go(pos, goal, threats, radius, now, strict: remaining < extent + 30)) return;
+            if (!encounter.Joined && remaining <= extent + 12 && services.Ready &&
+                entry.TryRim(pos, center, extent, goal, threats, radius, services.Snap, out var rim) &&
+                travel.Go(pos, rim, threats, radius, now, strict: true, shortDetour: true))
+            {
+                landing.Reset();
+                state = "돌발 가장자리로 진입 · " + state;
+                return;
+            }
             if (!encounter.Joined && remaining > extent + 12 && legAttempts < 2 && services.Ready &&
-                Detours.Step(pos, goal, threats, radius, travel.PreferredSide(pos,goal,now,legAttempts++), services.Snap) is Vector3 step)
+                Detours.Step(pos, goal, threats, radius, travel.PreferredSide(pos,goal,now,legAttempts++), services.Snap) is Vector3 step &&
+                travel.Go(pos, step, threats, radius, now, strict: true, shortDetour: true))
             {
                 shortLeg = step;
                 state = "진입 경로 변경 · " + state;
@@ -677,7 +687,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             return;
         }
         long utc = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var rows = fates.Where(f => Sector.Fate(map, f.FateId) == pad!.Area).Select(f =>
+        var rows = fates.Where(f => Sector.Fate(map, f.FateId) > 0).Select(f =>
             new SkirmishRow(f.FateId, f.State, f.Position, f.Radius, f.Progress,
                 Selection.Remaining(f.TimeRemaining, f.StartTimeEpoch, f.Duration, utc), f.Name.TextValue)).ToArray();
         RunSkirmishes(pos, now, CurrentFate(), rows);
@@ -701,7 +711,7 @@ public unsafe partial class Plugin : IDalamudPlugin
             var unknown = rows.FirstOrDefault(f => f.State is not (FateState.Ending or FateState.Ended or FateState.Failed) &&
                 f.Progress < 100);
             if (unknown != null) state = $"{unknown.Name} · 시작 상태 확인 중 ({(int)unknown.State})";
-            else if (!Rules.Arrived(pad!, pos)) state = $"{pad!.Area}구역 · 진행 중인 돌발 감지 안 됨";
+            else if (!Rules.Arrived(pad!, pos)) state = $"{settings.Areas(map, pad!.Area).Label}구역 · 진행 중인 돌발 감지 안 됨";
             return;
         }
         string reason;
@@ -721,6 +731,11 @@ public unsafe partial class Plugin : IDalamudPlugin
     void RunSkirmishes(Vector3 pos, long now, ushort local, SkirmishRow[] rows)
     {
         var chain = activeFarm;
+        var areas = chain == null ? settings.Areas(map, pad!.Area) : Sectors.One(chain.Area);
+        // A search change affects the next choice, never a fight already joined.
+        if (selected != 0 && !areas.Contains(Sector.Fate(map, selected)) && !encounter.Joined && selected != local)
+            LeaveField(now, false);
+        rows = rows.Where(f => f.FateId == selected || areas.Contains(Sector.Fate(map, f.FateId))).ToArray();
         filtered = 0;
         rotation.Manual = settings.Manual;
         foreach (var row in rows)
@@ -746,7 +761,7 @@ public unsafe partial class Plugin : IDalamudPlugin
                 sightings.Add(new(row.FateId, row.Position, phase, row.Progress));
             }
             ushort last = advance.Next.Id;
-            advance.Observe(map, pad!.Area, pos, sightings, settings.Blocked, selection, now, services.Resolve1617);
+            advance.ObserveSelected(map, areas, pos, sightings, settings.Blocked, selection, now, services.Resolve1617);
             if (last != advance.Next.Id) upcomingName = advance.Next.Id == 0 ? "" : ActivityName(advance.Next.Id, false);
         }
         else if (movingAhead != 0 || advance.Next.Id != 0)

@@ -386,12 +386,43 @@ internal sealed class EntryPlan
     Vector3? alternate, rejected;
     public void Reset() { attempt = 0; alternate = rejected = null; }
     public bool Retry() { rejected = alternate; alternate = null; return ++attempt <= 2; }
+    // If the centre route failed, try the near rim of the event before
+    // dropping the selection. A candidate still needs a complete mesh path.
+    public bool TryRim(Vector3 from, Vector3 center, float extent, Vector3 failed,
+        List<Threat> mobs, float radius, Func<Vector3,Vector3?> snap, out Vector3 goal)
+    {
+        goal = default;
+        if (attempt >= 2 || extent <= 8 || radius <= 0 || mobs.Count == 0) return false;
+        float bearing = MathF.Atan2(from.X-center.X, from.Z-center.Z);
+        int probes = 0;
+        for (int i = 0; i <= 12 && probes < 4; i++)
+        {
+            float angle = bearing + (i % 2 == 0 ? -i / 2 : (i + 1) / 2) * MathF.Tau / 24;
+            var point = center + (extent-5) * new Vector3(MathF.Sin(angle),0,MathF.Cos(angle));
+            bool Clear(Vector3 p) => Arrival.Horizontal(p,failed) >= 5 &&
+                (!rejected.HasValue || Arrival.Horizontal(p,rejected.Value) >= 5) &&
+                Arrival.Horizontal(from,p) is > 3 and <= 30 && CanLand(p,mobs,radius) &&
+                !mobs.Any(m => Detours.Blocked(from,p,m,radius));
+            if (!Clear(point)) continue;
+            probes++;
+            if (snap(point) is not Vector3 ground || !float.IsFinite(ground.LengthSquared()) ||
+                Arrival.Horizontal(ground,center) > extent-3 || !Clear(ground)) continue;
+            rejected = failed; alternate = goal = ground; attempt++;
+            return true;
+        }
+        return false;
+    }
     public bool AtAlternate(Vector3 pos) => alternate is Vector3 p && Arrival.Horizontal(pos, p) <= 2.5f;
     public bool TrySafeGoal(Vector3 from, Vector3 center, float extent, List<Threat> mobs, float radius, out Vector3 goal)
     {
         var intended = Goal(center, extent);
         goal = intended;
-        if (radius <= 0 || mobs.Count == 0) { alternate = null; return true; }
+        if (radius <= 0 || mobs.Count == 0)
+        {
+            if (Retried && alternate is Vector3 prior && Arrival.Horizontal(prior,center) < extent) goal = prior;
+            else alternate = null;
+            return true;
+        }
         bool Clear(Vector3 p) => !mobs.Any(m => Detours.Blocked(from, p, m, radius));
         bool Safe(Vector3 p) => CanLand(p, mobs, radius);
         bool centerSafe = Safe(intended);

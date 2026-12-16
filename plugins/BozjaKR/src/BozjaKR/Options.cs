@@ -70,6 +70,14 @@ public sealed class Options : IPluginConfiguration
     public Dictionary<ushort, FarmSpot> FarmSpots = new();
     public uint MountId;
     public uint SouthernCamp, ZadnorCamp;
+    public int SouthernAreas, ZadnorAreas;
+    internal Sectors Areas(uint zone, int homeArea)
+        => Sectors.ForCamp(zone == 920 ? SouthernAreas : ZadnorAreas, homeArea);
+    internal void SaveAreas(uint zone, Rules.Pad camp, Sectors areas)
+    {
+        if (zone == 920) { SouthernCamp = camp.Name; SouthernAreas = areas.Mask; }
+        if (zone == 975) { ZadnorCamp = camp.Name; ZadnorAreas = areas.Mask; }
+    }
     public bool CeAi = true;
     public bool Manual = true, Dodge = true, Defense = true;
     public bool ReserveInterrupts = true;
@@ -81,7 +89,7 @@ public sealed class Options : IPluginConfiguration
     public uint Camp(uint zone) => zone == 920 ? SouthernCamp : ZadnorCamp;
     public void Remember(uint zone, uint camp)
     {
-        if (zone == 920) SouthernCamp = camp;
-        if (zone == 975) ZadnorCamp = camp;
+        if (Activities.Preferred(zone, camp) is { } target)
+            SaveAreas(zone, target, Areas(zone, target.Area));
     }
 }

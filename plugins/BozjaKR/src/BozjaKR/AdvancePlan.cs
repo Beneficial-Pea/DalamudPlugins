@@ -51,10 +51,15 @@ internal sealed class AdvancePlan
     public void Observe(uint zone, int sector, Vector3 player, IReadOnlyList<Sight> rows,
         IReadOnlySet<ushort> excluded, Selection selection, long now, Func<Vector3?> resolve1617)
     {
+        ObserveSelected(zone, Sectors.One(sector), player, rows, excluded, selection, now, resolve1617);
+    }
+    public void ObserveSelected(uint zone, Sectors sectors, Vector3 player, IReadOnlyList<Sight> rows,
+        IReadOnlySet<ushort> excluded, Selection selection, long now, Func<Vector3?> resolve1617)
+    {
         seen.Clear();
         foreach (var row in rows)
         {
-            if (Sector.Fate(zone, row.Id) != sector || sector == 0 || row.Position == Vector3.Zero ||
+            if (!sectors.Contains(Sector.Fate(zone, row.Id)) || row.Position == Vector3.Zero ||
                 !float.IsFinite(row.Position.LengthSquared())) continue;
             seen.Add(row.Id);
             positions[row.Id] = row.Position;
@@ -72,7 +77,7 @@ internal sealed class AdvancePlan
             if (row.Phase == Phase.Other) continue;
             Drop(row.Id);
             ushort next = Successor(row.Id);
-            if (next == 0 || Sector.Fate(zone, next) != sector) continue;
+            if (next == 0 || !sectors.Contains(Sector.Fate(zone, next))) continue;
             if (row.Phase == Phase.Failed)
             {
                 if (pending.TryGetValue(next, out var forecast) && !forecast.Preparing) Drop(next);
@@ -93,7 +98,8 @@ internal sealed class AdvancePlan
         }
 
         foreach (var pair in lastSeen)
-            if (!seen.Contains(pair.Key) && now - pair.Value > 1500 && milestones.GetValueOrDefault(pair.Key) == -1)
+            if (!sectors.Contains(Sector.Fate(zone, pair.Key)) ||
+                (!seen.Contains(pair.Key) && now - pair.Value > 1500 && milestones.GetValueOrDefault(pair.Key) == -1))
                 milestones.Remove(pair.Key);
         expired.Clear();
         Upcoming best = default;
@@ -101,7 +107,7 @@ internal sealed class AdvancePlan
         foreach (var item in pending.Values)
         {
             if (now >= item.Until || (item.Preparing && !seen.Contains(item.Id) && now - lastSeen[item.Id] > 1500)
-                || Sector.Fate(zone, item.Id) != sector || selection.Deferred(item.Id, now))
+                || !sectors.Contains(Sector.Fate(zone, item.Id)) || selection.Deferred(item.Id, now))
             { expired.Add(item.Id); continue; }
             if (excluded.Contains(item.Id)) continue;
             // Prefer a live preparing event, then keep the current route within its tier.

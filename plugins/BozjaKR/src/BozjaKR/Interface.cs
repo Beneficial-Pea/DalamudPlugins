@@ -107,7 +107,23 @@ public unsafe partial class Plugin
         if (settings.Camp(zone) == 0 && sector > 0)
             camp = Rules.Pads(zone).First(c => c.Area == sector);
         // Unknown field position during a map update must not trigger Return.
-        Start(zone, camp, sector.HasValue && sector != camp.Area);
+        Start(zone, camp, sector.HasValue && !settings.Areas(zone, camp.Area).Contains(sector.Value));
+    }
+    void SetArea(uint zone, int area, bool enabled)
+    {
+        if (activeFarm != null || Activities.Preferred(zone, settings.Camp(zone)) is not { } camp) return;
+        var areas = settings.Areas(zone, camp.Area).Toggle(area, enabled);
+        if (!areas.Contains(camp.Area)) camp = Rules.Pads(zone).First(c => areas.Contains(c.Area));
+        settings.SaveAreas(zone, camp, areas);
+        dirty = true;
+        if (!run || map != zone) return;
+        pad = camp;
+        preview.Reset();
+        overrideOnce = 0;
+        if (movingAhead != 0 && !areas.Contains(Sector.Fate(map, movingAhead)))
+        {
+            travel.Stop(); mount.Reset(); ResetAdvance();
+        }
     }
     void Start(uint zone, Rules.Pad camp, bool transfer)
     {
@@ -131,7 +147,8 @@ public unsafe partial class Plugin
         if (farm == null) settings.Remember(zone, camp.Name);
         else settings.SelectFarm(farm, true);
         dirty = true;
-        journal.Add("실행", $"{camp.Area}구역 · " + (farm == null ? "자동 모드 시작" : "사냥 시작"),Environment.TickCount64);
+        journal.Add("실행", farm == null ? $"{settings.Areas(zone,camp.Area).Label}구역 · 자동 모드 시작" :
+            $"{camp.Area}구역 · 사냥 시작",Environment.TickCount64);
         activeFarm = farm;
         pad = camp; map = zone; run = true; home = transfer;
         state = home ? "이동 준비" : farm == null ? "돌발 대기" : "밀집지 탐색";
@@ -229,16 +246,25 @@ public unsafe partial class Plugin
                     else if (camp == null) ImGui.TextUnformatted("보즈야 남부전선 또는 자트노르 고원에서 사용할 수 있습니다.");
                     else
                     {
-                        ImGui.TextUnformatted(zone == 920 ? "보즈야 남부전선" : "자트노르 고원");
+                        ImGui.TextUnformatted(zone == 920 ? "보즈야 남부전선 · 돌발 탐색" : "자트노르 고원 · 돌발 탐색");
+                        var areas = settings.Areas(zone, camp.Area);
+                        for (int area = 1; area <= 3; ++area)
+                        {
+                            bool enabled = areas.Contains(area);
+                            if (area > 1) ContinueRow("□   " + area + "구역");
+                            using var locked = ImRaii.Disabled(areas == Sectors.One(area) || home || ceLast != 0 || proofs.Active);
+                            if (ImGui.Checkbox($"{area}구역##area{area}", ref enabled))
+                                SetArea(zone, area, enabled);
+                        }
+                        ImGui.TextDisabled("복귀 거점 · 누르면 바로 이동합니다.");
                         foreach (var c in Rules.Pads(zone).Where(p => p.Area > 0))
                         {
                             bool active = run && activeFarm == null && zone == map && pad == c;
-                            string label = $"{c.Area}구역   {CampName(c)}" + (active ? (home ? "   · 이동 중" : "   · 진행 중") : "");
+                            string label = $"{c.Area}구역   {CampName(c)}" + (active ? (home ? "   · 이동 중" : "   · 복귀 거점") : "");
                             if (ImGui.RadioButton(ControlLabel(label, $"camp{c.Name}"), camp == c) &&
                                 CampRoute.CanSelect(active, ceLast, travelWait, Environment.TickCount64))
                                 Start(zone, c, true);
                         }
-                        ImGui.TextDisabled("거점을 누르면 해당 에테라이트로 이동합니다.");
                     }
                 }
                 using (Card("빠른 설정"))
