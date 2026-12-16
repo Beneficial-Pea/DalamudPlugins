@@ -25,10 +25,10 @@
     "InternalName": "BozjaKR",
     "IconUrl": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/icon.png",
     "Author": "BozjaKR",
-    "AssemblyVersion": "0.6.1.0",
+    "AssemblyVersion": "0.6.2.0",
     "DalamudApiLevel": 15,
     "ApplicableVersion": "any",
-    "Punchline": "BozjaKR 0.6.1 · 보즈야와 자트노르 돌발 및 비상 교전",
+    "Punchline": "BozjaKR 0.6.2 · 보즈야와 자트노르 돌발 및 비상 교전",
     "Description": "한국용 Dalamud API 15 실험판 · 게임 내 동작 미검증\n/bzkr 메인 창 · /bzkr config 설정 및 연동 점검 · /bzkr stop 중지\nRotation Solver Reborn, vnavmesh, Lifestream이 필요합니다. 범위 공격 자동 회피에는 BossMod Reborn이 필요합니다. 자동 플레이는 게임 운영정책에 따라 제재 대상이 될 수 있습니다.",
     "RepoUrl": "https://github.com/Beneficial-Pea/DalamudPlugins/tree/main/plugins/BozjaKR",
     "Tags": [
@@ -38,9 +38,9 @@
       "보즈야",
       "자트노르"
     ],
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.1.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.1.zip",
-    "LastUpdate": 1797382258,
-    "Changelog": "경로 계산이 끝나면 바로 반영하고, 짧은 우회 구간이 끝나기 전에 다음 경로를 연결합니다. 새 경로를 바로 찾지 못해도 앞이 안전하면 이동하면서 다시 시도합니다."
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.2.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/plugins/BozjaKR/dist/BozjaKR-0.6.2.zip",
+    "LastUpdate": 1797382873,
+    "Changelog": "자동 모드에서 돌발을 찾을 구역을 여러 곳 선택할 수 있습니다. 복귀 거점은 한 곳으로 유지합니다. 늦게 도착한 우회 경로도 안전하면 바로 사용하고, 돌발 안쪽으로 가는 길이 막히면 가까운 가장자리로 진입을 시도합니다."
   }
 ]
