@@ -330,7 +330,7 @@ internal static class Arrival
 }
 
 // If a movement preset was accepted but does not move the player, make one approach
-// with vnavmesh. Yield again for hazards and once the target is in reach.
+// with MTR. Yield again for hazards and once the target is in reach.
 internal sealed class Approach
 {
     ulong target;

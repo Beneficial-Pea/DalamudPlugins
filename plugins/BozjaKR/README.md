@@ -16,21 +16,23 @@
 
 [설치](#설치) · [자동 모드](#자동-모드) · [사냥 모드](#사냥-모드) · [명령어](#명령어) · [문의](#문의)
 
-### 최신 변경 사항 · 0.6.2
+### 최신 변경 사항 · 0.7.0
 
-자동 모드에서 여러 구역을 함께 선택할 수 있습니다. 예를 들어 2구역과 3구역을 체크하면 두 구역의 돌발을 함께 비교합니다. 이미 참여한 돌발은 도중에 체크를 바꿔도 끝까지 진행합니다.
+이제 이동에는 **MappingTheRealm(MTR)**만 사용합니다. 이미 설치했다면 업데이트 후 그대로 사용하시면 됩니다. 이전 이동 플러그인의 호환 모드를 켜거나 별도 명령어를 입력할 필요는 없습니다.
 
-돌발 앞에서 우회로를 찾다가 멈추고 같은 곳으로 다시 출발하는 문제도 손봤습니다. 처음 요청한 경로가 조금 늦게 도착해도 지금 통과할 수 있으면 바로 사용합니다. 안쪽으로 가는 길이 막히면 돌발 범위 안에서 가까운 가장자리로 진입을 시도합니다.
+돌발과 사냥 지점까지의 길은 MTR이 계산합니다. BozjaKR은 그 길에 주변 몬스터가 있는지 확인하고, 필요하면 우회할 구간을 다시 계산합니다. 짧게 우회할 때는 다음 길을 미리 찾아 두고 경유지에 도착할 때 이어서 이동합니다. 다른 플러그인이 MTR로 이동 중이면 끝날 때까지 기다립니다.
 
 ### 설치
 
-먼저 [Rotation Solver Reborn(RSR)](https://github.com/FFXIV-CombatReborn/RotationSolverReborn), [vnavmesh](https://github.com/awgil/ffxiv_navmesh), [Lifestream](https://github.com/NightmareXIV/Lifestream)을 설치해 주세요. 범위 공격을 자동으로 피하려면 [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn)도 필요합니다.
+먼저 [Rotation Solver Reborn(RSR)](https://github.com/FFXIV-CombatReborn/RotationSolverReborn), [MappingTheRealm](https://github.com/PunishXIV/MappingTheRealm), [Lifestream](https://github.com/NightmareXIV/Lifestream)을 설치해 주세요. 범위 공격을 자동으로 피하려면 [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn)도 필요합니다.
 
-1. `/xlsettings` → **실험적 기능**에서 아래 저장소를 추가하고 체크한 뒤 저장합니다. 이미 등록했다면 다음 단계로 넘어가세요.
+1. `/xlsettings` → **실험적 기능**에 아래 두 저장소를 추가하고 체크한 뒤 저장합니다. 이미 등록한 주소는 건너뛰세요.
+
+   `https://love.puni.sh/ment.json` (MappingTheRealm)
 
    `https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/pluginmaster.json`
 
-2. `/xlplugins`에서 **보즈야 전선 도우미 KR**을 검색해 설치합니다.
+2. `/xlplugins`에서 **MappingTheRealm**과 **보즈야 전선 도우미 KR**을 설치하고 활성화합니다. MTR을 처음 쓰는 경우 `/mtr`에서 초기 설정을 마쳐 주세요. 처음 방문한 지역은 지형 생성에 시간이 걸릴 수 있습니다.
 3. `/bzkr config` → **플러그인 연동 → 연동 점검**에서 필요한 플러그인이 인식되는지 확인합니다.
 4. RSR을 **Off**로 두고 자동 시작을 꺼 주세요. 다른 플러그인의 자동 전투나 이동 기능도 함께 끄면 조작이 겹치지 않습니다.
 
@@ -125,11 +127,11 @@
 
 BozjaKR supports skirmishes, Critical Engagements and targeted hunting in the Southern Bozjan Front and Zadnor on the Korean client.
 
-**Latest update · 0.6.2** lets you search several sectors at once. Changing the selection during a skirmish takes effect after the fight. The plugin rechecks delayed navigation results and can try a closer point inside the skirmish when the central approach is blocked.
+**Latest update · 0.7.0** requires MappingTheRealm (MTR) for all ground movement. BozjaKR checks routes for nearby enemies, prepares the next leg while moving, and waits if another plugin is using MTR. No compatibility bridge is needed.
 
 ### Setup
 
-1. Install Rotation Solver Reborn (RSR), vnavmesh and Lifestream. BossMod Reborn is optional for area attack avoidance. Set RSR to Off and disable auto-start and competing movement or combat controls.
+1. Install Rotation Solver Reborn (RSR), MappingTheRealm (from `https://love.puni.sh/ment.json`) and Lifestream. Complete initial setup with `/mtr` and let it build the current map. BossMod Reborn is optional for area attack avoidance. Set RSR to Off and disable auto-start and competing movement or combat controls.
 2. Add `https://raw.githubusercontent.com/Beneficial-Pea/DalamudPlugins/main/pluginmaster.json` under the experimental settings in `/xlsettings`. Enable the repository and save.
 3. Install **보즈야 전선 도우미 KR** through `/xlplugins`. Use `/bzkr config` → **플러그인 연동 → 연동 점검** to check dependencies.
 
@@ -147,9 +149,9 @@ This experimental build has not been tested in a live game session. Third-party 
 <details>
 <summary>빌드 환경 · 검증 결과 · 소스 및 라이선스 / Build, tests and license</summary>
 
-한국용 pulip/Dalamud 15.0.4.2-19-g3e17d2743 (게임 버전 2026.11.25.0000.0000), .NET SDK 10.0.301 기준입니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 클라이언트가 종료될 수 있으므로 로드하지 마세요.
+한국용 pulip/Dalamud 15.0.4.2-23-g0ff7d32ee (게임 버전 2026.11.25.0000.0000), .NET SDK 10.0.301 기준입니다. 한국 런처의 API와 FFXIVClientStructs 버전이 다르면 클라이언트가 종료될 수 있으므로 로드하지 마세요.
 
-연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Manual`, vnavmesh의 `Nav.PathfindAvoid`, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 끊기면 대상을 비웁니다. 돌발 목록에서 사라졌을 때는 최대 6.5초, 목록에는 남아 있지만 참가 ID가 끊겼을 때는 최대 15초 동안 설정한 모드를 유지합니다. 완료가 확인되면 바로 해제합니다.
+연동에 필요한 기능은 RSR의 `ChangeOperatingMode`와 `Manual`, MappingTheRealm의 `CalculatePath`와 `MoveAlongPath` 등 직접 이동 API, Lifestream의 `AethernetTeleportByPlaceNameId`입니다. 상태창의 RSR 표시는 플러그인이 보낸 요청을 기준으로 합니다. 돌발 인식이 끊기면 대상을 비웁니다. 돌발 목록에서 사라졌을 때는 최대 6.5초, 목록에는 남아 있지만 참가 ID가 끊겼을 때는 최대 15초 동안 설정한 모드를 유지합니다. 완료가 확인되면 바로 해제합니다.
 
 ### 소스와 재빌드
 
@@ -164,7 +166,7 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 - [Ocelot cd9742f](https://github.com/OhKannaDuh/Ocelot/tree/cd9742fc15a162fd9b9f5fc5579d0030c90ced4c) · UI 테마와 위젯을 수정해 사용했습니다. [MIT 라이선스](Ocelot-LICENSE.txt)
 - [BossMod Reborn 30dea8f](https://github.com/FFXIV-CombatReborn/BossmodReborn/tree/30dea8fa2589a7c1a0fcc6ee1a3a640ac5d9959f) · 이동 프리셋, 위험 위치 IPC, AI 명령 및 비상 교전 보스 ID
 - https://github.com/FFXIV-CombatReborn/RotationSolverReborn
-- https://github.com/awgil/ffxiv_navmesh
+- [MappingTheRealm 48408f1](https://github.com/PunishXIV/MappingTheRealm/blob/48408f178597cb46dac1e5be26eaf7f995e1887bbccff1f3758ff9920de17964/IPC/MappingTheRealmIpc.cs) · 경로 계산, 지형 조회, 이동 및 취소
 - https://github.com/NightmareXIV/Lifestream (CustomAethernet 거점 좌표, IPC)
 - https://github.com/aers/FFXIVClientStructs
 - https://github.com/xivapi/ffxiv-datamining (DynamicEvent, MapMarker)
@@ -174,6 +176,6 @@ BozjaKR은 [AGPL-3.0](LICENSE)으로 배포합니다. [개발 참고 자료 및 
 
 ### 검증 결과
 
-[로직 테스트 549개](verification/test0602.txt)와 [한국판 Dalamud 모의 점검 66개](verification/smoke0602.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
+[로직 테스트 549개](verification/test0700.txt)와 [한국판 Dalamud 모의 점검 73개](verification/smoke0700.txt)를 통과했습니다. [한국판 빌드 정보](verification/kr-version.json)와 [배포 파일 체크섬](verification/SHA256SUMS)을 확인할 수 있습니다. 실제 게임에서의 창 배치, 이동과 전투 동작은 확인하지 못했습니다.
 
 </details>

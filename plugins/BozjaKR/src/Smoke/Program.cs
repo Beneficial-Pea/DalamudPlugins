@@ -358,7 +358,7 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     command.Invoke(plugin,["stop"]);
     Console.WriteLine("PASS stopping clears the farm session before the next automatic run");
     // Replay the transition through the production selection and movement methods.
-    // No game pointers are dereferenced. Fake vnavmesh answers exercise the route retry.
+    // No game pointers are dereferenced. Fake MTR answers exercise the route retry.
     var zadnorCamp415 = ((Array)pads.Invoke(null,[975u])!).GetValue(3);
     var run415 = entry.GetMethod("RunSkirmishes", flags)!;
     var row415 = run415.GetParameters()[3].ParameterType.GetElementType()!;
@@ -572,7 +572,67 @@ using (var plugin = (IDisposable)ctor.Invoke(services))
     Stub.Hold417=null;
     if ((bool)travelType417.GetProperty("AnswerReady")!.GetValue(travel415)!) throw new Exception("late avoid still active");
     travelType417.GetMethod("Stop")!.Invoke(travel415,null);
-    Console.WriteLine($"PASS delayed vnavmesh avoid, complete detour dispatched in {elapsed417-33} ms at 33ms polls");
+    Console.WriteLine($"PASS delayed MTR path, complete detour dispatched in {elapsed417-33} ms at 33ms polls");
+    var svcType = ipc.GetType();
+    bool Ready700() => (bool)svcType.GetProperty("Ready")!.GetValue(ipc)!;
+    bool Running700() => (bool)svcType.GetProperty("Running")!.GetValue(ipc)!;
+    void Stop700() => svcType.GetMethod("Stop")!.Invoke(ipc,null);
+    bool Move700(params Vector3[] path) => (bool)svcType.GetMethod("Move")!.Invoke(ipc,[path.ToList()])!;
+    if (!Ready700() || Stub.Channels.Any(c=>c.StartsWith("vnav",StringComparison.OrdinalIgnoreCase)))
+        throw new Exception("legacy IPC dependency");
+    foreach (string missing in new[]{"IsReady","GetMeshStatus","CalculatePath","MoveAlongPath","Stop","IsPathing","IsPathingForCaller","GetFloor","GetNearestPointOnMesh"})
+    {
+        Stub.Missing="MappingTheRealm."+missing;
+        if ((string)svcType.GetMethod("Check")!.Invoke(ipc,null)! == "") throw new Exception("missing "+missing);
+    }
+    Stub.Missing=null;
+    Console.WriteLine("PASS MTR direct IPC only, all nine required endpoints checked");
+    Stub.Building=true;
+    if(Ready700()) throw new Exception("ground not built");
+    Stub.Building=false; Stub.MeshZone=920;
+    if(Ready700()) throw new Exception("wrong territory");
+    Stub.MeshZone=null;
+    Console.WriteLine("PASS MTR waits for ground in the current territory");
+    int stops700=Stub.Stops;
+    Stub.External=true;
+    if(Ready700() || Move700(Vector3.One)) throw new Exception("external route overwritten");
+    Stop700(); Stub.External=false;
+    if(Stub.Stops!=stops700) throw new Exception("external stop");
+    Console.WriteLine("PASS another MTR caller keeps its route untouched");
+    Vector3 a700=new(5,0,0), b700=new(15,0,0), c700=new(15,0,15);
+    if(!Move700(a700,b700,c700) || !Running700()) throw new Exception("move");
+    svcType.GetMethod("Observe")!.Invoke(ipc,[new Vector3(8,0,0)]);
+    var points700=(List<Vector3>)svcType.GetProperty("Path")!.GetValue(ipc)!;
+    if(!points700.SequenceEqual([b700,c700]) || Stub.Walks[^1].Count!=3)
+        throw new Exception("lost corners or modified issued route");
+    Console.WriteLine("PASS MTR progress drops passed points and keeps the next corner");
+    Stub.HoldStop=true;
+    if(Move700(c700) || Ready700() || Running700()) throw new Exception("replaced before release");
+    Stop700();
+    if(Stub.Stops!=stops700+1) throw new Exception("duplicate cancellation");
+    Stub.Motion!.SetCanceled(); Stub.HoldStop=false;
+    if(!Move700(c700)) throw new Exception("not released");
+    Stub.Motion!.SetResult();
+    if(Running700()) throw new Exception("completion");
+    Console.WriteLine("PASS MTR delayed cancellation releases before next movement, one stop per route");
+    var empty700 = Activator.CreateInstance(go417.GetParameters()[2].ParameterType)!;
+    bool Go700(Vector3 dest, long now) => (bool)go417.Invoke(travel415,
+        [Vector3.Zero,dest,empty700,16f,now,false,null,false])!;
+    void Halt700() => travelType417.GetMethod("Stop")!.Invoke(travel415,null);
+    Stub.Walks.Clear();
+    if(!Go700(b700,0)) throw new Exception("first leg");
+    Stub.HoldStop=true;
+    if(!Go700(c700,100) || !Go700(c700,150) || Stub.Walks.Count!=1) throw new Exception("overlap");
+    int checks700=Stub.GroundQueries;
+    Stub.Motion!.SetCanceled(); Stub.HoldStop=false;
+    if(!Go700(c700,200) || Stub.Walks.Count!=2 || Stub.Walks[^1][^1]!=c700 || checks700!=Stub.GroundQueries)
+        throw new Exception("lost replacement after stop");
+    Console.WriteLine("PASS MTR delayed handoff reuses checked route after release");
+    Stub.HoldStop=true;
+    Go700(b700,300); Halt700();
+    Stub.Motion!.TrySetCanceled(); Stub.HoldStop=false;
+    if(Stub.Walks.Count!=2 || Running700()) throw new Exception("stale move after user stop");
+    Console.WriteLine("PASS stopping while MTR releases a route discards the replacement");
     var gate413 = assembly.GetType("BozjaKR.CeAdmission")!.GetMethod("Inside")!;
     var arena413 = new Vector3(-200,0,-580);
     void Visit413(bool battle, Vector3 player)
@@ -612,7 +672,13 @@ public class Stub : DispatchProxy
     public static bool NoGround, FailLong;
     public static int GroundQueries;
     public static Vector3? Wide500;
-    public static TaskCompletionSource<List<Vector3>>? Hold417;
+    public static TaskCompletionSource<Vector3[]>? Hold417;
+    public static TaskCompletionSource? Motion;
+    public static bool HoldStop, External, Building;
+    public static uint? MeshZone;
+    public static string? Missing;
+    public static int Stops;
+    public static HashSet<string> Channels = new();
     public static uint Zone;
     public static string Busy = "";
     public static bool LoggedIn = true, NoPlayer;
@@ -621,28 +687,50 @@ public class Stub : DispatchProxy
     protected override object? Invoke(MethodInfo? m, object?[]? args)
     {
         History.Add(m!.Name);
-        if (NoGround && m.Name == "get_HasFunction" && channel == "vnavmesh.Query.Mesh.NearestPointReachable") return false;
+        if (NoGround && m.Name == "get_HasFunction" && channel == "MappingTheRealm.GetNearestPointOnMesh") return false;
+        if (Missing != null && channel == Missing && m.Name is "get_HasFunction" or "get_HasAction") return false;
         if (m.Name == "MoveNext") return false;
         if (m.Name == "GetIpcSubscriber")
         {
             var proxy = (Stub)Make(m.ReturnType);
             proxy.channel = args![0] as string;
+            Channels.Add(proxy.channel!);
             return proxy;
         }
         if (m.Name == "InvokeFunc")
         {
             if (channel == "Lifestream.IsBusy") return LifestreamBusy;
             if (channel == "Lifestream.AethernetTeleportByPlaceNameId") { Transfers.Add((uint)args![0]!); return true; }
-            if (channel == "vnavmesh.Query.Mesh.NearestPointReachable") return (Vector3)args![0]!;
-            if (channel == "vnavmesh.Nav.PathfindAvoid" && Hold417 != null) return Hold417.Task;
-            if (channel == "vnavmesh.Nav.Pathfind") ++GroundQueries;
-            if (channel == "vnavmesh.Nav.Pathfind" && Wide500 is Vector3 wide && (Vector3)args![1]! == wide)
-                return Task.FromResult(new List<Vector3> { wide+Vector3.UnitZ*550,wide });
-            if (channel == "vnavmesh.Nav.Pathfind" && FailLong && Vector3.Distance((Vector3)args![0]!, (Vector3)args[1]!) > 70)
-                return Task.FromResult(new List<Vector3>());
-            if (channel == "vnavmesh.Nav.Pathfind") return Task.FromResult(new List<Vector3> { (Vector3)args![1]! });
+            if (channel == "MappingTheRealm.GetNearestPointOnMesh") return (Vector3)args![0]!;
+            if (channel == "MappingTheRealm.GetMeshStatus") return (MeshZone ?? Zone,!Building,false,false,Building,.45f);
+            if (channel == "MappingTheRealm.IsPathing") return External || Motion is { Task.IsCompleted: false };
+            if (channel == "MappingTheRealm.IsPathingForCaller") return !External && Motion is { Task.IsCompleted: false };
+            if (channel == "MappingTheRealm.CalculatePath")
+            {
+                if(args![2] is not false || args[3] is not CancellationToken { CanBeCanceled:true })
+                    throw new Exception("expected a cancellable ground query");
+                ++GroundQueries;
+                var goal=(Vector3)args[1]!;
+                if (Hold417 != null && goal == new Vector3(100,0,0) && (Vector3)args[0]! == Vector3.Zero) return Hold417.Task;
+                if (Wide500 is Vector3 wide && goal == wide) return Task.FromResult<Vector3[]>([wide+Vector3.UnitZ*550,wide]);
+                if (FailLong && Vector3.Distance((Vector3)args[0]!,goal)>70) return Task.FromResult<Vector3[]>([]);
+                return Task.FromResult<Vector3[]>([goal]);
+            }
+            if (channel == "MappingTheRealm.MoveAlongPath")
+            {
+                if (External || Motion is { Task.IsCompleted: false } || args![1] is not false)
+                    throw new Exception("overlapping MTR movement");
+                Walks.Add(new((Vector3[])args[0]!));
+                Motion = new();
+                return Motion.Task;
+            }
         }
-        if (m.Name == "InvokeAction" && channel == "vnavmesh.Path.MoveTo") Walks.Add((List<Vector3>)args![0]!);
+        if (m.Name=="InvokeAction" && channel=="MappingTheRealm.Stop")
+        {
+            if (External) throw new Exception("stopped another MTR client");
+            Stops++;
+            if (!HoldStop) Motion?.TrySetCanceled();
+        }
         if (m.Name == "get_Address") return Address;
         if (m.Name == "get_GameObjectId") return ObjectId;
         if (m.Name == "get_TerritoryType") return Zone;

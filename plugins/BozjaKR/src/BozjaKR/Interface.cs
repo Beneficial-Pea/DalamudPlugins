@@ -141,7 +141,7 @@ public unsafe partial class Plugin
         Stop(); if (!Check()) return;
         if (farm != null && !settings.FarmSpots.ContainsKey(farm.Ce) && !services.HasFarmGround)
         {
-            state = "밀집지 지형 확인 불가 · vnavmesh를 업데이트하거나 사냥 지점을 저장해 주세요.";
+            state = "밀집지 지형 확인 불가 · MappingTheRealm을 업데이트하거나 사냥 지점을 저장해 주세요.";
             return;
         }
         if (farm == null) settings.Remember(zone, camp.Name);
@@ -204,7 +204,7 @@ public unsafe partial class Plugin
         if (!body) return;
         using var controlBorder = ImRaii.PushColor(ImGuiCol.Border, OcelotTheme.Border);
         using var wrap = ImRaii.TextWrapPos(0);
-        ImGui.TextUnformatted(travel.Loading ? "이동 경로 준비 중" : travel.DetourStatus ?? state);
+        ImGui.TextUnformatted(travel.Loading ? services.NavigationStatus : travel.DetourStatus ?? state);
         if (run && activeFarm == null && selected == 0 && !ce.Imminent && filtered != 0)
         {
             if (ImGui.Button("이번 돌발로 이동##bz.force")) { overrideOnce = filtered; filtered = 0; }
@@ -456,8 +456,11 @@ public unsafe partial class Plugin
             case "deps":
                 using (Card("플러그인 연동"))
                 {
-                    if (ImGui.Button("연동 점검")) checkResult = services.Check(radius > 0) is { Length: > 0 } result ? "누락 · " + result : "필수 연동 확인 완료";
-                    ImGui.TextUnformatted(checkResult);
+                    if (ImGui.Button("연동 점검")) checkResult = services.Check() is { Length: > 0 } result ? "누락 · " + result : "필수 연동 확인 완료";
+                    ImGui.TextWrapped(checkResult);
+                    ImGui.TextWrapped("MappingTheRealm · " + (services.MissingMtr is { Length: > 0 } issue
+                        ? issue : "직접 연동"));
+                    if (run) ImGui.TextWrapped(services.NavigationStatus);
                     ImGui.TextUnformatted("BossMod Reborn · " + (presets.Available ? "연결" : "미연결"));
                     ImGui.TextUnformatted("BossMod Reborn 위험 지역 확인 · " + (presets.HasHints ? "지원" : "미지원"));
                     ImGui.TextUnformatted("RSR 단일 방어 요청 · " + (services.HasDefense ? "지원" : "미지원"));

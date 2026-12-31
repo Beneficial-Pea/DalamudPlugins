@@ -5,10 +5,12 @@ interface INavigation
 {
     bool Ready { get; }
     bool Running { get; }
+    bool CanExtendWhileMoving => true;
     List<Vector3> Path { get; }
     Vector3? Snap(Vector3 point) => point;
     void Stop();
-    void Move(List<Vector3> route);
+    bool Move(List<Vector3> route);
+    void Observe(Vector3 from) { }
     Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius);
 }
 
@@ -57,7 +59,7 @@ sealed class Travel(INavigation nav)
     public bool Extend(Vector3 from, Vector3 turn, Vector3 goal, List<Vector3> tail,
         List<Threat> mobs, float radius, long now)
     {
-        if (!active || pending != null || pullLimit.HasValue || via.HasValue ||
+        if (!nav.CanExtendWhileMoving || !active || pending != null || pullLimit.HasValue || via.HasValue ||
             !nav.Ready || !nav.Running || Vector3.DistanceSquared(turn,destination) > .25f ||
             nav.Path is not { Count: > 0 } head || Vector3.DistanceSquared(head[^1],turn) > .25f ||
             tail.Count == 0 || Vector3.DistanceSquared(tail[^1],goal) > 2.25f) return false;
@@ -122,7 +124,7 @@ sealed class Travel(INavigation nav)
     public int Moves { get; private set; }
     public int Recoveries { get; private set; }
 
-    // Only discard a pending query from this plugin. Never cancel other vnavmesh clients.
+    // Only discard a pending query from this plugin. Never cancel other MTR clients.
     public void Stop()
     {
         ClearPlan();
@@ -158,6 +160,7 @@ sealed class Travel(INavigation nav)
     public bool Go(Vector3 from, Vector3 dest, List<Threat> mobs, float radius, long now,
         bool strict = false, PullLimit? limit = null, bool shortDetour = false)
     {
+        nav.Observe(from);
         int previousMoves = Moves;
         brake = false;
         bool ok = Step(from,dest,mobs,radius,now,strict,limit,shortDetour);
@@ -373,8 +376,7 @@ sealed class Travel(INavigation nav)
         if (pending != null) ObserveFault(pending);
         nativeAvoid = null; pending = null; fallback = bends = null; joined.Clear(); opposite = false;
     }
-    // PathfindAvoid has no per-request cancellation. Only observe a late
-    // error. A discarded response can never move the player or stop other clients.
+    // Observe late errors without allowing a discarded route to move the player.
     static void ObserveFault(Task task)
     {
         if (!task.IsCompletedSuccessfully && !task.IsCanceled)
@@ -510,7 +512,14 @@ sealed class Travel(INavigation nav)
         }
         // A ground path can go around a hill well outside both valid endpoints.
         if (pullLimit is PullLimit bounds && !route.All(bounds.Allows)) return Failed();
-        nav.Move(route);
+        if (!nav.Move(route))
+        {
+            // No movement was submitted. Cache only a short-lived candidate,
+            // so a stop, a different goal or a new hazard can still veto it.
+            active = false; lastCheck = 0;
+            Cache(from, requested, route, now);
+            return true;
+        }
         if (risk.HasValue)
         {
             var axis = requested-from;

@@ -213,7 +213,7 @@ defense.Update(true, true, 30, 100, 55, 30400, () => throw new Exception());
 Check(defense.Status.Contains("실패"), "optional RSR error contained");
 var boss = new FakePresets { Active = "Original" };
 var dodge = new Dodge(boss);
-Check(!dodge.Update(true, 30, false, 0), "vnavmesh retained for approach");
+Check(!dodge.Update(true, 30, false, 0), "MTR retained for approach");
 for (int i = 0; i < 20; i++) CheckYield(dodge.Update(true, i == 0 ? 4 : 20 + i % 5, false, 100 + i * 100));
 Check(boss.History.SequenceEqual([Dodge.Evade, Dodge.Name]), "no preset churn near approach boundary");
 for (int i = 0; i < 60; i++) CheckYield(dodge.Update(true, 28, i < 20 || i >= 27, 2100 + i * 100));
@@ -255,7 +255,7 @@ Check(Activities.Preferred(975, 3664)?.Name == 3665 && Activities.Preferred(920,
 List<Offer> openings = [new(1, "excluded", false, true, 5), new(2, "new", true, false, 40)];
 Check(RecruitmentPlan.Choose(920, openings, 1, new HashSet<ushort> { 1 }).Id == 2, "exclude previously selected CE even when admission opens");
 Check(RecruitmentPlan.Choose(920, openings, 1, new HashSet<ushort> { 1, 2 }).Id == 0, "all CEs disabled");
-static void CheckYield(bool yielded) { if (!yielded) throw new Exception("competing vnavmesh movement"); }
+static void CheckYield(bool yielded) { if (!yielded) throw new Exception("competing MTR movement"); }
 
 Check(Arrival.Horizontal(new(0, 35, 0), new(3, 0, 4)) == 5, "use planar distance on sloped terrain");
 Check(Arrival.Current(0, 1597) == 1597 && Arrival.Current(1598, 1597) == 1598, "use current FATE context if primary ID missing, never replace other ID");
@@ -806,7 +806,7 @@ Check(RecruitmentPlan.Choose(975,offers411,0,null,rearGuard).Id == 18 &&
     RecruitmentPlan.Choose(975,offers411,0).Id == 27, "farm CE filters and auto priority independent");
 Check(FarmMode.Allows(groups.Single(c => c.Enemy == 9547),true,10,true), "second CE eligible in linked mode");
 
-// Delay only the first vnavmesh answer, as on a crowded approach.
+// Delay only the first MTR answer, as on a crowded approach.
 var slowMesh = new FakeNav { Ready = true };
 var quick411 = new Travel(slowMesh);
 quick411.Go(zero,end,single,16,0);
@@ -1530,7 +1530,7 @@ Check(limitTrip600.Go(zero,step600,[],12,100,limit:bound600) &&
 bounded600.Pending.SetResult([step600]);
 limitTrip600.Go(zero,step600,[],12,200,limit:bound600);
 Check(bounded600.Moves==1 && bounded600.Path.All(bound600.Allows),"live path replaces stale farming preview");
-// A simulated vnavmesh can finish in the caller's frame. Do not sleep for
+// A simulated MTR can finish in the caller's frame. Do not sleep for
 // another framework interval between already completed ground segments.
 var ready601 = new FakeNav {Ready=true, Immediate=true};
 var direct601 = new Travel(ready601);
@@ -1714,7 +1714,7 @@ class FakeNav : INavigation
     public Vector3 From, Goal;
     public Vector3? Avoid;
     public TaskCompletionSource<List<Vector3>> Pending = new();
-    public void Move(List<Vector3> route) { Running = true; Path = route; Moves++; }
+    public bool Move(List<Vector3> route) { Running = true; Path = route; Moves++; return true; }
     public void Stop() { Running = false; Stops++; }
     public Task<List<Vector3>> Query(Vector3 from, Vector3 dest, Vector3? avoid, float radius)
     { Queries++; From = from; Goal = dest; Avoid = avoid; Pending = new();

@@ -77,7 +77,7 @@ internal sealed class Dodge(IPresets ipc)
     long next, holdUntil, retryAt;
     public string Status { get; private set; } = "대기";
     public bool Avoiding { get; private set; }
-    // Return true while vnavmesh must yield, including short breaks between overlapping casts.
+    // Return true while MTR must yield, including short breaks between overlapping casts.
     public bool Update(bool enabled, float gap, bool danger, long now)
     {
         if (!enabled) { Release(); return false; }

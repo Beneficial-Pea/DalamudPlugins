@@ -83,7 +83,7 @@ public unsafe partial class Plugin : IDalamudPlugin
         settings = api.GetPluginConfig() as Options ?? new();
         dirty = settings.UpgradeFarm();
         settings.ClampFarm();
-        services = new(api); travel = new(services); ce = new(gui);
+        services = new(api, () => client.TerritoryType); travel = new(services); ce = new(gui);
         travel.Notice = (msg,ms) => journal.Add("경로",msg,ms);
         rotation = new(mode =>
         {
@@ -117,8 +117,8 @@ public unsafe partial class Plugin : IDalamudPlugin
     {
         try
         {
-            var missing = services.Check(radius > 0);
-            state = missing.Length == 0 ? "연동 확인 · RSR, vnavmesh, Lifestream" : "연동 누락 · " + missing;
+            var missing = services.Check();
+            state = missing.Length == 0 ? "연동 확인 · RSR, MappingTheRealm, Lifestream" : "연동 누락 · " + missing;
             return missing.Length == 0;
         }
         catch (Exception e) { state = "연동 점검 실패 · " + e.Message; return false; }
@@ -211,6 +211,9 @@ public unsafe partial class Plugin : IDalamudPlugin
                 else reserve.Release();
             }
             var pos = me.Position;
+            if (services.MissingMtr is { Length: > 0 } issue)
+            { Stop(); state = issue; return; }
+            services.Observe(pos);
             if (!cond[ConditionFlag.Mounted]) dismountStarted = 0;
             var container = DynamicEventContainer.GetInstance();
             var current = container == null || container->CurrentEventIndex is < 0 or >= 16 ? null : container->GetCurrentEvent();
